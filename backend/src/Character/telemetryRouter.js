@@ -5,7 +5,7 @@ import { publishLiveUpdate } from "../Live/liveUpdateBus.js";
 import { publishPlayerChanged } from "../Live/playerChangeEvents.js";
 import { authenticateGuildweaverDevice } from "./guildweaverDeviceRepository.js";
 import { ingestTelemetry } from "./Telemetry/ingestTelemetry.js";
-import { readMarketIngestionControls } from "../Market/marketRepository.js";
+import { AUCTION_PAUSED_RETRY_SECONDS, auctionScanAdmission } from "./Telemetry/handlers/auctionScan.js";
 
 function bearerToken(req) {
   const authorization = String(req.get("Authorization") || "");
@@ -33,15 +33,24 @@ export function createTelemetryRouter() {
 
   router.post("/telemetry", requireGuildweaverDevice, async (req, res) => {
     try {
-      if (req.body?.envelope?.eventType === "auction_scan" && !readMarketIngestionControls().addon) {
-        // Check before raw telemetry is persisted. A temporary rejection
-        // must never acknowledge a record or create a market observation.
-        res.set("Retry-After", "300");
-        res.set("Cache-Control", "no-store");
-        res.status(503).json({ error: "auction_ingestion_paused" });
-        return;
-      }
       const idempotencyKey = String(req.get("Idempotency-Key") || "").trim();
+      if (req.body?.envelope?.eventType === "auction_scan") {
+        // Checked before raw telemetry is persisted: a paused scan is never
+        // acknowledged, stored or turned into a market observation. 423 is
+        // a 4xx the bridge holds (per stream and content) without keeping
+        // the SavedVariables file "outstanding", so a paused website does
+        // not make it re-parse the save every poll as the old 503 did; it
+        // retries on its reconcile pass. docs/AUCTION_HOUSE.md, "Ingestion
+        // controls".
+        const admission = auctionScanAdmission(req.body, { admissionKey: idempotencyKey });
+        if (!admission.allowed) {
+          res.set("Retry-After", String(AUCTION_PAUSED_RETRY_SECONDS));
+          res.set("Cache-Control", "no-store");
+          res.status(423).json({ error: "auction_ingestion_paused", outcome: "paused", source: "addon_scan",
+            state: admission.state, reason: admission.reason, retryAfterSeconds: AUCTION_PAUSED_RETRY_SECONDS });
+          return;
+        }
+      }
       const result = ingestTelemetry({
         deviceId: req.guildweaverDevice.id,
         memberId: req.guildweaverDevice.memberId,
