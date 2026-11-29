@@ -21,6 +21,7 @@ import { readMarketIngestionControls } from "./Market/marketRepository.js";
 import { createBlizzardGameDataProvider } from "./GameData/blizzardGameDataProvider.js";
 import { createStartupLifecycle, notReadyHandler, startEventLoopStallMonitor } from "./Production/startupLifecycle.js";
 import { createStorageObservatory } from "./Production/storageObservatory.js";
+import { startArchiveSealer } from "./Archive/ledgerSealer.js";
 
 dotenv.config();
 // Configuration errors stop the process before it binds a port.
@@ -204,6 +205,9 @@ try {
   stops.push(startOffsiteBackupScheduler());
   stops.push(startReadModelCompaction());
   stops.push(storageObservatory.start());
+  // gw-archive/2: journaled Auction House changes become immutable batches
+  // for registered replicas (ARCHIVE_SEALER=off disables it).
+  stops.push(startArchiveSealer());
 } catch (error) {
   lifecycle.fail(error);
   console.error("Startup failed", error);
