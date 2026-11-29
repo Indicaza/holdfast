@@ -250,6 +250,38 @@ waits on the other; a slow or offline replica never blocks another; failures
 back off exponentially with jitter (`min(2^n, 3600) s × (0.5–1.5)`); per-request
 work is bounded (index-driven, `LIMIT`ed queries).
 
+Implementation notes (`feat/archive-scheduler`; clarifications, not contract
+changes):
+
+- **Rows.** `archive_leases` keeps one row per (replica, batch) offered: live
+  while `expires_at > now` and `reclaimed_at IS NULL`; an ack deletes it; an
+  expired one is reclaimed (kept, so a re-offer counts `attempt`) lazily at
+  the replica's next poll and by a bounded sweep on every lease request.
+  `archive_replica_state` also holds `last_poll_at`, `last_contact_at` (any
+  authorized v2 request, throttled), `bridge_version` and
+  `scan_after_batch_no`, the cursor below which the replica holds every
+  stored batch (receipts are never withdrawn, so it only moves forward).
+- **Priority ranks** for replica *r*: 1 = *r*'s receipt completes the
+  required mask; 2 = no required replica holds it and it was sealed more
+  than an hour ago; 3 = held by some required replica (catch-up); 4 = recent
+  unheld. Oldest batch first within a rank. Within a partition only the
+  oldest obligation (after ones *r* already holds live) is offered, and
+  further ones follow it in sequence order.
+- **Stagger.** A batch another replica holds a live lease on is offered to
+  *r* only while *r* has no live lease (an idle replica never waits). Fresh
+  batches an online peer (not in backoff, not at its lease limit) also needs
+  are shared out: *r* takes `ceil(n / (1 + peers))` of them, counting the
+  ones it already holds.
+- **Failure** = a lease reclaimed unacknowledged although the replica was in
+  contact after it was granted. A replica that went away is not penalized.
+  Backoff runs from the expiry, per replica; any accepted ack resets it.
+- **Disk.** Leases are limited to `freeBytes − 64 MiB − live lease bytes`;
+  recorded acks reduce the reported free space until the next heartbeat.
+- `POST /v2/leases` without `max` means 4; `max` outside 1..4 is
+  `invalid_request`. A replica in backoff gets `leases: []`,
+  `pollAfterSeconds` = the remaining backoff, and `Retry-After`.
+  `GET /v2/status` adds `availability` and `scheduler` objects.
+
 ## Storage controller (holdfast, migration 29, `feat/storage-controller`)
 
 Inputs (sampled on a worker / timer, never on the request thread): filesystem
