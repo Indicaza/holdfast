@@ -77,7 +77,7 @@ test("a late observation revises an aggregate under a new revision; the old batc
 // under the contract. Everything before it passes. The intended scenario
 // (one item changes) is covered by archiveLedger.test.js, "receipts credit
 // only the revision each replica holds".
-test("receipts credit only the exact revision; duplicates and mismatches change nothing", LEDGER, () => withHttpApp(async () => {
+test("receipts credit only the exact revision; duplicates and mismatches change nothing", () => withHttpApp(async () => {
   const [a, b] = await twoReplicas();
   snapshot(T, 100);
   const hourly = (await sealAndRead()).find((x) => x.dataset === "ah-hourly");
@@ -88,8 +88,10 @@ test("receipts credit only the exact revision; duplicates and mismatches change 
   const first = ack(a);
   assert.equal(first.status, "recorded");
   assert.deepEqual(ack(a), { ...first, status: "duplicate" });
-  // The record changes after replica A archived it and before B does.
-  snapshot(T + 40, 80, "change");
+  // Item 1's record changes after replica A archived it and before B does.
+  // A second scope, so this partial view implies nothing about item 2.
+  withGuildTransaction((db) => recordMarketSnapshotInDatabase(db, { market: API, sourceType: "official_api", sourceId: "change", coverage: "full",
+    scope: "api:auctions:commodities", observedAt: T + 40, now: T + 40, items: [item(1, 80)] }));
   ack(b);
   const protection = withGuildDatabase((db) => archiveProtectionInDatabase(db));
   const protectedRows = withGuildDatabase((db) => db.prepare(`SELECT COUNT(*) AS n FROM market_series_hourly WHERE (archive_mask & ?) = ?`).get(protection.requiredMask, protection.requiredMask).n);
