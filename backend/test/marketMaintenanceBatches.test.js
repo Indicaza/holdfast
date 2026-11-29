@@ -7,6 +7,7 @@ import test from "node:test";
 import { closeGuildDatabase, guildDatabaseFile, withGuildDatabase, withGuildTransaction } from "../src/Data/database.js";
 import { maintainMarketsIfDue } from "../src/Market/marketRefresh.js";
 import { recordMarketSnapshotInDatabase, runMarketMaintenanceInDatabase } from "../src/Market/marketRepository.js";
+import { replicateEverythingInDatabase } from "../testSupport/storageProtection.js";
 
 // Market maintenance runs as many short transactions; the result must be
 // exactly what the single-transaction version produces.
@@ -65,6 +66,9 @@ async function seededCopies() {
   const source = await mkdtemp(path.join(os.tmpdir(), "holdfast-maintenance-seed-"));
   process.env.GUILD_DATA_DIR = source;
   seed();
+  // Complete replication assumed (archive-gated retention): these tests
+  // compare batched and single-transaction maintenance.
+  withGuildTransaction(replicateEverythingInDatabase);
   withGuildDatabase((db) => db.exec("PRAGMA wal_checkpoint(TRUNCATE)"));
   closeGuildDatabase();
   return { file: path.join(source, "holdfast.sqlite"), cleanup: () => rm(source, { recursive: true, force: true }) };
@@ -88,7 +92,7 @@ test("batched maintenance leaves exactly the state one big transaction leaves, i
       await copyFile(seeded.file, guildDatabaseFile());
       const before = withGuildDatabase((db) => db.prepare("SELECT COUNT(*) AS count FROM market_series_hourly").get().count);
       let yields = 0;
-      const result = await maintainMarketsIfDue({ now: NOW, batchRows: 100, yieldFn: async () => { yields += 1; } });
+      const result = await maintainMarketsIfDue({ now: NOW, batchRows: 100, retention: true, yieldFn: async () => { yields += 1; } });
       assert.ok(result.pruned.hourly > 0 && result.pruned.hourly < before, "hourly history past 48 hours is pruned, the rest kept");
       assert.ok(result.pruned.snapshots > 0, "superseded snapshots are dropped");
       assert.ok(result.transactions > 10, `split into many transactions (${result.transactions})`);

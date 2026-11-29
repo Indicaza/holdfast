@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { DatabaseSync } from "node:sqlite";
+import { LATEST_MIGRATION_VERSION } from "../testSupport/migrationVersions.js";
 
 import {
   guildDatabaseFile,
@@ -116,7 +117,7 @@ test("production startup snapshot captures the old database before migrations ru
     live.close();
 
     assert.deepEqual(inspectDatabase(guildDatabaseFile()), {
-      migration: 28,
+      migration: LATEST_MIGRATION_VERSION,
       members: 1,
       sentinel: "pre-migration-copy",
       integrity: "ok",

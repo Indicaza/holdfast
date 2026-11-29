@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { DatabaseSync } from "node:sqlite";
+import { expectedMigrationVersions } from "../testSupport/migrationVersions.js";
 
 import {
   guildDatabaseFile,
@@ -297,7 +298,7 @@ for (const withLegacyCompletionTable of [false, true]) {
       const upgraded = openGuildDatabase();
 
       try {
-        assert.deepEqual(appliedVersions(upgraded), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28]);
+        assert.deepEqual(appliedVersions(upgraded), expectedMigrationVersions());
         assert.deepEqual(persistentState(upgraded), before);
         assert.equal(upgraded.prepare("PRAGMA quick_check").get().quick_check, "ok");
         assert.equal(upgraded.prepare("PRAGMA foreign_key_check").all().length, 0);

@@ -4,6 +4,7 @@ import { Worker } from 'node:worker_threads'
 import { DatabaseSync } from 'node:sqlite'
 import { listStartupBackups } from '../Data/startupBackup.js'
 import { offsiteBackupHealth } from '../Data/offsiteBackup.js'
+import { readStorageControllerStatus } from '../Archive/storageControllerStatus.js'
 
 // Production storage observatory: read-only, bounded reports about disk
 // and database usage for administrators (and tools acting for them).
@@ -151,6 +152,7 @@ export function createStorageObservatory({
   statfsImpl = statfs,
   collectHeavy = runWorker,
   log = console,
+  controllerStatus = () => readStorageControllerStatus(),
 } = {}) {
   let light = null
   let heavy = null
@@ -278,6 +280,11 @@ export function createStorageObservatory({
     },
     async health() {
       return envelope('health', await health());
+    },
+    // The storage controller's decision and the archive-gated retention
+    // (one row and a few pragmas; cheap).
+    async archive() {
+      return envelope('archive', { controller: controllerStatus() })
     },
     async maintenance() {
       if (!heavy) return null
