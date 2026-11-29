@@ -235,15 +235,26 @@ function storeBatch(db, { dataset, kind, market, source, entries, seqFrom, seqTo
     return null; // caller retries with fewer records
   }
   const index = entries.map((entry) => entry.ref);
-  db.prepare(`INSERT INTO archive_batches (batch_id, dataset, market_key, source_type, sequence, prev_batch_id, kind, seq_from, seq_to,
-      record_count, sha256, bytes, uncompressed_bytes, created_at, sealed_at, payload, record_index)
+  const series = LEDGER_DATASETS[dataset].tracked && !LEDGER_DATASETS[dataset].raw;
+  const keys = series ? index.map((ref) => ref[0]).sort() : [];
+  const inserted = db.prepare(`INSERT INTO archive_batches (batch_id, dataset, market_key, source_type, sequence, prev_batch_id, kind, seq_from, seq_to,
+      record_count, sha256, bytes, uncompressed_bytes, created_at, sealed_at, key_from, key_to)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
     .run(encoded.batchId, dataset, market, source, encoded.body.sequence, encoded.body.prevBatchId, kind, seqFrom, seqTo, records.length,
-      encoded.sha256, encoded.gzip.length, encoded.bytes.length, encoded.body.createdAt, now, encoded.gzip,
-      gzipSync(Buffer.from(JSON.stringify(index), "utf8")));
+      encoded.sha256, encoded.gzip.length, encoded.bytes.length, encoded.body.createdAt, now, keys[0] ?? null, keys.at(-1) ?? null);
+  db.prepare("INSERT INTO archive_batch_payloads (batch_no, payload, record_index) VALUES (?, ?, ?)")
+    .run(Number(inserted.lastInsertRowid), encoded.gzip, index.some(Boolean) ? gzipSync(Buffer.from(JSON.stringify(index), "utf8")) : null);
   records = null;
+  // Replicas that already hold every record at these revisions (a legacy
+  // attestation before this batch was sealed) owe nothing for it.
+  if (series) coverBatchForHoldersInDatabase(db, Number(inserted.lastInsertRowid), entries.reduce((mask, entry) => mask & maskOf(entry.mask), ALL_SLOTS), now);
   return headerView(db.prepare(`SELECT ${HEADER_COLUMNS} FROM archive_batches WHERE batch_id = ?`).get(encoded.batchId));
 }
+
+// Bits of slots 0..52 (exact as JavaScript numbers); a slot above that
+// simply never takes the seal-time shortcut and receipts by ack.
+const ALL_SLOTS = (1n << 53n) - 1n;
+const maskOf = (value) => (Number.isSafeInteger(value) && value >= 0 ? BigInt(value) : 0n);
 
 function recordBytes(record) {
   return Buffer.byteLength(canonicalJson(record)) + 1;
@@ -302,7 +313,7 @@ function sealDeltaBatch(db, { dataset, market, source, now, maxBytes, maxRecords
       if (size > LIMITS.maxRecordBytes) throw new Error(`Archive record ${record.key} exceeds the record size limit`);
       if (entries.length && bytes + size > budget) { full = true; break; }
       bytes += size;
-      entries.push({ record, ref: [...rowRef(dataset, row), revision] });
+      entries.push({ record, ref: [...rowRef(dataset, row), revision], mask: row.archive_mask });
       rows.push(row);
       afterSeq = row.archive_seq;
     }
@@ -408,7 +419,7 @@ function sealBackfillPage(db, { dataset, market, now, maxRecords, maxBytes, ledg
       const size = recordBytes(record);
       if (size > LIMITS.maxRecordBytes) throw new Error(`Archive record ${record.key} exceeds the record size limit`);
       if (group.entries.length && group.bytes + size > budget) break;
-      group.entries.push({ record, ref: [...rowRef(dataset, row), revision] });
+      group.entries.push({ record, ref: [...rowRef(dataset, row), revision], mask: row.archive_mask });
       group.bytes += size;
       groups.set(row.source_type, group);
     }
@@ -539,7 +550,8 @@ export function sealArchiveBatchesInDatabase(db, options = {}) {
 
 export function readSealedBatchInDatabase(db, batchId) {
   if (!isBatchId(batchId)) return null;
-  const row = db.prepare(`SELECT ${HEADER_COLUMNS}, payload FROM archive_batches WHERE batch_id = ?`).get(batchId);
+  const row = db.prepare(`SELECT ${HEADER_COLUMNS.split(", ").map((column) => "b." + column.trim()).join(", ")}, p.payload FROM archive_batches b
+    JOIN archive_batch_payloads p ON p.batch_no = b.batch_no WHERE b.batch_id = ?`).get(batchId);
   if (!row || row.payload_dropped_at != null || !row.payload) return null;
   return { header: headerView(row), gzip: Buffer.from(row.payload) };
 }
@@ -590,7 +602,8 @@ export function acknowledgeBatchInDatabase(db, { replicaId, batchId, sha256, rec
   if (!replica) return { error: "replica_not_authorized" };
   if (replica.revoked_at != null) return { error: "replica_revoked" };
   if (!isBatchId(batchId)) return { error: "invalid_request" };
-  const batch = db.prepare("SELECT batch_no, batch_id, dataset, market_key, source_type, sha256, record_count, record_index FROM archive_batches WHERE batch_id = ?").get(batchId);
+  const batch = db.prepare(`SELECT b.batch_no, b.batch_id, b.dataset, b.market_key, b.source_type, b.sha256, b.record_count, p.record_index
+    FROM archive_batches b LEFT JOIN archive_batch_payloads p ON p.batch_no = b.batch_no WHERE b.batch_id = ?`).get(batchId);
   if (!batch) return { error: "batch_unknown" };
   if (sha256 !== batch.sha256) return { error: "checksum_mismatch" };
   if (recordCount !== batch.record_count) return { error: "count_mismatch" };
@@ -599,21 +612,98 @@ export function acknowledgeBatchInDatabase(db, { replicaId, batchId, sha256, rec
   const refs = batch.record_index ? JSON.parse(gunzipSync(batch.record_index).toString("utf8")) : [];
   const credited = creditRows(db, batch.dataset, batch.market_key, batch.source_type, replica.slot, refs);
   const receiptId = receiptIdFor(replica.replica_id, batch.batch_id, batch.sha256);
-  db.prepare(`INSERT INTO archive_receipts (replica_id, batch_id, receipt_id, sha256, record_count, credited, received_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?)`).run(replica.replica_id, batch.batch_id, receiptId, batch.sha256, batch.record_count, credited, now);
-  const protection = archiveProtectionInDatabase(db, { env });
+  writeReceipt(db, { replica, batch, receiptId, credited, kind: "ack", now, env });
+  return { status: "recorded", receiptId, batchId: batch.batch_id };
+}
+
+// One receipt, of either kind, and its effect on the batch: the replica's
+// bit in receipt_mask and, once every required replica holds it,
+// replicated_at. Everything that counts receipts reads these.
+function writeReceipt(db, { replica, batch, receiptId, credited, kind, now, env = process.env }) {
+  db.prepare(`INSERT INTO archive_receipts (replica_id, batch_id, receipt_id, sha256, record_count, credited, received_at, kind)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(replica.replica_id, batch.batch_id, receiptId, batch.sha256, batch.record_count, credited, now, kind);
   db.prepare("UPDATE archive_batches SET receipt_mask = receipt_mask | (1 << ?) WHERE batch_no = ?").run(replica.slot, batch.batch_no);
+  const protection = archiveProtectionInDatabase(db, { env });
   if (protection.quorumReady) {
     db.prepare("UPDATE archive_batches SET replicated_at = ? WHERE batch_no = ? AND replicated_at IS NULL AND (receipt_mask & ?) = ?")
       .run(now, batch.batch_no, protection.requiredMask, protection.requiredMask);
   }
-  return { status: "recorded", receiptId, batchId: batch.batch_id };
+}
+
+// Attested coverage ------------------------------------------------------------------
+//
+// A replica that holds every record of a stored series batch at exactly the
+// batch's revisions (its bit is set on each row while archive_rev still
+// equals the record revision) gets an 'attested' receipt for it, so a
+// legacy import is never downloaded again. Checked after an attestation
+// (batches of its partition and key range) and when a batch is sealed.
+
+const MAX_COVERAGE_CANDIDATES = 64;
+const COVERAGE_SCAN = 256;
+
+function batchRefs(db, batchNo) {
+  const row = db.prepare("SELECT record_index FROM archive_batch_payloads WHERE batch_no = ?").get(batchNo);
+  return row?.record_index ? JSON.parse(gunzipSync(row.record_index).toString("utf8")) : null;
+}
+
+function replicaHoldsAll(db, batch, slot, refs) {
+  const spec = LEDGER_DATASETS[batch.dataset];
+  if (!spec?.tracked || spec.raw || !refs?.length) return false;
+  const held = db.prepare(`SELECT 1 FROM ${spec.table} WHERE market_key = ? AND item_key = ? AND source_type = ? AND ${spec.period} = ?
+    AND archive_rev = ? AND ((archive_mask >> ?) & 1) = 1`);
+  return refs.every((ref) => held.get(batch.market_key, ref[0], batch.source_type, ref[1], ref[2], slot));
+}
+
+function latestAttestation(db, replicaId, batch) {
+  return db.prepare(`SELECT receipt_id FROM archive_attestations WHERE replica_id = ? AND dataset = ? AND market_key = ? AND source_type = ?
+    ORDER BY created_at DESC LIMIT 1`).get(replicaId, batch.dataset, batch.market_key, batch.source_type)?.receipt_id ?? null;
+}
+
+const attestedReceiptId = (replicaId, batchId, attestation) => "at_" + sha256Hex(canonicalJson({ protocol: PROTOCOL, replicaId, batchId, attestation })).slice(0, 40);
+
+function coverBatch(db, { replica, batch, refs, attestation, now }) {
+  if (db.prepare("SELECT 1 FROM archive_receipts WHERE replica_id = ? AND batch_id = ?").get(replica.replica_id, batch.batch_id)) return false;
+  if (!replicaHoldsAll(db, batch, replica.slot, refs)) return false;
+  const basis = attestation ?? latestAttestation(db, replica.replica_id, batch);
+  writeReceipt(db, { replica, batch, receiptId: attestedReceiptId(replica.replica_id, batch.batch_id, basis), credited: 0, kind: "attested", now });
+  return true;
+}
+
+const BATCH_COLUMNS = "batch_no, batch_id, dataset, market_key, source_type, sha256, record_count, receipt_mask";
+
+// Seal time: `candidates` is the AND of the sealed rows' masks, so only
+// replicas whose bit was on every row are checked against the table.
+function coverBatchForHoldersInDatabase(db, batchNo, candidates, now) {
+  if (!candidates) return 0;
+  const batch = db.prepare(`SELECT ${BATCH_COLUMNS} FROM archive_batches WHERE batch_no = ?`).get(batchNo);
+  const refs = batchRefs(db, batchNo);
+  let covered = 0;
+  for (const replica of db.prepare("SELECT replica_id, slot FROM archive_replicas WHERE revoked_at IS NULL AND slot < 53").all()) {
+    if (candidates & (1n << BigInt(replica.slot)) && coverBatch(db, { replica, batch, refs, attestation: null, now })) covered += 1;
+  }
+  return covered;
+}
+
+// After an attestation: stored batches of the partition whose key range
+// overlaps the attested keys and that the replica has no receipt for.
+// Bounded: at most COVERAGE_SCAN headers by index, MAX_COVERAGE_CANDIDATES
+// checked, each check stopping at the first record the replica lacks.
+function coverAttestedBatchesInDatabase(db, { replica, dataset, market, source, keyFrom, keyTo, attestation, now }) {
+  const batches = db.prepare(`SELECT ${BATCH_COLUMNS} FROM (
+      SELECT ${BATCH_COLUMNS}, key_to FROM archive_batches INDEXED BY archive_batches_keys_idx
+      WHERE dataset = ? AND source_type = ? AND market_key = ? AND payload_dropped_at IS NULL AND key_from <= ?
+      ORDER BY key_from DESC LIMIT ?)
+    WHERE key_to >= ? AND ((receipt_mask >> ?) & 1) = 0 ORDER BY batch_no LIMIT ?`)
+    .all(dataset, source, market, keyTo, COVERAGE_SCAN, keyFrom, replica.slot, MAX_COVERAGE_CANDIDATES);
+  let covered = 0;
+  for (const batch of batches) if (coverBatch(db, { replica, batch, refs: batchRefs(db, batch.batch_no), attestation, now })) covered += 1;
+  return covered;
 }
 
 export function readReceiptInDatabase(db, { replicaId, batchId }) {
   const row = db.prepare("SELECT * FROM archive_receipts WHERE replica_id = ? AND batch_id = ?").get(String(replicaId ?? ""), String(batchId ?? ""));
   return row ? { replicaId: row.replica_id, batchId: row.batch_id, receiptId: row.receipt_id, sha256: row.sha256, recordCount: row.record_count,
-    credited: row.credited, receivedAt: row.received_at } : null;
+    credited: row.credited, receivedAt: row.received_at, kind: row.kind } : null;
 }
 
 // Payloads of batches every required replica holds are dropped after a
@@ -625,8 +715,9 @@ export function dropReplicatedPayloadsInDatabase(db, { now = nowSeconds(), grace
   const rows = db.prepare(`SELECT batch_no, bytes FROM archive_batches INDEXED BY archive_batches_held_idx WHERE payload_dropped_at IS NULL
       AND replicated_at IS NOT NULL AND replicated_at <= ? AND (receipt_mask & ?) = ? ORDER BY batch_no LIMIT ?`)
     .all(now - graceSeconds, protection.requiredMask, protection.requiredMask, limit);
-  const drop = db.prepare("UPDATE archive_batches SET payload = NULL, record_index = NULL, payload_dropped_at = ? WHERE batch_no = ?");
-  for (const row of rows) drop.run(now, row.batch_no);
+  const drop = db.prepare("UPDATE archive_batches SET payload_dropped_at = ? WHERE batch_no = ?");
+  const remove = db.prepare("DELETE FROM archive_batch_payloads WHERE batch_no = ?");
+  for (const row of rows) { drop.run(now, row.batch_no); remove.run(row.batch_no); }
   return { dropped: rows.length, bytes: rows.reduce((sum, row) => sum + row.bytes, 0) };
 }
 
@@ -674,6 +765,8 @@ export function attestLegacyRecordsInDatabase(db, { replicaId, legacyDataset, pa
   let mismatched = 0;
   let unknown = 0;
   const seen = new Set();
+  let keyFrom = null;
+  let keyTo = null;
   for (const { key, dataSha256: claimed } of records) {
     if (seen.has(key)) continue;
     seen.add(key);
@@ -683,13 +776,19 @@ export function attestLegacyRecordsInDatabase(db, { replicaId, legacyDataset, pa
     if (dataSha256(recordData(row)) !== claimed) { mismatched += 1; continue; }
     credit.run(replica.slot, market, parsed.itemKey, source, parsed.period, row.archive_rev);
     matched.push({ key, revision: row.archive_rev });
+    if (keyFrom === null || parsed.itemKey < keyFrom) keyFrom = parsed.itemKey;
+    if (keyTo === null || parsed.itemKey > keyTo) keyTo = parsed.itemKey;
   }
   const receiptId = attestationReceiptId({ replicaId: replica.replica_id, dataset, partition: { market, source }, records: matched });
   db.prepare(`INSERT OR IGNORE INTO archive_attestations (receipt_id, replica_id, dataset, legacy_dataset, market_key, source_type, hold_id,
       submitted, matched, mismatched, unknown, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
     .run(receiptId, replica.replica_id, dataset, legacyDataset, market, source, typeof holdId === "string" ? holdId.slice(0, 64) : null,
       records.length, matched.length, mismatched, unknown, now);
-  return { receiptId, matched: matched.length, mismatched, unknown };
+  // Stored batches the replica now holds completely need no download.
+  const coveredBatches = matched.length
+    ? coverAttestedBatchesInDatabase(db, { replica, dataset, market, source, keyFrom, keyTo, attestation: receiptId, now })
+    : 0;
+  return { receiptId, matched: matched.length, mismatched, unknown, coveredBatches };
 }
 
 // Obligations and metrics (scheduler, storage controller, status) ------------------

@@ -122,10 +122,11 @@ header kept), `archive_receipts (replica_id, batch_id) PK`,
 Implementation notes (`feat/archive-ledger`; clarifications, not contract
 changes):
 
-- **Dormant until first seal.** After migration 27 the triggers already give
-  every change a fresh revision and reset `archive_mask`, but leave
-  `archive_seq` NULL, so no backlog is indexed while nothing seals (an
-  all-pending partial index costs ~60–75 B per series row). The first sealing
+- **Dormant until first seal.** After migration 27 the triggers do no work
+  until the ledger is activated, except on a row a replica's bit already
+  names (a legacy attestation), whose change takes a fresh revision and
+  clears the bits. No backlog is indexed while nothing seals (an all-pending
+  partial index costs ~60–75 B per series row) and ingestion pays nothing. The first sealing
   run *activates* the ledger (`archive_journal.active_from` = journal seq,
   `raw_watermark` = highest raw id) and opens a backfill walk per dataset and
   market. "Pre-ledger rows" therefore means rows whose current revision
@@ -147,6 +148,17 @@ changes):
 - **Backfill/snapshot batches** take a fresh journal sequence
   (`seqFrom = seqTo`), and a backfill page is sealed only while its partition
   has no pending delta, so `seqFrom > previous.seqTo` always holds.
+- **Attested receipts.** When a replica's bit is set on every record of a
+  stored series batch at exactly that batch's revisions (a legacy
+  attestation), the ledger writes a receipt with `kind = 'attested'`
+  (`receiptId = "at_" + sha256({protocol, replicaId, batchId,
+  attestation})[0:40]`). It is checked after each attestation (stored
+  batches of that partition whose item-key range overlaps the matched keys,
+  bounded) and when a batch is sealed (replicas whose bit was on every sealed
+  row). Such receipts count exactly like acks: obligations, partial
+  replication, payload drop. A partial match or a record changed since the
+  attestation leaves the batch outstanding. Payloads live in
+  `archive_batch_payloads`, apart from headers.
 - **Payloads** are dropped (header and receipts kept) once every required
   replica holds a receipt, the quorum is ready and
   `ARCHIVE_PAYLOAD_GRACE_SECONDS` (default 86400) has passed. A batch whose
