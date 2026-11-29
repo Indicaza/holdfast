@@ -238,14 +238,19 @@ test("metrics: database figures, replica availability, derived metrics and the r
     db.prepare("UPDATE archive_replicas SET last_seen_at = ? WHERE device_id = 'test-replica-1'").run(now - 3 * HOUR);
   });
   const availability = withGuildDatabase((db) => replicaAvailabilityInDatabase(db, { now }));
-  assert.deepEqual(availability, { registered: 2, online: 1, quorum: 2, quorumReady: true, source: "last_seen" });
+  // With the scheduler's archive_replica_state present, availability also
+  // counts heartbeats; without it, the replica's last authenticated call.
+  const scheduler = withGuildDatabase((db) => Boolean(db.prepare("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'archive_replica_state'").get()));
+  assert.deepEqual(availability, { registered: 2, online: 1, quorum: 2, quorumReady: true, source: scheduler ? "scheduler" : "last_seen" });
   // The scheduler's heartbeats count where its table exists (migration 28).
+  // Without migration 28 the test stands in a minimal table for it.
   withGuildTransaction((db) => {
-    db.exec("CREATE TABLE archive_replica_state (replica_id TEXT PRIMARY KEY, last_heartbeat_at INTEGER)");
-    db.prepare("INSERT INTO archive_replica_state SELECT replica_id, ? FROM archive_replicas").run(now - 30);
+    if (!scheduler) db.exec("CREATE TABLE archive_replica_state (replica_id TEXT PRIMARY KEY, last_heartbeat_at INTEGER)");
+    db.prepare(`INSERT INTO archive_replica_state (replica_id, last_heartbeat_at) SELECT replica_id, ? FROM archive_replicas WHERE true
+      ON CONFLICT(replica_id) DO UPDATE SET last_heartbeat_at = excluded.last_heartbeat_at`).run(now - 30);
   });
   assert.deepEqual(withGuildDatabase((db) => replicaAvailabilityInDatabase(db, { now })).online, 2);
-  withGuildTransaction((db) => db.exec("DROP TABLE archive_replica_state"));
+  withGuildTransaction((db) => db.exec(scheduler ? "DELETE FROM archive_replica_state" : "DROP TABLE archive_replica_state"));
   const figures = withGuildDatabase((db) => collectStorageControllerFigures(db, { now, countRows: true }));
   assert.ok(figures.pageSize > 0 && figures.rawLastHour.rows >= 1 && figures.rawLastHour.bytes > 0);
   assert.equal(figures.rowCounts.market_series_hourly.rows, 12);
