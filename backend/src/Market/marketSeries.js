@@ -20,7 +20,14 @@
 // final. A period is final when observations can no longer arrive for any
 // of its days (see LATE_DAYS); final rows are never recomputed, so deleting
 // their days can never shrink them.
+//
+// And nothing is deleted before every required archive replica holds the
+// row's exact current revision (gw-archive/2; seriesPruneSteps below and
+// docs/DATA_RETENTION.md, "Archive-gated retention"). Until a quorum of
+// replicas exists, history is kept, not pruned. The windows above are
+// minimum ages, configurable as retention targets.
 import { gapSeconds, median } from "./marketAnalysis.js";
+import { countUnprotectedInDatabase, RETENTION_TARGET_DEFAULTS, runGatedDeleteInDatabase } from "../Archive/storageControllerRetention.js";
 
 export const RETENTION = Object.freeze({
   hourlyHours: 48,
@@ -253,60 +260,75 @@ export function isWatchedInDatabase(db, marketKeys, itemKey) {
 // Retention, one statement per resolution, run per market and item range
 // (the tables are keyed by market and item, so each run is a short range
 // scan). Every delete names the coarser row that must already hold what it
-// removes.
+// removes, and every delete is archive-gated: a row goes only once every
+// required replica holds its exact current revision (the predicate is part
+// of the DELETE itself, Archive/storageControllerRetention.js), at most
+// `limit` rows per statement. With the replica quorum not ready nothing is
+// deleted. `targets` are the configured retention targets
+// (retentionTargets(); defaults equal RETENTION).
 const WATCHED = (table) => `EXISTS (SELECT 1 FROM market_watched w WHERE w.market_key = ${table}.market_key AND w.item_key = ${table}.item_key)`;
 const SAME_SERIES = (alias, table) => `${alias}.market_key = ${table}.market_key AND ${alias}.item_key = ${table}.item_key AND ${alias}.source_type = ${table}.source_type`;
+const RANGE = "market_key = ? AND item_key >= ? AND item_key < ?";
+export const SERIES_PRUNE_BATCH_ROWS = 2000;
 
-export function seriesPruneSteps(now) {
+export function seriesPruneSteps(now, { targets = RETENTION_TARGET_DEFAULTS } = {}) {
   const hour = (hours) => Math.floor((now - hours * 3600) / 3600);
   const day = (days) => dayOf(now - days * 86400);
-  const range = "market_key = ? AND item_key >= ? AND item_key < ?";
   return [
     {
       name: "hourly",
       table: "market_series_hourly",
-      sql: `DELETE FROM market_series_hourly WHERE ${range} AND hour < ? AND (hour < ? OR NOT ${WATCHED("market_series_hourly")})
+      where: `${RANGE} AND hour < ? AND (hour < ? OR NOT ${WATCHED("market_series_hourly")})
         AND EXISTS (SELECT 1 FROM market_series_daily d WHERE ${SAME_SERIES("d", "market_series_hourly")} AND d.day = date(market_series_hourly.hour * 3600, 'unixepoch'))`,
-      held: `SELECT COUNT(*) AS n FROM market_series_hourly WHERE ${range} AND hour < ? AND (hour < ? OR NOT ${WATCHED("market_series_hourly")})`,
-      params: [hour(RETENTION.hourlyHours), hour(RETENTION.watchedHourlyHours)],
+      held: `SELECT COUNT(*) AS n FROM market_series_hourly WHERE ${RANGE} AND hour < ? AND (hour < ? OR NOT ${WATCHED("market_series_hourly")})`,
+      params: [hour(targets.hourlyHours), hour(targets.watchedHourlyHours)],
     },
     {
       name: "daily",
       table: "market_series_daily",
-      sql: `DELETE FROM market_series_daily WHERE ${range} AND day < ? AND (day < ? OR NOT ${WATCHED("market_series_daily")})
+      where: `${RANGE} AND day < ? AND (day < ? OR NOT ${WATCHED("market_series_daily")})
         AND EXISTS (SELECT 1 FROM market_series_weekly w WHERE ${SAME_SERIES("w", "market_series_daily")} AND w.final = 1
           AND w.week = date(market_series_daily.day, '-' || ((CAST(strftime('%w', market_series_daily.day) AS INTEGER) + 6) % 7) || ' days'))
         AND EXISTS (SELECT 1 FROM market_series_monthly m WHERE ${SAME_SERIES("m", "market_series_daily")} AND m.final = 1
           AND m.month = substr(market_series_daily.day, 1, 7) || '-01')`,
-      held: `SELECT COUNT(*) AS n FROM market_series_daily WHERE ${range} AND day < ? AND (day < ? OR NOT ${WATCHED("market_series_daily")})`,
-      params: [day(RETENTION.dailyDays), day(RETENTION.watchedDailyDays)],
+      held: `SELECT COUNT(*) AS n FROM market_series_daily WHERE ${RANGE} AND day < ? AND (day < ? OR NOT ${WATCHED("market_series_daily")})`,
+      params: [day(targets.dailyDays), day(targets.watchedDailyDays)],
     },
     {
       name: "weekly",
       table: "market_series_weekly",
-      sql: `DELETE FROM market_series_weekly WHERE ${range} AND week < ? AND final = 1
+      where: `${RANGE} AND week < ? AND final = 1
         AND EXISTS (SELECT 1 FROM market_series_monthly m WHERE ${SAME_SERIES("m", "market_series_weekly")} AND m.final = 1
           AND m.month = substr(market_series_weekly.week, 1, 7) || '-01')`,
-      held: `SELECT COUNT(*) AS n FROM market_series_weekly WHERE ${range} AND week < ?`,
-      params: [day(RETENTION.weeklyWeeks * 7)],
+      held: `SELECT COUNT(*) AS n FROM market_series_weekly WHERE ${RANGE} AND week < ?`,
+      params: [day(targets.weeklyWeeks * 7)],
     },
     {
       name: "monthly",
       table: "market_series_monthly",
-      sql: `DELETE FROM market_series_monthly WHERE ${range} AND month < ?`,
-      held: null,
-      params: [monthsBefore(now, RETENTION.monthlyMonths)],
+      // Months have no coarser row: kept until protected, then pruned once
+      // older than their target.
+      where: `${RANGE} AND month < ?`,
+      held: `SELECT COUNT(*) AS n FROM market_series_monthly WHERE ${RANGE} AND month < ?`,
+      params: [monthsBefore(now, targets.monthlyMonths)],
     },
   ];
 }
 
-export function runSeriesPruneStepInDatabase(db, step, marketKey, range = null) {
+// One bounded, gated delete of a step for one market and item range.
+// `removed` < `limit` means the range is done for this step. `held`: rows
+// past their retention still stored (a coarser row is missing, or they are
+// not yet protected); `unprotected`: those of them held only because no
+// quorum of replicas holds their current revision yet. Shown in
+// diagnostics.
+export function runSeriesPruneStepInDatabase(db, step, marketKey, range = null, { limit = SERIES_PRUNE_BATCH_ROWS, env = process.env, counts = true } = {}) {
   const keys = [marketKey, range?.from ?? "", range?.to ?? KEY_MAX];
-  const removed = Number(db.prepare(step.sql).run(...keys, ...step.params).changes);
-  // Rows past their retention that stay because a coarser row is missing:
-  // non-zero only if roll-ups are behind. Shown in diagnostics.
-  const held = step.held ? Number(db.prepare(step.held).get(...keys, ...step.params).n) : 0;
-  return { removed, held };
+  const params = [...keys, ...step.params];
+  const removed = runGatedDeleteInDatabase(db, { table: step.table, where: step.where, params, limit, env });
+  if (!counts || removed >= limit) return { removed, held: 0, unprotected: 0 };
+  const held = step.held ? Number(db.prepare(step.held).get(...params).n) : 0;
+  const unprotected = held ? countUnprotectedInDatabase(db, { table: step.table, where: step.where, params, env }) : 0;
+  return { removed, held, unprotected };
 }
 
 // Ranges: which resolution answers them and how far back they reach.

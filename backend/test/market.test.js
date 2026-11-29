@@ -30,6 +30,7 @@ import {
 } from "../src/Market/marketRepository.js";
 import { rollUpWeeksInDatabase } from "../src/Market/marketSeries.js";
 import { withHttpApp } from "../testSupport/httpHarness.js";
+import { replicateEverythingInDatabase } from "../testSupport/storageProtection.js";
 
 const NOW = 1794300000;
 const API_MARKET = { marketKey: "api:us:house-113", kind: "api_house", region: "us", rulesetId: 2, houseId: 113, faction: "alliance", name: "US Alliance Auction House (113)" };
@@ -234,6 +235,8 @@ test("history keeps every hour of a day, rolls up to days and weeks, leaves gaps
   assert.equal(monthly.resolution, "month");
   assert.ok(monthly.series[0].points.length >= 1 && monthly.series[0].points.every((entry) => entry.days >= 1), "a month summarises its observed days");
   withGuildTransaction((db) => {
+    assert.equal(pruneMarketDataInDatabase(db, now + 12 * 86400).hourly, 0, "no replica holds it: nothing is pruned");
+    replicateEverythingInDatabase(db);
     const removed = pruneMarketDataInDatabase(db, now + 12 * 86400);
     assert.ok(removed.hourly > 0, "hourly kept 48 hours");
     assert.equal(removed.daily, 0, "daily kept 30 days");
