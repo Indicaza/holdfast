@@ -72,7 +72,14 @@ function chains(batches) {
 test("triggers journal inserts and real data changes only; ledger writes and prune deletes never bump", () => withHttpApp(async () => {
   snapshot(T - 60, 90, "dormant");
   const dormant = rows("market_series_hourly");
-  assert.ok(dormant.every((row) => row.archive_rev > 1 && row.archive_seq === null), "dormant ledger: revisions, but no backlog");
+  const quiet = journal();
+  assert.ok(dormant.every((row) => row.archive_rev === 1 && row.archive_seq === null && row.archive_mask === 0), "dormant ledger: triggers do nothing, no backlog");
+  // A dormant row a replica already vouched for does take a new revision when it changes.
+  withGuildDatabase((db) => db.prepare("UPDATE market_series_hourly SET archive_mask = 1 WHERE item_key = 'i:1'").run());
+  snapshot(T - 30, 95, "dormant-change");
+  const vouched = rows("market_series_hourly");
+  assert.deepEqual(vouched.map((row) => [row.item_key, row.archive_rev > 1, row.archive_mask, row.archive_seq]), [["i:1", true, 0, null], ["i:2", false, 0, null]]);
+  assert.equal(journal(), quiet + 1);
   assert.equal(withGuildDatabase(archiveLedgerStateInDatabase).active, false);
   activate();
   assert.equal(withGuildDatabase(archiveLedgerStateInDatabase).activeFrom, journal());
@@ -96,7 +103,8 @@ test("triggers journal inserts and real data changes only; ledger writes and pru
   withGuildDatabase((db) => db.prepare(`DELETE FROM market_series_daily WHERE market_key = ?`).run(API.marketKey));
   assert.equal(journal(), before + 1, "pruning deletes are not data changes");
   // Every journaled sequence is distinct.
-  const all = withGuildDatabase((db) => db.prepare(`SELECT archive_rev FROM market_series_hourly UNION ALL SELECT archive_seq FROM market_raw_observations`).all());
+  const all = withGuildDatabase((db) => db.prepare(`SELECT archive_rev FROM market_series_hourly WHERE archive_rev > 1
+    UNION ALL SELECT archive_seq FROM market_raw_observations WHERE archive_seq IS NOT NULL`).all());
   assert.equal(new Set(all.map((row) => row.archive_rev)).size, all.length);
 }));
 
@@ -399,7 +407,8 @@ test("backfill seals rows from before activation once at their revision; rows ch
   assert.ok(kinds.has("backfill") && kinds.has("delta"));
   const dailyRecords = latest("ah-daily");
   assert.equal(dailyRecords.size, 3);
-  assert.ok(dailyRecords.get("official_apiagg:i:1|2026-11-02").revision > 1, "changed while dormant: backfilled at its current revision");
+  assert.equal(dailyRecords.get("official_apiagg:i:1|2026-11-02").revision, 1, "changed while dormant with no replica bit: backfilled at revision 1");
+  assert.equal(dailyRecords.get("official_apiagg:i:1|2026-11-02").data.samples, 2, "with its current data");
   assert.ok(dailyRecords.get("official_apiagg:i:2|2026-11-03").revision > db.prepare("SELECT active_from FROM archive_journal").get().active_from);
   for (const row of db.prepare("SELECT * FROM market_series_daily").all()) {
     assert.equal(dailyRecords.get(row.source_type + `agg:${row.item_key}|${row.day}`).revision, row.archive_rev);
@@ -419,4 +428,85 @@ test("ah-current is sealed as at most daily snapshot batches", () => withHttpApp
   const next = decoded(seal(T + DAY + 20)).filter((batch) => batch.dataset === "ah-current");
   assert.equal(next.length, 1);
   assertContinuity(first[0], next[0]);
+}));
+
+// Attested coverage: a legacy import is never downloaded again.
+async function attestDaily(replica, { only = null, now = T + 5 } = {}) {
+  const { dataSha256 } = await import("../src/Archive/protocol.js");
+  const current = rows("market_series_daily").filter((row) => !only || only.includes(row.item_key));
+  const records = current.map((row) => ({ key: `agg:${row.item_key}|${row.day}`, dataSha256: dataSha256(recordData(row)) }));
+  return withGuildTransaction((db) => attestLegacyRecordsInDatabase(db, { replicaId: replica.replicaId, legacyDataset: "market-daily",
+    partition: { market: API.marketKey, source: "official_api" }, records, now }));
+}
+const outstandingIds = (replica) => withGuildDatabase((db) => listOutstandingBatchesInDatabase(db, { replicaId: replica.replicaId })).batches.map((header) => header.batchId);
+const dailyHeader = (sealed) => sealed.find((header) => header.dataset === "ah-daily");
+const receiptOf = (replica, header) => withGuildDatabase((db) => db.prepare("SELECT kind, receipt_id FROM archive_receipts WHERE replica_id = ? AND batch_id = ?").get(replica.replicaId, header.batchId));
+
+test("attested coverage: imported before sealing, the batch is no obligation (backfill and delta)", () => withHttpApp(async () => {
+  const [a, b] = replicas("dev-a", "dev-b");
+  snapshot(T, 100);
+  const imported = await attestDaily(a);
+  assert.equal(imported.matched, 2);
+  const sealed = seal();
+  const daily = dailyHeader(sealed);
+  assert.equal(daily.kind, "backfill");
+  assert.equal(receiptOf(a, daily).kind, "attested");
+  assert.ok(receiptOf(a, daily).receipt_id.startsWith("at_"));
+  assert.ok(!outstandingIds(a).includes(daily.batchId), "imported records are not downloaded again");
+  assert.ok(outstandingIds(a).includes(sealed.find((header) => header.dataset === "ah-hourly").batchId), "what was not imported still is");
+  assert.ok(outstandingIds(b).includes(daily.batchId), "another replica still owes it");
+  assert.equal(ack(a, daily).status, "duplicate");
+  // After activation: a delta whose rows were attested before it was sealed.
+  snapshot(T + 60, 120, "next");
+  await attestDaily(a, { now: T + 70 });
+  const delta = dailyHeader(seal(T + 80));
+  assert.equal(delta.kind, "delta");
+  assert.equal(receiptOf(a, delta).kind, "attested");
+  assert.ok(!outstandingIds(a).includes(delta.batchId));
+}));
+
+test("attested coverage: imported after sealing, the obligation disappears and counts for payload retention", () => withHttpApp(async () => {
+  const [a, b] = replicas("dev-a", "dev-b");
+  snapshot(T, 100);
+  const daily = dailyHeader(seal());
+  assert.ok(outstandingIds(a).includes(daily.batchId));
+  assert.equal((await attestDaily(a)).coveredBatches, 1);
+  assert.ok(!outstandingIds(a).includes(daily.batchId));
+  assert.equal(withGuildDatabase((db) => listPartiallyReplicatedBatchesInDatabase(db)).batches.map((header) => header.batchId).includes(daily.batchId), true);
+  const again = await attestDaily(a, { now: T + 6 });
+  assert.equal(again.coveredBatches, 0, "idempotent");
+  assert.equal(withGuildDatabase((db) => db.prepare("SELECT COUNT(*) AS n FROM archive_receipts WHERE batch_id = ?").get(daily.batchId).n), 1);
+  ack(b, daily);
+  assert.equal(withGuildTransaction((db) => dropReplicatedPayloadsInDatabase(db, { now: T + 10 * DAY, graceSeconds: 0 })).dropped, 1, "an attested receipt counts toward full replication");
+}));
+
+test("attested coverage: a partial match stays an obligation", () => withHttpApp(async () => {
+  const [a] = replicas("dev-a");
+  snapshot(T, 100);
+  await attestDaily(a, { only: ["i:1"] });
+  const daily = dailyHeader(seal());
+  assert.equal(receiptOf(a, daily), undefined);
+  assert.ok(outstandingIds(a).includes(daily.batchId));
+  const [b] = replicas("dev-b");
+  assert.equal((await attestDaily(b, { only: ["i:2"] })).coveredBatches, 0);
+  assert.ok(outstandingIds(b).includes(daily.batchId));
+}));
+
+test("attested coverage: a record changed after the attestation stays an obligation", () => withHttpApp(async () => {
+  const [a] = replicas("dev-a");
+  snapshot(T, 100);
+  await attestDaily(a);
+  snapshot(T + 60, 50, "changed");
+  const daily = dailyHeader(seal(T + 70));
+  assert.equal(receiptOf(a, daily), undefined, "the batch holds revisions the replica never verified");
+  assert.ok(outstandingIds(a).includes(daily.batchId));
+  // Sealed first, then changed, then a stale import: nothing is covered.
+  const [b] = replicas("dev-b");
+  const { dataSha256 } = await import("../src/Archive/protocol.js");
+  const stale = rows("market_series_daily").map((row) => ({ key: `agg:${row.item_key}|${row.day}`, dataSha256: dataSha256(recordData(row)) }));
+  snapshot(T + 120, 40, "again");
+  const result = withGuildTransaction((db) => attestLegacyRecordsInDatabase(db, { replicaId: b.replicaId, legacyDataset: "market-daily",
+    partition: { market: API.marketKey, source: "official_api" }, records: stale, now: T + 130 }));
+  assert.deepEqual([result.matched, result.mismatched, result.coveredBatches], [0, 2, 0]);
+  assert.ok(outstandingIds(b).includes(daily.batchId));
 }));
