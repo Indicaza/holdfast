@@ -22,7 +22,9 @@ import { connect, post, syncCharacter } from "../testSupport/lootHarness.js";
 // controller's gate. Production defaults stay off.
 
 const NOW = Math.floor(Date.now() / 1000);
-const OPEN_GATE = { blizzard: true, addon: true, throttle: 1, state: "normal", reason: "controller_not_installed" };
+// Migration 29 installs the storage controller; before its first tick the
+// gate is open and says so (Archive/ingestionGate.js).
+const OPEN_GATE = { blizzard: true, addon: true, throttle: 1, state: "normal", reason: "controller_not_started" };
 const ALLIANCE = "game:us:live-realm:alliance";
 const NEUTRAL = "game:us:live-realm:neutral";
 const API_HOUSE = "api:us:house-501";

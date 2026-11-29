@@ -385,7 +385,9 @@ export async function withArchiveLifecycle(t, run, { env = {}, controllerConfig 
         replicaState: (device) => withGuildDatabase((db) => db.prepare("SELECT * FROM archive_replica_state WHERE replica_id = ?").get(device.replicaId)),
       };
 
-      writeMarketIngestionControls({ blizzard: true, addon: true }, memberIds.owner);
+      // Production defaults start every market outside the rollout
+      // (marketIngestionPolicy.js); the scenarios ingest from every market.
+      writeMarketIngestionControls({ blizzard: true, addon: true, rollout: { blizzard: { percent: 100 }, addon: { percent: 100 } } }, memberIds.owner);
       try {
         await run(sim);
       } finally {

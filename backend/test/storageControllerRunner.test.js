@@ -183,6 +183,11 @@ test("addon scans: paused gate refuses before anything is stored; throttled admi
       payload: { schemaVersion: 1, scanId: key, observedAt: 1793340000, market: { faction: "alliance" }, query: { kind: "commodity" }, coverage: "items",
         items: [{ itemId: 2589, quantity: 20, listings: 2, complete: true, prices: [[30, 20, 2]] }] } } } });
   const stored = () => withGuildDatabase((db) => db.prepare("SELECT COUNT(*) AS n FROM guildweaver_telemetry_records WHERE event_type = 'auction_scan'").get().n);
+  // The administrator's controls allow every market, so only the storage
+  // gate decides (production starts with both off and no rollout).
+  const opened = await request("/api/admin/guildweaver/ingestion", { method: "PUT", rawCookie: owner,
+    body: { blizzard: true, addon: true, rollout: { blizzard: { percent: 100 }, addon: { percent: 100 } } } });
+  assert.equal(opened.status, 200, opened.text);
   setGate("paused");
   const before = stored();
   const refused = await scan("gate-1");
@@ -205,7 +210,10 @@ test("addon scans: paused gate refuses before anything is stored; throttled admi
   assert.ok(share > 120 && share < 280, "without a key: a random share");
   const admittedKey = admitted[0];
   const accepted = await scan(admittedKey);
-  assert.notEqual(accepted.json?.reason, "storage_controller", accepted.text);
+  assert.ok([200, 201].includes(accepted.status), accepted.text);
+  const refusedKey = keys.find((key) => !admitted.includes(key));
+  const held = await scan(refusedKey);
+  assert.deepEqual([held.status, held.json.reason], [423, "storage_throttled"], "the route answers as the gate does");
   setGate("normal");
   assert.equal(archiveGateAdmits("addon", "anything"), true);
   assert.equal(archiveGateAllows("blizzard"), true);

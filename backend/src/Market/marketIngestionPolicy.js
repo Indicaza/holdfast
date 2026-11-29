@@ -103,6 +103,10 @@ function bucket(value) {
   return Number.parseInt(createHash("sha256").update(`gw-ingestion-rollout:${value}`).digest("hex").slice(0, 8), 16) % 100;
 }
 
+function admissionShare(key) {
+  return createHash("sha256").update(`admit:${key}`).digest().readUInt32BE(0) % 100;
+}
+
 // 0..99, the same for a market forever: raising the percentage only adds markets.
 export function rolloutBucket(marketKey) {
   return bucket(String(marketKey));
@@ -139,7 +143,9 @@ export function ingestionDecision({ controls, hold, gate }, source, { marketKey,
   if (gate[source] !== true) return paused("paused_by_storage", text(gate.reason, 80) || "storage_gate");
   if (marketKey !== undefined && !marketInRollout(controls.rollout[source], marketKey)) return paused("not_in_rollout", "not_in_rollout");
   const throttle = Number.isFinite(Number(gate.throttle)) ? Math.max(0, Math.min(1, Number(gate.throttle))) : 1;
-  if (admissionKey !== undefined && throttle < 1 && bucket(`admit:${admissionKey}`) >= Math.round(throttle * 100)) {
+  // The same stable share as the storage gate's own (Archive/ingestionGate.js
+  // admissionBucket), so one upload gets one answer wherever it is asked.
+  if (admissionKey !== undefined && throttle < 1 && admissionShare(admissionKey) >= Math.round(throttle * 100)) {
     return paused("paused_by_storage", "storage_throttled");
   }
   return { allowed: true, state: "collecting", reason: "enabled", throttle };
