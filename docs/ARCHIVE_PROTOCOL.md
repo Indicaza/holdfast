@@ -119,6 +119,39 @@ header kept), `archive_receipts (replica_id, batch_id) PK`,
 `archive_attestations`, `archive_replicas` (permission + slot), and
 `market_raw_observations` (append-only, `items` gzip-compressed).
 
+Implementation notes (`feat/archive-ledger`; clarifications, not contract
+changes):
+
+- **Dormant until first seal.** After migration 27 the triggers already give
+  every change a fresh revision and reset `archive_mask`, but leave
+  `archive_seq` NULL, so no backlog is indexed while nothing seals (an
+  all-pending partial index costs ~60–75 B per series row). The first sealing
+  run *activates* the ledger (`archive_journal.active_from` = journal seq,
+  `raw_watermark` = highest raw id) and opens a backfill walk per dataset and
+  market. "Pre-ledger rows" therefore means rows whose current revision
+  predates activation; the walk seals them at their current revision (1 for
+  rows older than migration 27). Raw rows logged while dormant are walked the
+  same way (`raw_id ≤ raw_watermark`). The sealing loop only runs while at
+  least one replica is registered (`ARCHIVE_SEALER=off` disables it).
+- **Roll-ups.** Weekly/monthly roll-ups use `INSERT OR REPLACE`. A BEFORE
+  INSERT trigger stashes the ledger columns of an identical existing row and
+  the AFTER INSERT trigger restores them, so an unchanged rewrite keeps its
+  revision and replicas. UPDATE triggers fire only when a data column really
+  changed (`WHEN OLD.x IS NOT NEW.x …`).
+- **Raw parts.** One raw row per accepted snapshot part (`mode` recorded),
+  late observations included. A part whose items exceed 384 KiB of JSON is
+  stored as several rows with the same `snapshotId`/`part`/`parts`, so a raw
+  record stays under `LIMITS.maxRecordBytes`; the API refresher's 200-item
+  chunks are one row each. The "none listed" items production derives for a
+  full view (`raw: false`) and `unchanged` snapshots are not raw evidence.
+- **Backfill/snapshot batches** take a fresh journal sequence
+  (`seqFrom = seqTo`), and a backfill page is sealed only while its partition
+  has no pending delta, so `seqFrom > previous.seqTo` always holds.
+- **Payloads** are dropped (header and receipts kept) once every required
+  replica holds a receipt, the quorum is ready and
+  `ARCHIVE_PAYLOAD_GRACE_SECONDS` (default 86400) has passed. A batch whose
+  payload is gone is no longer offered as an obligation.
+
 ### Receipts
 
 A receipt is written only for `(replica, batchId)` where the replica echoes the
@@ -163,11 +196,26 @@ never connects to them.
 |---|---|---|
 | `POST /v2/heartbeat` | scheduler | `{ protocol, bridgeVersion, freeBytes, archiveBytes }` → `{ replicaId, serverTime, pollAfterSeconds, leaseSeconds }` |
 | `POST /v2/leases` | scheduler | `{ max ≤ 4 }` → `{ leases: [{ leaseId, batchId, sha256, recordCount, bytes, dataset, partition, sequence, prevBatchId, expiresAt }], pollAfterSeconds }` |
-| `GET /v2/batches/:batchId` | ledger | gzip bytes, `Content-Type: application/gzip`, headers `X-Archive-Batch-Id`, `X-Archive-Sha256`; requires a live lease or an existing receipt |
+| `GET /v2/batches/:batchId` | ledger | gzip bytes, `Content-Type: application/gzip`, headers `X-Archive-Batch-Id`, `X-Archive-Sha256`; served under a live lease, an existing receipt, or for gap repair (below) |
 | `POST /v2/acks` | ledger (+ scheduler releases the lease) | `{ acks: [{ batchId, leaseId, sha256, recordCount }] ≤ 32 }` → `{ receipts: [{ batchId, receiptId, status: "recorded"\|"duplicate" }], rejected: [{ batchId, error }] }` |
 | `POST /v2/attestations` | ledger | `{ legacyDataset, partition, holdId, records: [{ key, dataSha256 }] ≤ 2000 }` → `{ receiptId, matched, mismatched, unknown }` |
 | `GET /v2/manifest?dataset&market&source&afterSequence` | ledger | `{ batches: [header…] ≤ 500, next }` (headers, never payloads) |
 | `GET /v2/status` | ledger + scheduler | replica view: permission, outstanding batch count/bytes, last receipt, availability |
+
+`GET /v2/batches/:batchId` serves any stored batch to an authorized replica:
+under a live lease, with an existing receipt, or with neither (sequence-gap
+repair after reading the manifest; the bridge acks such a batch with
+`leaseId: null`). The scheduler's lease check is informational
+(`X-Archive-Access: lease|receipt|repair`). `GET /v2/status` carries
+`outstandingBatches` and `outstandingBytes` (stored batches lacking this
+replica's receipt). The manifest is contiguous from `afterSequence + 1`; each
+header has `batchId sha256 recordCount bytes sequence prevBatchId seqFrom
+seqTo kind dataset partition createdAt payloadAvailable`.
+
+Administration (site.admin, session auth): `GET
+/api/admin/guildweaver/archive/replicas` (replicas, paired devices,
+protection, backlog), `PUT …/replicas/:deviceId { required?, label? }`
+(grant, idempotent), `DELETE …/replicas/:deviceId` (revoke).
 
 An ack whose lease expired is still accepted if the bytes match (`sha256`,
 `recordCount`): the replica did verify and persist them; a lost or late ack
