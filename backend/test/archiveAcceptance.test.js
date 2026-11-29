@@ -122,7 +122,7 @@ test("revoked research devices lose access immediately; site.admin alone grants 
   assert.equal(withGuildDatabase((db) => authorizeReplicaInDatabase(db, "unregistered-admin-device")), null);
 }));
 
-test("leases: both online progress independently; an offline replica keeps its obligations; expired leases return work", SCHEDULER, () => withHttpApp(async () => {
+test("leases: both online progress independently; an offline replica keeps its obligations; expired leases return work", () => withHttpApp(async () => {
   const [a, b] = await twoReplicas();
   for (let i = 0; i < 6; i++) snapshot(T + i * 3600, 100 + i);
   await sealAndRead();
@@ -149,7 +149,7 @@ test("leases: both online progress independently; an offline replica keeps its o
   assert.ok(resumed.some((l) => leasesB.some((old) => old.batchId === l.batchId)), "unfinished work is offered again");
 }));
 
-test("lease priority completes partially replicated batches first", SCHEDULER, () => withHttpApp(async () => {
+test("lease priority completes partially replicated batches first", () => withHttpApp(async () => {
   const [a, b] = await twoReplicas();
   for (let i = 0; i < 4; i++) snapshot(T + i * 3600, 100 + i);
   const batches = await sealAndRead();
