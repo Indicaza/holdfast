@@ -46,6 +46,7 @@ export function createSimulatedDevice({ name, token, deviceId, http, freeBytes =
     receipts: new Map(), // batchId -> receiptId the server returned
     // Counters (never reset by a crash).
     downloads: new Map(), // batchId -> GETs that returned 200
+    heldByLegacy: new Set(), // batchIds recorded from the manifest as held by the legacy import
     persists: new Map(), // batchId -> times stored (must stay 1)
     rejectedDownloads: [],
     faults: [],
@@ -155,6 +156,18 @@ export function createSimulatedDevice({ name, token, deviceId, http, freeBytes =
       const headers = page.json.batches.filter((header) => header.sequence > after && header.sequence < lease.sequence).sort((a, b) => a.sequence - b.sequence);
       if (!headers.length || headers[0].sequence !== after + 1) throw Object.assign(new Error("manifest gap"), { code: "sequence_gap" });
       for (const header of headers) {
+        if (header.receipt?.kind === "attested" && device.attested.size) {
+          // Like the bridge: held through the verified legacy import, so it
+          // is recorded in sequence from the website's header, not downloaded.
+          const held = { ...header, dataset: lease.dataset, partition: lease.partition, heldBy: "legacy" };
+          assertContinuity(previous, held);
+          device.heads.set(partitionId({ dataset: lease.dataset, ...lease.partition }), held);
+          device.heldByLegacy.add(header.batchId);
+          previous = held;
+          report.heldByLegacy = (report.heldByLegacy ?? 0) + 1;
+          after = header.sequence;
+          continue;
+        }
         const { batch, bytes } = await download({ ...header, dataset: lease.dataset, partition: lease.partition });
         assertContinuity(previous, batch);
         previous = persist(batch, bytes);

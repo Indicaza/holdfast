@@ -350,10 +350,11 @@ test("the historical archive attested twice: idempotent, covered batches owe not
   assert.ok(offered.includes(batches[1].batch_id), "the partially matching batch is leased");
   assert.equal(sim.outstandingOf(a), 0);
   assert.equal(sim.outstandingOf(b), 0);
-  // The bridge's continuity rule starts every partition at sequence 1, so the
-  // device repairs the gap by fetching the attested batch too; its ack is a
-  // duplicate and credits nothing (see the PR's known limitations).
+  // Gap repair records the attested batch from the manifest (receipt kind
+  // "attested") instead of downloading it again.
   assert.equal(receipt(batches[0].batch_id), "attested");
+  assert.equal(a.downloads.get(batches[0].batch_id) ?? 0, 0, "the attested batch is never downloaded");
+  assert.ok(a.heldByLegacy.has(batches[0].batch_id), "recorded as held by the legacy import");
   await sim.control();
   await sim.check("done");
 }));
