@@ -12,7 +12,6 @@ import { withHttpApp } from "../testSupport/httpHarness.js";
 
 const LEDGER = { todo: "feat/archive-ledger" };
 const SCHEDULER = { todo: "feat/archive-scheduler" };
-const CONTROLLER = { todo: "feat/storage-controller" };
 
 const T = 1794300000;
 const API = { marketKey: "api:us:house-113", kind: "api_house", region: "us", houseId: 113, faction: "alliance", name: "API" };
@@ -162,7 +161,7 @@ test("lease priority completes partially replicated batches first", SCHEDULER, (
   assert.equal(first.batchId, newest.batchId);
 }));
 
-test("storage controller: hysteresis, cooldown, never overrides an administrator pause", CONTROLLER, async () => {
+test("storage controller: hysteresis, cooldown, never overrides an administrator pause", async () => {
   const { evaluateStorageController, DEFAULT_CONTROLLER_CONFIG } = await controller();
   const config = { ...DEFAULT_CONTROLLER_CONFIG };
   const GiB = 1024 ** 3;
@@ -181,7 +180,7 @@ test("storage controller: hysteresis, cooldown, never overrides an administrator
   assert.equal(gate.blizzard, false, "an administrator pause is never overridden");
 });
 
-test("storage controller prunes only rows every required replica holds at their current revision", CONTROLLER, () => withHttpApp(async () => {
+test("storage controller prunes only rows every required replica holds at their current revision", () => withHttpApp(async () => {
   const [a, b] = await twoReplicas();
   for (let i = 0; i < 10 * 24; i++) snapshot(T + i * 3600, 100 + (i % 7));
   const batches = await sealAndRead();
