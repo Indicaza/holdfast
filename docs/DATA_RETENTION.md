@@ -113,6 +113,10 @@ The decision is persisted in `archive_storage_controller` (migration 29), so a r
 - **Force ingestion off**: use the administrator controls (or kill switch); the controller never turns it back on.
 - **Emergency override** of the controller: `ARCHIVE_STORAGE_CONTROLLER=off` (gate open) and redeploy. Only with verified headroom.
 
+### Dress rehearsal (local only)
+
+`node backend/scripts/archiveEndToEnd.mjs --bridge <guildweaver-bridge checkout> [--days 3] [--items 20] [--keep]` (Node 22+) starts the real app on a fresh temporary data directory, seeds Auction House history, registers two required research replicas, runs the real sealing loop and then real bridge replication passes for each replica into separate archive roots, and prints PASS/FAIL for: batches sealed, each pass, `verifyStore` of each local archive, one receipt per sealed batch per replica, and every hourly row held by both replicas at its current revision. It never touches a real database and exits non-zero on any failure. It is not run in CI; run it before the live verification below. The integration and failure-injection suites are `backend/test/archiveLifecycle*.test.js` (holdfast) and `test/archiveLifecycle.test.js` (bridge).
+
 ### Activation runbook (ARCHIVE_RETENTION=on)
 
 Needs explicit human approval. Do not enable before every step passes.
