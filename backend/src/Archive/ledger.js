@@ -562,13 +562,23 @@ export function readBatchHeaderInDatabase(db, batchId) {
 }
 
 // Manifest: headers (never payloads) of one partition after a sequence.
-export function listBatchHeadersInDatabase(db, { dataset, market, source, afterSequence = 0, limit = 500 }) {
+export function listBatchHeadersInDatabase(db, { dataset, market, source, afterSequence = 0, limit = 500, replicaId = null }) {
   if (!DATASETS[dataset] || !SOURCES.includes(source) || typeof market !== "string" || !market || market.length > LIMITS.maxMarketLength) return null;
   const after = Number.isSafeInteger(afterSequence) && afterSequence >= 0 ? afterSequence : 0;
   const size = Math.min(Math.max(1, Math.floor(limit) || 1), 500);
   const rows = db.prepare(`SELECT ${HEADER_COLUMNS} FROM archive_batches WHERE dataset = ? AND source_type = ? AND market_key = ? AND sequence > ?
     ORDER BY sequence LIMIT ?`).all(dataset, source, market, after, size + 1);
   const batches = rows.slice(0, size).map(headerView);
+  // For the asking replica: which of these it already holds, and how. A
+  // replica skips downloading a batch it holds through a legacy attestation
+  // (docs/ARCHIVE_PROTOCOL.md, "Legacy archives").
+  if (replicaId && batches.length) {
+    const receipt = db.prepare("SELECT kind, receipt_id FROM archive_receipts WHERE replica_id = ? AND batch_id = ?");
+    for (const header of batches) {
+      const held = receipt.get(replicaId, header.batchId);
+      header.receipt = held ? { kind: held.kind, receiptId: held.receipt_id } : null;
+    }
+  }
   return { batches, next: rows.length > size ? batches.at(-1).sequence : null };
 }
 
