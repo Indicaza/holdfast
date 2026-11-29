@@ -17,7 +17,7 @@ import { createCharacterRouter } from "./Character/characterRouter.js";
 import { createGuildweaverAdminRouter } from "./Character/guildweaverAdminRouter.js";
 import { createIntelligenceRouter } from "./Character/intelligenceRouter.js";
 import { createFarmingRouter } from "./Economy/farmingRouter.js";
-import { guildFeaturesEnabled, requireGuildFeatures } from "./Features/guildFeatures.js";
+import { guildFeaturesEnabled, guildFeaturesMode, requireGuildFeatures } from "./Features/guildFeatures.js";
 import { createBlizzardGameDataProvider } from "./GameData/blizzardGameDataProvider.js";
 import { createBlizzardIconMediaResolver } from "./GameData/blizzardIconMedia.js";
 import { createPlayerRouter } from "./Player/playerRouter.js";
@@ -234,7 +234,7 @@ export function createApp({ discordAuthOptions, developmentAuthOptions, publicGa
   // tooling; the browser reads the same switch from index.html.
   app.get("/api/site", (req, res) => {
     res.set("Cache-Control", "no-store");
-    res.json({ guildFeatures: guildFeaturesEnabled() });
+    res.json({ guildFeatures: guildFeaturesEnabled(), mode: guildFeaturesMode() });
   });
   // Guild discovery and registration, hidden while guild features are off.
   app.use("/api/guilds", requireGuildFeatures, createGuildDirectoryRouter());

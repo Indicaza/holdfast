@@ -1,4 +1,5 @@
 import { useSession } from '../../Auth/sessionContext.js'
+import { holdfastOnly } from '../../Features/guildFeatures.js'
 import { foundingMission } from '../recruitmentContent.js'
 import { foundingMissionAction } from './foundingMissionAction.js'
 import { useGuildHref } from '../../Guild/guildContext.js'
@@ -6,7 +7,7 @@ import './FoundingMission.css'
 
 function FoundingMission({ onJoin }) {
   const { authenticated, status, refresh } = useSession()
-  const action = foundingMissionAction(authenticated, useGuildHref()('/quests'))
+  const action = foundingMissionAction(authenticated, useGuildHref()('/quests'), { holdfastOnly })
 
   return (
     <section

@@ -37,7 +37,9 @@ try {
   // A release from before the guild switch has no /api/site and still runs
   // the guild site.
   const siteResponse = await context.request.get('/api/site', { timeout: 20_000 })
-  const guildFeatures = siteResponse.status() === 404 ? true : (await siteResponse.json()).guildFeatures === true
+  const site = siteResponse.status() === 404 ? { guildFeatures: true } : await siteResponse.json()
+  const guildFeatures = site.guildFeatures === true
+  const frontTitle = site.mode === 'holdfast' ? /^Holdfast \| / : /^Guildweaver \| /
 
   async function rendersPage(route, title) {
     const response = await page.goto(route, { waitUntil: 'domcontentloaded', timeout: 30_000 })
@@ -57,10 +59,10 @@ try {
     await page.getByRole('heading', { name: 'Member sign in', exact: true }).waitFor()
     await page.getByRole('button', { name: 'Sign in with Discord', exact: true }).waitFor()
   } else {
-    // The solo site: personal data is private, guild pages are hidden.
+    // The solo site, or Holdfast's homepage over it: personal data is private, guild pages are hidden.
     await api('/api/player/overview', 401)
     await api('/api/guilds', 404)
-    for (const [route, title] of [['/', /^Guildweaver \| /], ['/download', /Guildweaver Addon/i], ['/privacy', /Privacy/i]]) {
+    for (const [route, title] of [['/', frontTitle], ['/download', /Guildweaver Addon/i], ['/privacy', /Privacy/i]]) {
       await rendersPage(route, title)
     }
     await page.goto('/holdfast', { waitUntil: 'domcontentloaded', timeout: 30_000 })

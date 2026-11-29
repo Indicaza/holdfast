@@ -1,5 +1,6 @@
 import { useRef } from 'react'
 import { useSession } from '../Auth/sessionContext.js'
+import { holdfastOnly } from '../Features/guildFeatures.js'
 import { GuildCrest } from '../Guilds/GuildCrest.jsx'
 import { useGuild } from '../Guild/guildContext.js'
 import { guildHeroActions, guildHomeContent } from '../Guild/guildHomeContent.js'
@@ -25,7 +26,7 @@ function Home({ overlay = null }) {
     blocked: Boolean(overlay) || joinOpen,
     slides: content.slideSet === 'holdfast' ? heroSlides : defaultHeroSlides,
   })
-  const actions = guildHeroActions({ slug, guild, authenticated, memberSlug: memberGuild?.slug })
+  const actions = guildHeroActions({ slug, guild, authenticated, memberSlug: memberGuild?.slug, holdfastOnly })
   const crest = content.holdfast || !guild
     ? null
     : <GuildCrest name={guild.name} accentColor={guild.accentColor} faction={guild.faction} size={72} />

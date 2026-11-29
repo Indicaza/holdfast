@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 
 import { authResultMessage } from '../src/Auth/authResult.js'
 import { signInReturnTo } from '../src/Auth/returnTo.js'
-import { readGuildFeatures } from '../src/Features/guildFeatures.js'
+import { readGuildFeatures, readGuildFeaturesMode } from '../src/Features/guildFeatures.js'
 import {
   ALL_SERVERS,
   DASHBOARD_VIEWS,
@@ -61,6 +61,9 @@ test('guild features are off unless the server says otherwise', () => {
   assert.equal(readGuildFeatures({ querySelector: () => null }), false)
   assert.equal(readGuildFeatures({ querySelector: () => ({ getAttribute: () => 'on' }) }), true)
   assert.equal(readGuildFeatures({ querySelector: () => ({ getAttribute: () => 'off' }) }), false)
+  const holdfast = { querySelector: () => ({ getAttribute: () => 'holdfast' }) }
+  assert.equal(readGuildFeaturesMode(holdfast), 'holdfast')
+  assert.equal(readGuildFeatures(holdfast), false, 'Holdfast-only is not full guild features')
 })
 
 test('every dashboard view has a real route and keeps the chosen server', () => {

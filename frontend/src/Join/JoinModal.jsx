@@ -5,6 +5,7 @@ import Modal from '../Modal/Modal.jsx'
 import { useSession } from '../Auth/sessionContext.js'
 import './Join.css'
 import { currentReturnTo, safeReturnTo } from './joinDestination.js'
+import { holdfastOnly } from '../Features/guildFeatures.js'
 import { useGuildHref } from '../Guild/guildContext.js'
 
 function noticeFor(code) {
@@ -46,6 +47,10 @@ function noticeFor(code) {
 function JoinModal({ onClose, returnTo: requestedReturnTo = currentReturnTo() }) {
   const session = useSession()
   const guildPath = useGuildHref()
+  // Holdfast-only, member profiles and the charter are off.
+  const profile = holdfastOnly
+    ? { href: '/dashboard', setUp: 'Open Guildweaver', view: 'Open Guildweaver' }
+    : { href: guildPath('/members/me'), setUp: 'Set Up My Profile', view: 'My Profile' }
   const [discordTarget, setDiscordTarget] = useState({
     appUrl: 'discord://-/channels/@me',
     webUrl: 'https://discord.com/app',
@@ -175,8 +180,8 @@ function JoinModal({ onClose, returnTo: requestedReturnTo = currentReturnTo() })
               Open Discord
             </button>
             {/* Leaving the dialog for another page closes it. */}
-            <a className="join-action join-action--secondary" href={pendingSignup ? returnTo : guildPath('/members/me')} onClick={onClose}>
-              {pendingSignup ? 'Continue to objective' : 'Set Up My Profile'}
+            <a className="join-action join-action--secondary" href={pendingSignup ? returnTo : profile.href} onClick={onClose}>
+              {pendingSignup ? 'Continue to objective' : profile.setUp}
             </a>
           </div>
         </Modal>
@@ -191,8 +196,8 @@ function JoinModal({ onClose, returnTo: requestedReturnTo = currentReturnTo() })
         onClose={onClose}
       >
         <div className="join-actions join-actions--centered">
-          <a className="join-action join-action--primary" href={guildPath('/members/me')}>
-            My Profile
+          <a className="join-action join-action--primary" href={profile.href} onClick={onClose}>
+            {profile.view}
           </a>
           <button
             className="join-action join-action--secondary"
@@ -243,9 +248,11 @@ function JoinModal({ onClose, returnTo: requestedReturnTo = currentReturnTo() })
         </button>
       </div>
 
-      <a className="join-charter-link" href={guildPath('/charter')}>
-        Read the Charter
-      </a>
+      {holdfastOnly ? null : (
+        <a className="join-charter-link" href={guildPath('/charter')}>
+          Read the Charter
+        </a>
+      )}
 
       <div className="join-member">
         <span>Already a member?</span>

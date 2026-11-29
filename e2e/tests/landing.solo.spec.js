@@ -47,7 +47,7 @@ test('old guild and Holdfast links lead to the landing page or the dashboard', a
 
   expect((await request.get('/api/guilds')).status()).toBe(404)
   expect((await request.get('/api/g/holdfast/me')).status()).toBe(404)
-  expect(await (await request.get('/api/site')).json()).toEqual({ guildFeatures: false })
+  expect(await (await request.get('/api/site')).json()).toEqual({ guildFeatures: false, mode: 'off' })
 })
 
 test('signing in from the front page goes to My Overview; the bridge pairing page keeps its code', async ({ page }) => {

@@ -1,4 +1,4 @@
-import { guildFeaturesEnabled } from '../../Features/guildFeatures.js'
+import { guildFeaturesEnabled, holdfastOnly } from '../../Features/guildFeatures.js'
 import { useGuild } from '../../Guild/guildContext.js'
 import { HOLDFAST_SLUG } from '../../routing.js'
 import './Footer.css'
@@ -7,21 +7,24 @@ const sourceRepositoryUrl = 'https://github.com/Indicaza/holdfast'
 
 // Signed by the guild whose pages these are, or by Guildweaver on its own.
 function footerIdentity({ slug, guild, status }) {
-  if (!guildFeaturesEnabled) return { name: 'Guildweaver', motto: 'Your characters, synced.', maxim: '' }
+  // Holdfast-only, Guildweaver's own pages keep the solo footer.
+  if (!guildFeaturesEnabled && !(holdfastOnly && status !== 'none')) return { name: 'Guildweaver', motto: 'Your characters, synced.', maxim: '' }
   if (status === 'none') return { name: 'Guildweaver', motto: 'Find your guild. Keep it together.', maxim: '' }
   if (slug === HOLDFAST_SLUG) return { name: 'Holdfast', motto: 'Servimus ut permaneat.', maxim: 'Leave it stronger.' }
   return { name: guild?.name || '', motto: guild?.tagline || '', maxim: '' }
 }
 
 function Footer() {
-  const identity = footerIdentity(useGuild())
+  const context = useGuild()
+  const identity = footerIdentity(context)
+  const guildMark = guildFeaturesEnabled || (holdfastOnly && context.status !== 'none')
 
   return (
     <footer className="footer">
       <div className="footer__identity">
         <div className="footer__brand">
           <span className="footer__mark" aria-hidden="true">
-            {guildFeaturesEnabled ? '♜' : '✦'}
+            {guildMark ? '♜' : '✦'}
           </span>
 
           <div>

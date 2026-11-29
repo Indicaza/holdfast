@@ -78,9 +78,11 @@ export function legacyRedirectPathname(pathname) {
 // Where a guild page goes while guild features are off (Features/
 // guildFeatures.js), or null when the path is not one. The server answers the
 // same paths with a temporary redirect (backend/src/Production/
-// legacyRedirects.js hiddenGuildPathname).
-export function hiddenGuildPathname(pathname) {
+// legacyRedirects.js hiddenGuildPathname). Holdfast-only, its join flow
+// (where Discord returns a recruit) stays.
+export function hiddenGuildPathname(pathname, mode = 'off') {
   const normalized = normalizePathname(pathname)
+  if (mode === 'holdfast' && normalized === '/join') return null
   if (['/guildos', '/intelligence', '/holdfast/intelligence'].includes(normalized)) return '/dashboard'
   if (['/guilds', '/register', '/join', '/holdfast'].includes(normalized)) return '/'
   if (/^\/(guilds|holdfast)\/.+/.test(normalized)) return '/'
@@ -89,6 +91,30 @@ export function hiddenGuildPathname(pathname) {
 
 // The player dashboard's sections, by path. /dashboard is the overview.
 export const DASHBOARD_SECTIONS = ['farming', 'auctions', 'characters', 'professions', 'gathering', 'dungeons', 'sync', 'account']
+
+// The guild page a matched route shows, or null. With every guild feature on
+// that is any guild's page, with /join opening over Holdfast's home.
+// Holdfast-only, it is just Holdfast's home at / and its join flow.
+export function guildRouteFor(route, mode) {
+  if (mode === 'off' || !route) return null
+  if (route.name === 'join') return { name: 'guild', slug: HOLDFAST_SLUG, section: 'join' }
+  if (mode === 'holdfast') {
+    return route.name === 'directory' ? { name: 'guild', slug: HOLDFAST_SLUG, section: 'home' } : null
+  }
+  return route.name === 'guild' ? route : null
+}
+
+// Where a signed-in player's page opens instead, or null: the site's own
+// pages a player uses open inside the dashboard. The front page does only
+// while it is Guildweaver's landing page.
+export function signedInHome(pathname, mode) {
+  if (pathname === '/') return mode === 'off' ? '/dashboard' : null
+  return {
+    '/download': '/dashboard/sync',
+    '/guildweaver': '/dashboard/sync',
+    '/account': '/dashboard/account',
+  }[pathname] || null
+}
 
 // What a pathname shows: { name, ...params }, or null for not found.
 //   platform pages: { name: 'directory' | 'register' | 'items' | ... }

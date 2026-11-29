@@ -4,6 +4,8 @@ import assert from 'node:assert/strict'
 import {
   accountMenuLinks,
   guildNavigationLinks,
+  guildweaverLink,
+  holdfastNavigationLinks,
   isActiveLink,
   myGuildLink,
   platformNavigationLinks,
@@ -12,7 +14,7 @@ import {
   signInNavigationLabel,
   soloNavigationLinks,
 } from '../src/navigation.js'
-import { matchRoute } from '../src/routing.js'
+import { guildRouteFor, matchRoute, signedInHome } from '../src/routing.js'
 
 const hrefs = (links) => links.map((link) => link.href)
 
@@ -101,4 +103,29 @@ test('section links stay lit on their sub-pages; home, the directory and My Over
   const [overview, characters] = accountMenuLinks(null)
   assert.equal(isActiveLink('/dashboard/characters', overview), false)
   assert.equal(isActiveLink('/dashboard/characters', characters), true)
+})
+
+test('Holdfast-only: / is Holdfast whether signed in or not, and only its home and join flow route', () => {
+  const shown = (pathname, mode) => guildRouteFor(matchRoute(pathname), mode)
+  assert.deepEqual(shown('/', 'holdfast'), { name: 'guild', slug: 'holdfast', section: 'home' })
+  assert.deepEqual(shown('/join', 'holdfast'), { name: 'guild', slug: 'holdfast', section: 'join' })
+  assert.equal(signedInHome('/', 'holdfast'), null)
+  for (const pathname of ['/iron-vanguard', '/holdfast/quests', '/register', '/dashboard', '/guildweaver/connect']) {
+    assert.equal(shown(pathname, 'holdfast'), null, pathname)
+  }
+  assert.deepEqual(holdfastNavigationLinks, [{ label: 'Home', href: '/', exact: true }])
+  assert.deepEqual(matchRoute(guildweaverLink.href), { name: 'dashboard', section: 'overview' })
+})
+
+test('the other modes keep their front page, and every mode keeps the signed-in pages', () => {
+  assert.equal(guildRouteFor(matchRoute('/'), 'off'), null)
+  assert.equal(guildRouteFor(matchRoute('/'), 'on'), null)
+  assert.equal(guildRouteFor(matchRoute('/iron-vanguard'), 'off'), null)
+  assert.equal(guildRouteFor(matchRoute('/iron-vanguard'), 'on').slug, 'iron-vanguard')
+  assert.equal(signedInHome('/', 'off'), '/dashboard')
+  assert.equal(signedInHome('/', 'on'), null)
+  for (const mode of ['off', 'holdfast', 'on']) {
+    assert.equal(signedInHome('/download', mode), '/dashboard/sync')
+    assert.equal(signedInHome('/account', mode), '/dashboard/account')
+  }
 })
