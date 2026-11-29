@@ -10,6 +10,7 @@ import {
   openGuildDatabase,
 } from "../src/Data/database.js";
 import { runtimeDataDirectory } from "../src/Data/runtimeData.js";
+import { expectedMigrationVersions } from "../testSupport/migrationVersions.js";
 
 function preserveEnvironment() {
   return {
@@ -50,7 +51,7 @@ test("SQLite initializes inside the configured runtime directory", async () => {
     await access(guildDatabaseFile());
     assert.equal(settings.rep_max, 1000);
     assert.equal(settings.marks_quest_max, 1000);
-    assert.deepEqual(appliedMigrationVersions(), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27]);
+    assert.deepEqual(appliedMigrationVersions(), expectedMigrationVersions());
   } finally {
     restoreEnvironment(previous);
     await rm(directory, { recursive: true, force: true });
