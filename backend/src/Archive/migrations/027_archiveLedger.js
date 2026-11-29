@@ -6,9 +6,13 @@
 //   transaction (triggers below), so sequences become visible in commit
 //   order. Sequence 1 is "before the ledger": the first change gets 2, and
 //   archive_rev = 1 therefore always means a pre-ledger row.
-// - The ledger starts dormant (archive_journal.active_from NULL): changes
-//   still take a revision, but no row is marked pending (archive_seq stays
-//   NULL), so nothing is indexed as backlog while no replica consumes it.
+// - The ledger starts dormant (archive_journal.active_from NULL): no row is
+//   marked pending (archive_seq stays NULL), so nothing is indexed as backlog
+//   while no replica consumes it, and the triggers do no work at all except
+//   on rows a legacy attestation already credited (archive_mask <> 0), whose
+//   change takes a new revision and clears the bits. Before activation no
+//   batch exists, so a dormant row's revision only has to be exact where a
+//   replica's bit names it.
 //   The first sealing run activates it (Archive/ledger.js): every row whose
 //   revision predates activation is then sealed once by the backfill walk,
 //   every later change by the delta path.
@@ -53,6 +57,9 @@ export function dataColumns(db, table) {
 }
 
 const NEXT_SEQ = "(SELECT seq FROM archive_journal WHERE id = 1)";
+// The new revision, pending only once the ledger is active, in one lookup.
+const JOURNALED = "(SELECT seq, CASE WHEN active_from IS NULL THEN NULL ELSE seq END, 0 FROM archive_journal WHERE id = 1)";
+const ACTIVE = "(SELECT active_from FROM archive_journal WHERE id = 1) IS NOT NULL";
 // Pending only once the ledger is active.
 const PENDING_SEQ = "(SELECT CASE WHEN active_from IS NULL THEN NULL ELSE seq END FROM archive_journal WHERE id = 1)";
 
@@ -76,7 +83,8 @@ export function ledgerTriggerSql(db, { table, period, replace }) {
         SELECT '${table}', o.market_key, o.item_key, o.source_type, o.${period}, o.archive_rev, o.archive_seq, o.archive_mask
         FROM ${table} o WHERE ${match("o.", "NEW")} AND ${identical};
     END`);
-    statements.push(`CREATE TRIGGER ${table}_archive_insert AFTER INSERT ON ${table} BEGIN
+    statements.push(`CREATE TRIGGER ${table}_archive_insert AFTER INSERT ON ${table}
+    WHEN ${ACTIVE} OR EXISTS (SELECT 1 FROM archive_replace_stash AS s WHERE ${stashKey("NEW")}) BEGIN
       UPDATE archive_journal SET seq = seq + 1 WHERE id = 1 AND NOT EXISTS (SELECT 1 FROM archive_replace_stash AS s WHERE ${stashKey("NEW")});
       UPDATE ${table} SET
         archive_rev = COALESCE((SELECT s.rev FROM archive_replace_stash AS s WHERE ${stashKey("NEW")}), ${NEXT_SEQ}),
@@ -87,15 +95,15 @@ export function ledgerTriggerSql(db, { table, period, replace }) {
       DELETE FROM archive_replace_stash WHERE ${stashKey("NEW", "archive_replace_stash")};
     END`);
   } else {
-    statements.push(`CREATE TRIGGER ${table}_archive_insert AFTER INSERT ON ${table} BEGIN
+    statements.push(`CREATE TRIGGER ${table}_archive_insert AFTER INSERT ON ${table} WHEN ${ACTIVE} BEGIN
       UPDATE archive_journal SET seq = seq + 1 WHERE id = 1;
-      UPDATE ${table} SET archive_rev = ${NEXT_SEQ}, archive_seq = ${PENDING_SEQ}, archive_mask = 0 WHERE ${match("", "NEW")};
+      UPDATE ${table} SET (archive_rev, archive_seq, archive_mask) = ${JOURNALED} WHERE ${match("", "NEW")};
     END`);
   }
   statements.push(`CREATE TRIGGER ${table}_archive_update AFTER UPDATE OF ${columns.join(", ")} ON ${table}
-    WHEN ${changed} BEGIN
+    WHEN (${changed}) AND (OLD.archive_mask <> 0 OR ${ACTIVE}) BEGIN
       UPDATE archive_journal SET seq = seq + 1 WHERE id = 1;
-      UPDATE ${table} SET archive_rev = ${NEXT_SEQ}, archive_seq = ${PENDING_SEQ}, archive_mask = 0 WHERE ${match("", "NEW")};
+      UPDATE ${table} SET (archive_rev, archive_seq, archive_mask) = ${JOURNALED} WHERE ${match("", "NEW")};
     END`);
   return statements;
 }
@@ -153,7 +161,7 @@ export const migration = {
       CREATE INDEX market_raw_observations_archive_idx ON market_raw_observations(market_key, source_type, archive_seq) WHERE archive_seq IS NOT NULL;
       CREATE INDEX market_raw_observations_received_idx ON market_raw_observations(received_at);
       CREATE INDEX market_raw_observations_partition_idx ON market_raw_observations(market_key, source_type, raw_id);
-      CREATE TRIGGER market_raw_observations_archive_insert AFTER INSERT ON market_raw_observations BEGIN
+      CREATE TRIGGER market_raw_observations_archive_insert AFTER INSERT ON market_raw_observations WHEN ${ACTIVE} BEGIN
         UPDATE archive_journal SET seq = seq + 1 WHERE id = 1;
         UPDATE market_raw_observations SET archive_seq = ${PENDING_SEQ} WHERE raw_id = NEW.raw_id;
       END;

@@ -122,10 +122,11 @@ header kept), `archive_receipts (replica_id, batch_id) PK`,
 Implementation notes (`feat/archive-ledger`; clarifications, not contract
 changes):
 
-- **Dormant until first seal.** After migration 27 the triggers already give
-  every change a fresh revision and reset `archive_mask`, but leave
-  `archive_seq` NULL, so no backlog is indexed while nothing seals (an
-  all-pending partial index costs ~60–75 B per series row). The first sealing
+- **Dormant until first seal.** After migration 27 the triggers do no work
+  until the ledger is activated, except on a row a replica's bit already
+  names (a legacy attestation), whose change takes a fresh revision and
+  clears the bits. No backlog is indexed while nothing seals (an all-pending
+  partial index costs ~60–75 B per series row) and ingestion pays nothing. The first sealing
   run *activates* the ledger (`archive_journal.active_from` = journal seq,
   `raw_watermark` = highest raw id) and opens a backfill walk per dataset and
   market. "Pre-ledger rows" therefore means rows whose current revision

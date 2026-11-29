@@ -72,7 +72,14 @@ function chains(batches) {
 test("triggers journal inserts and real data changes only; ledger writes and prune deletes never bump", () => withHttpApp(async () => {
   snapshot(T - 60, 90, "dormant");
   const dormant = rows("market_series_hourly");
-  assert.ok(dormant.every((row) => row.archive_rev > 1 && row.archive_seq === null), "dormant ledger: revisions, but no backlog");
+  const quiet = journal();
+  assert.ok(dormant.every((row) => row.archive_rev === 1 && row.archive_seq === null && row.archive_mask === 0), "dormant ledger: triggers do nothing, no backlog");
+  // A dormant row a replica already vouched for does take a new revision when it changes.
+  withGuildDatabase((db) => db.prepare("UPDATE market_series_hourly SET archive_mask = 1 WHERE item_key = 'i:1'").run());
+  snapshot(T - 30, 95, "dormant-change");
+  const vouched = rows("market_series_hourly");
+  assert.deepEqual(vouched.map((row) => [row.item_key, row.archive_rev > 1, row.archive_mask, row.archive_seq]), [["i:1", true, 0, null], ["i:2", false, 0, null]]);
+  assert.equal(journal(), quiet + 1);
   assert.equal(withGuildDatabase(archiveLedgerStateInDatabase).active, false);
   activate();
   assert.equal(withGuildDatabase(archiveLedgerStateInDatabase).activeFrom, journal());
@@ -96,7 +103,8 @@ test("triggers journal inserts and real data changes only; ledger writes and pru
   withGuildDatabase((db) => db.prepare(`DELETE FROM market_series_daily WHERE market_key = ?`).run(API.marketKey));
   assert.equal(journal(), before + 1, "pruning deletes are not data changes");
   // Every journaled sequence is distinct.
-  const all = withGuildDatabase((db) => db.prepare(`SELECT archive_rev FROM market_series_hourly UNION ALL SELECT archive_seq FROM market_raw_observations`).all());
+  const all = withGuildDatabase((db) => db.prepare(`SELECT archive_rev FROM market_series_hourly WHERE archive_rev > 1
+    UNION ALL SELECT archive_seq FROM market_raw_observations WHERE archive_seq IS NOT NULL`).all());
   assert.equal(new Set(all.map((row) => row.archive_rev)).size, all.length);
 }));
 
@@ -399,7 +407,8 @@ test("backfill seals rows from before activation once at their revision; rows ch
   assert.ok(kinds.has("backfill") && kinds.has("delta"));
   const dailyRecords = latest("ah-daily");
   assert.equal(dailyRecords.size, 3);
-  assert.ok(dailyRecords.get("official_apiagg:i:1|2026-11-02").revision > 1, "changed while dormant: backfilled at its current revision");
+  assert.equal(dailyRecords.get("official_apiagg:i:1|2026-11-02").revision, 1, "changed while dormant with no replica bit: backfilled at revision 1");
+  assert.equal(dailyRecords.get("official_apiagg:i:1|2026-11-02").data.samples, 2, "with its current data");
   assert.ok(dailyRecords.get("official_apiagg:i:2|2026-11-03").revision > db.prepare("SELECT active_from FROM archive_journal").get().active_from);
   for (const row of db.prepare("SELECT * FROM market_series_daily").all()) {
     assert.equal(dailyRecords.get(row.source_type + `agg:${row.item_key}|${row.day}`).revision, row.archive_rev);
