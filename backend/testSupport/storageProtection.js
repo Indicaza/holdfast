@@ -10,6 +10,8 @@ import { registerReplicaInDatabase, archiveProtectionInDatabase } from "../src/A
 import { GATED_TABLES } from "../src/Archive/storageControllerRetention.js";
 
 export function ensureTestReplicasInDatabase(db, { count = 2, now = 1_700_000_000 } = {}) {
+  db.prepare(`INSERT OR IGNORE INTO members (id, username, display_name, initials, rank, status, first_seen_at, updated_at)
+    VALUES ('test-replica-owner', 'replica-owner', 'Replica owner', 'RO', 'member', 'active', '2026-11-01', '2026-11-01')`).run();
   for (let index = 0; index < count; index += 1) {
     const id = `test-replica-${index}`;
     db.prepare(`INSERT OR IGNORE INTO guildweaver_devices (id, member_id, name, token_hash, created_at, last_seen_at)
