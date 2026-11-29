@@ -11,6 +11,29 @@ How market data arrives, how it is stored, what is verified and what is not.
 
 Markets are never merged on their own. An in-game market (`game:<region>:<realm>:<faction>`) only counts toward an API house (`api:<region>:house-<id>`) after an administrator links them on the Diagnostics tab. Links are refused across regions or factions (Blackwater houses are `neutral`), and linking a second realm to the same house needs an explicit confirmation.
 
+## Ingestion controls and collection status
+
+Both sources are switched separately by a site administrator (Sync Console → Data ingestion; `GET/PUT /api/admin/guildweaver/ingestion`), stored in `app_meta` `market_ingestion_controls` (no migration). Rules: `Market/marketIngestionPolicy.js`.
+
+| Control | Meaning |
+| --- | --- |
+| `blizzard`, `addon` | per-source switch. Production starts with both off. |
+| `killSwitch` | stops both sources at once, whatever else is set. Lifting it restores the saved switches and rollouts. |
+| `rollout.<source>.markets` | market keys always included (`api:…` for Blizzard, `game:…` for in-game; at most 200). |
+| `rollout.<source>.percent` | 0–100 of every other market, by a stable hash of the key: raising it only ever adds markets. |
+
+A fresh production database has no market in either rollout (0%, none listed), so turning a source on collects nothing until markets are added. A switch saved before rollouts existed covers every market, as it did. A `PUT` must name both `blizzard` and `addon`; `killSwitch` and each rollout part keep their saved value when left out. Enabling a source during an archive hold is refused.
+
+**Effective ingestion** = the administrator's controls (switch, kill switch, rollout) **and** no archive hold **and** the storage controller's gate (`Archive/ingestionGate.js` `readArchiveIngestionGate()`, owned by the storage controller; it can only restrict). Every answer is read again per upload and per poll, so a change, including rollback, applies to the next request without a deploy. Anything unreadable (gate, hold) counts as closed.
+
+- **Blizzard polling** runs only while the source is effectively on, and fetches only houses in its rollout; a house outside it stays due and is fetched once rolled in.
+- **In-game scans** are decided before anything is stored, per upload, for the scan's market. A paused upload is answered `423` with `{ error: "auction_ingestion_paused", outcome: "paused", source: "addon_scan", state, reason, retryAfterSeconds }`, `Retry-After` and `no-store`. Nothing is persisted or acknowledged. `state` is one of `paused_by_admin` (`kill_switch`, `source_disabled`), `paused_by_archive_hold`, `paused_by_storage` (the gate's reason, `storage_throttled`, `gate_unavailable`) or `not_in_rollout`. When the gate throttles, a stable share of uploads (by idempotency key) is admitted and the rest answered paused.
+  - Why 423 and not 503: the bridge (guildweaver-bridge `src/sync.js`) treats a 4xx other than 401/408/429 as "held until its content changes": it records the rejection per stream and fingerprint, lets the SavedVariables file settle (no re-parse until the file changes) and retries the record only on its reconcile pass (15 minutes by default). The previous `503 auction_ingestion_paused` paused AH uploads for 5 minutes in memory but left the file outstanding, so the bridge re-parsed the whole SavedVariables file every poll (1 s) for as long as any scan was queued. Acknowledge-and-drop was not used: the bridge accepts a receipt only with a stored record id, and storing paused scans is what pausing protects against.
+  - Observations missed while paused are not recovered; the add-on bounds what it keeps (README, "Auction House").
+- **The add-on's capture switch** travels in the loot inbox (`GET /api/bridge/loot/snapshot`, `auctionCapture`): `{ enabled: false }`, or `{ enabled: true, expiresAt, markets }` listing the account's in-game markets (each character's own faction house and the neutral house) where addon ingestion is effectively on. `expiresAt` is at most 3 days ahead (moving once a day, so the digest is stable). The add-on reads it at login and captures nothing without it. Bridges that do not yet pass the field on leave capture off.
+
+**Collection status** (`Market/marketCollectionStatus.js`): per source, `collecting`, `stale` (on, but nothing observed for 24 hours: `staleSince` = last observation + 24 h), `not_configured` (no Blizzard credentials), or a paused state as above (also `paused_by_admin`/`rollout_empty` when a source is on with an empty rollout), with `lastObservedAt` (newest `last_checked_at` of that source's markets). Shown on the Sync Console (with uploads answered paused since restart), on Diagnostics, and per house on the Auction House page (`/api/market/markets` → `collection`, without administrator identities). A paused house shows "collection paused" beside its age: prices are the last observed asking prices.
+
 ## Observations: retry, unchanged, new
 
 Every observation is logged in `market_snapshot_checks` (14 days):
@@ -28,7 +51,7 @@ Markets keep `last_checked_at`, `last_changed_at` and `last_full_at` separately.
 From the latest complete and latest partial observation of each market and source (`selectObservation` in `marketModel.js`):
 
 1. Recency first. A complete view is preferred over a newer partial one only while it is at most 6 hours older.
-2. Within 45 minutes of the newest, sources are ranked: in-game scan, then Blizzard API, then provider. An older scan never beats a newer API snapshot.
+2. Within 45 minutes of the newest, sources are ranked: in-game scan, then Blizzard API, then provider (`CURRENT_PRICE_SOURCE_PREFERENCE`). An older scan never beats a newer API snapshot, and a partial scan is not comparable to a complete snapshot within the 6 hours of rule 1. Sources are never merged: each keeps its own observations (`market_observations.source_type`), and the ranking only picks which one a summary shows.
 3. Other recent sources that disagree by more than 15% are listed with their own prices. Confidence drops one level when they do.
 
 Every summary keeps its reasons (`notes_json`). The website shows them under "why this price".
