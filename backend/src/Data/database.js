@@ -19,6 +19,7 @@ import { guildScopedOperationsMigration } from "./guildScopedOperationsMigration
 import { dungeonLootMigration } from "../Loot/lootMigration.js";
 import { lootObservationMigration } from "../Loot/lootObservationRepository.js";
 import { atlasEditorialMigration } from "../Atlas/Editorial/editorialMigration.js";
+import { archiveMigrations } from "../Archive/migrations/index.js";
 
 const DATABASE_FILE = "holdfast.sqlite";
 
@@ -839,6 +840,8 @@ const migrations = [
   marketBoundedStorageMigration,
   lootObservationMigration,
   atlasEditorialMigration,
+  // Versions 27-30, reserved for the archive lifecycle (src/Archive/migrations).
+  ...archiveMigrations,
 ];
 
 function configureDatabase(db) {

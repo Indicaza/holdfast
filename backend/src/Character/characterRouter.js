@@ -20,6 +20,7 @@ import { archiveEnabled, archiveStatus, normalizeArchiveQuery } from "./archiveR
 import { createArchiveQueue } from "./archiveQueue.js";
 import { guildDatabaseFile } from "../Data/database.js";
 import { setTimeout as sleep } from "node:timers/promises";
+import { createArchiveV2Router } from "../Archive/routes/index.js";
 
 const SUPPORTED_CHARACTER_SNAPSHOT_SCHEMAS = new Set([1, 2, 3]);
 
@@ -103,6 +104,8 @@ export function createCharacterRouter() {
     res.set("Retry-After", String(job.retryAfterSeconds));
     return res.status(job.status === "ready" ? 200 : 202).json(job);
   }
+  // gw-archive/2 replication (docs/ARCHIVE_PROTOCOL.md).
+  router.use("/archive/v2", archiveLimit, createArchiveV2Router({ requireGuildweaverDevice, noStore }));
   router.get("/archive/status", archiveLimit, requireGuildweaverDevice, noStore, (req, res) => {
     try {
       res.json({ ...archiveStatus(req.guildweaverDevice), queueProtocol: 1 });
