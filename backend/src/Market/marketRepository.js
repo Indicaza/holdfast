@@ -80,9 +80,13 @@ export function readMarketIngestionControls() {
     const row = db.prepare("SELECT value, updated_at FROM app_meta WHERE key = ?").get(INGESTION_CONTROL_KEY);
     const stored = json(row?.value, null);
     const initial = !row && process.env.NODE_ENV !== "production";
+    // A stored kill switch (the ingestion rollout controls) turns both
+    // sources off, as the storage controller composes it
+    // (Archive/storageController.js readAdminIngestionInDatabase).
+    const killed = Boolean(stored?.killSwitch);
     return {
-      blizzard: stored?.blizzard === true || initial,
-      addon: stored?.addon === true || initial,
+      blizzard: !killed && (stored?.blizzard === true || initial),
+      addon: !killed && (stored?.addon === true || initial),
       updatedAt: row?.updated_at || null,
       updatedBy: text(stored?.updatedBy, 160) || null,
     };
