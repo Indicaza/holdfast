@@ -2,6 +2,10 @@ import { Worker } from "node:worker_threads";
 import { beginMarketArchiveWriter, readMarketArchiveHold } from "./marketArchiveHold.js";
 
 import { guildDatabaseFile, withGuildDatabase, withGuildTransaction } from "../Data/database.js";
+import { archiveRetentionEnabled } from "../Archive/storageControllerRetention.js";
+// The storage controller's gate (Archive/ingestionGate.js): checked next to
+// every administrator/hold check below; it only ever restricts.
+import { archiveGateAllows, archivePollingStretch } from "../Archive/ingestionGate.js";
 import { iconStorageConfig, storeIcons } from "../GameData/iconRegistry.js";
 import {
   addMarketSnapshotItemsInDatabase,
@@ -80,7 +84,7 @@ export function createMarketRefresher({ provider, now = () => Date.now(), log = 
   const stats = { ticks: 0, refreshed: 0, unchanged: 0, failed: 0, skipped: 0 };
 
   async function discover() {
-    if (!enabled() || readMarketArchiveHold()) return [];
+    if (!enabled() || readMarketArchiveHold() || !archiveGateAllows("blizzard")) return [];
     const markets = [];
     for (const region of provider.config.regions) {
       if (!enabled()) break;
@@ -90,7 +94,7 @@ export function createMarketRefresher({ provider, now = () => Date.now(), log = 
         log.warn?.(`[market] ${provider.name} ${region}: could not list auction houses (${error.code || error.message})`);
       }
     }
-    if (markets.length && enabled() && !readMarketArchiveHold()) {
+    if (markets.length && enabled() && !readMarketArchiveHold() && archiveGateAllows("blizzard")) {
       withGuildTransaction((db) => {
         for (const market of markets) {
           ensureMarketInDatabase(db, market);
@@ -180,7 +184,7 @@ export function createMarketRefresher({ provider, now = () => Date.now(), log = 
   }
 
   async function refreshOne() {
-    if (!enabled() || readMarketArchiveHold()) return { status: "paused" };
+    if (!enabled() || readMarketArchiveHold() || !archiveGateAllows("blizzard")) return { status: "paused" };
     const endWriter = beginMarketArchiveWriter();
     try {
     const next = nextMarket();
@@ -190,14 +194,16 @@ export function createMarketRefresher({ provider, now = () => Date.now(), log = 
     const market = { marketKey: row.market_key, kind: "api_house", region: row.region, rulesetId: row.ruleset_id, houseId: row.house_id, faction: row.faction, name: row.name };
     const runId = withGuildDatabase((db) => Number(db.prepare(`INSERT INTO market_provider_runs (provider, market_key, started_at, status) VALUES (?, ?, ?, 'running')`)
       .run(provider.name, row.market_key, at).lastInsertRowid));
-    const interval = provider.config.refreshSeconds * (priority > 0 ? 1 : IDLE_MULTIPLIER);
+    // Throttled by the storage controller: each house is polled 1/throttle
+    // times less often (archivePollingStretch).
+    const interval = Math.round(provider.config.refreshSeconds * (priority > 0 ? 1 : IDLE_MULTIPLIER) * archivePollingStretch());
     const previous = endpointState(row.market_key);
     try {
       const lastModified = Object.fromEntries([...previous.entries()].map(([endpoint, state]) => [endpoint, state.last_modified]));
       const fetched = await provider.fetchMarket(market, { lastModified });
       const outcomes = [];
       for (const result of Object.values(fetched.endpoints)) {
-        if (!enabled()) {
+        if (!enabled() || !archiveGateAllows("blizzard")) {
           finishRun(runId, { status: "paused" });
           return { status: "paused", marketKey: row.market_key, endpoints: outcomes };
         }
@@ -251,7 +257,7 @@ export function createMarketRefresher({ provider, now = () => Date.now(), log = 
 
   async function tick() {
     if (running || !provider.configured()) return { status: "skipped" };
-    if (!enabled()) return { status: "paused" };
+    if (!enabled() || !archiveGateAllows("blizzard")) return { status: "paused" };
     running = true;
     stats.ticks += 1;
     try {
@@ -287,8 +293,11 @@ export function measureMarketStorage({ databaseFile = guildDatabaseFile() } = {}
   });
 }
 
+// Gated tables (series, raw log) are pruned here only with
+// ARCHIVE_RETENTION=on, and only rows every required archive replica holds
+// (docs/DATA_RETENTION.md, "Archive-gated retention").
 export async function maintainMarketsIfDue({ now = Math.floor(Date.now() / 1000), batchRows = MAINTENANCE_BATCH_ROWS,
-  yieldFn = yieldToRequests, clock = () => Date.now(), force = false, measure = measureMarketStorage } = {}) {
+  yieldFn = yieldToRequests, clock = () => Date.now(), force = false, measure = measureMarketStorage, retention = archiveRetentionEnabled() } = {}) {
   if (readMarketArchiveHold()) return null;
   const endWriter = beginMarketArchiveWriter();
   try {
@@ -297,7 +306,7 @@ export async function maintainMarketsIfDue({ now = Math.floor(Date.now() / 1000)
   const began = clock();
   let transactions = 0;
   let longest = { step: null, ms: 0 };
-  const tasks = marketMaintenanceTasks(now, { batchRows, itemPage: ITEM_PAGE, measure: false });
+  const tasks = marketMaintenanceTasks(now, { batchRows, itemPage: ITEM_PAGE, measure: false, retention });
   let next = tasks.next();
   while (!next.done) {
     const { name, run } = next.value;
