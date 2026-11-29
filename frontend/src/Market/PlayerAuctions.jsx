@@ -9,7 +9,7 @@ import { auctionBack, auctionForward, auctionHistory, goAuction, startAuctionHis
 import { InspectorLayer } from './ItemInspector.jsx'
 import MarketDiagnostics from './MarketDiagnostics.jsx'
 import { factionForServer, marketChoices } from './marketBrowse.js'
-import { auctionHref, formatAge, isBlankState, readAuctionState, storeAuctionQuery, storedAuctionQuery } from './marketFormat.js'
+import { auctionHref, collectionText, formatAge, isBlankState, readAuctionState, storeAuctionQuery, storedAuctionQuery } from './marketFormat.js'
 import { useInspectors } from './useInspectors.js'
 import { useMarketResource, useMarkets } from './useMarket.js'
 
@@ -30,15 +30,19 @@ function HousePicker({ choices, market, onChange }) {
   )
 }
 
-// How current the house's data is. A failing source is never hidden.
+// How current the house's data is, and whether new observations are being
+// collected for it at all. A failing or paused source is never hidden.
 function HouseFreshness({ market }) {
   if (!market) return null
   const failing = market.provider?.failing
   const text = !market.lastCheckedAt ? 'No data yet' : `Updated ${formatAge(market.ageSeconds)}`
+  const collection = collectionText(market.collection)
+  const paused = collection && market.collection.state !== 'collecting' && market.collection.state !== 'stale'
+  const title = [failing ? `Refresh failing: ${market.provider.lastError}. Showing the last good data.` : null,
+    collection && collection.warn ? `${collection.text}. Prices shown are the last observed asking prices.` : null].filter(Boolean).join(' ')
   return (
-    <span className={`ah-fresh${failing || market.stale ? ' ah-fresh--warn' : ''}`}
-      title={failing ? `Refresh failing: ${market.provider.lastError}. Showing the last good data.` : undefined}>
-      {text}{failing ? ' · refresh failing' : market.stale ? ' · out of date' : ''}
+    <span className={`ah-fresh${failing || market.stale || paused ? ' ah-fresh--warn' : ''}`} title={title || undefined}>
+      {text}{failing ? ' · refresh failing' : market.stale ? ' · out of date' : ''}{paused ? ' · collection paused' : ''}
     </span>
   )
 }

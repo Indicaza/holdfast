@@ -468,7 +468,8 @@ test('diagnostics are for administrators only, out of the way', async ({ page, c
   await frame(page).getByRole('link', { name: 'Diagnostics' }).click()
   await expect(page).toHaveURL(/tab=diagnostics/)
   await expect(page.getByRole('heading', { name: 'Market identity' })).toBeVisible()
-  await expect(page.getByText('Not configured')).toBeVisible()
+  // The provider's own label: collection status also says "Not configured".
+  await expect(page.locator('span:text-is("Blizzard API") + strong')).toHaveText('Not configured')
   await frame(page).getByRole('link', { name: 'Back to the Auction House' }).click()
   await expect(page).not.toHaveURL(/tab=diagnostics/)
 })

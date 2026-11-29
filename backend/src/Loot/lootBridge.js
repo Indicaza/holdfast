@@ -12,6 +12,13 @@
 //                add-on can tell which list is the logged-in character's
 //   boe          per market: item key, estimated value, when it was
 //                observed, confidence
+//   auctionCapture  whether the add-on may capture Auction House scans:
+//                { enabled: false }, or { enabled: true, expiresAt, markets }
+//                with the account's in-game markets (each character's own
+//                faction house and the neutral one) where addon ingestion
+//                is effectively on (controls, rollout, archive hold, storage
+//                gate). It expires in days, so a stale file turns capture
+//                off on its own. The add-on only reads it at login.
 //
 // Only items still wanted are sent. Everything is capped: a bad day on the
 // server can never write an unbounded file into the game folder.
@@ -19,6 +26,10 @@
 import { createHash } from "node:crypto";
 
 import { withGuildTransaction } from "../Data/database.js";
+import { factionForRace } from "../Dungeon/dungeonRunRepository.js";
+import { ingestionDecision } from "../Market/marketIngestionPolicy.js";
+import { readMarketIngestionState } from "../Market/marketIngestionState.js";
+import { clientMarketKey } from "../Market/marketModel.js";
 import { BOE_FLOOR_COPPER, BOE_MAX_AGE_SECONDS, BOE_MAX_MARKETS, boeWatchlistInDatabase, marketForCharacterInDatabase } from "./boeWatchlist.js";
 import { MAX_NOTE, MAX_WISHLIST_ITEMS } from "./lootModel.js";
 import { ownedCharacterInDatabase, rawCharacterIdsInDatabase, readWishlistsForBridgeInDatabase, wishlistRevisionInDatabase } from "./wishlistRepository.js";
@@ -45,11 +56,30 @@ function addonIds(ids, characterId) {
   return (aliases.length ? aliases : [characterId]).slice(0, MAX_ALIASES);
 }
 
-export function lootSnapshotDigest({ revision, characters, boe }) {
-  return createHash("sha256").update(stable({ revision, characters, boe })).digest("hex").slice(0, 16);
+export function lootSnapshotDigest({ revision, characters, boe, auctionCapture }) {
+  return createHash("sha256").update(stable({ revision, characters, boe, ...(auctionCapture === undefined ? {} : { auctionCapture }) })).digest("hex").slice(0, 16);
 }
 
-export function readLootBridgeSnapshot(memberId, { now = Math.floor(Date.now() / 1000) } = {}) {
+export const AUCTION_CAPTURE_MAX_MARKETS = 16;
+const AUCTION_CAPTURE_DAYS = 3;
+
+// The add-on's Auction House capture switch for these characters. The
+// expiry moves once a day (not every poll), so the digest stays stable.
+export function auctionCaptureSwitch(characters, { now, state }) {
+  if (!ingestionDecision(state, "addon").allowed) return { enabled: false };
+  const markets = new Set();
+  for (const character of characters) {
+    const faction = factionForRace(character.race);
+    for (const house of [...(faction ? [faction] : []), "neutral"]) {
+      const marketKey = clientMarketKey({ region: character.region, realm: character.realm, faction: house });
+      if (marketKey && ingestionDecision(state, "addon", { marketKey }).allowed) markets.add(marketKey);
+    }
+  }
+  if (!markets.size) return { enabled: false };
+  return { enabled: true, expiresAt: (Math.floor(now / 86400) + AUCTION_CAPTURE_DAYS) * 86400, markets: [...markets].sort().slice(0, AUCTION_CAPTURE_MAX_MARKETS) };
+}
+
+export function readLootBridgeSnapshot(memberId, { now = Math.floor(Date.now() / 1000), ingestion = readMarketIngestionState() } = {}) {
   const member = String(memberId ?? "").trim();
   // Reconciling wishlists can mark items acquired: one transaction.
   return withGuildTransaction((db) => {
@@ -73,7 +103,8 @@ export function readLootBridgeSnapshot(memberId, { now = Math.floor(Date.now() /
       };
     });
     const body = { revision: wishlistRevisionInDatabase(db, member).revision, characters,
-      boe: { floorCopper: BOE_FLOOR_COPPER, maxAgeSeconds: BOE_MAX_AGE_SECONDS, markets } };
+      boe: { floorCopper: BOE_FLOOR_COPPER, maxAgeSeconds: BOE_MAX_AGE_SECONDS, markets },
+      auctionCapture: auctionCaptureSwitch(wishlists.map(({ character }) => character), { now, state: ingestion }) };
     return { schemaVersion: LOOT_BRIDGE_SCHEMA_VERSION, generatedAt: now, digest: lootSnapshotDigest(body), ...body };
   });
 }

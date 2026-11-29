@@ -3,14 +3,45 @@ import { apiJson } from '../Api/apiClient.js'
 import PageShell from '../PageShell/PageShell.jsx'
 import { useSession } from '../Auth/sessionContext.js'
 import GuildweaverConsole from './GuildweaverConsole.jsx'
+import { collectionText } from '../Market/marketFormat.js'
 import './Admin.css'
 
 const INGESTION_API = '/api/admin/guildweaver/ingestion'
+const SOURCES = [
+  { key: 'blizzard', source: 'official_api', name: 'Blizzard API', example: 'api:us:house-501' },
+  { key: 'addon', source: 'addon_scan', name: 'Player auction scans', example: 'game:us:live-realm:alliance' },
+]
+
+// The editable form of saved controls: market lists as one key per line.
+function draftFrom(controls) {
+  return {
+    blizzard: controls.blizzard,
+    addon: controls.addon,
+    killSwitch: controls.killSwitch === true,
+    rollout: Object.fromEntries(SOURCES.map(({ key }) => [key, {
+      markets: (controls.rollout?.[key]?.markets || []).join('\n'),
+      percent: String(controls.rollout?.[key]?.percent ?? 0),
+    }])),
+  }
+}
+
+function requestFrom(draft) {
+  return {
+    blizzard: draft.blizzard,
+    addon: draft.addon,
+    killSwitch: draft.killSwitch,
+    rollout: Object.fromEntries(SOURCES.map(({ key }) => [key, {
+      markets: draft.rollout[key].markets.split(/\s+/).map((entry) => entry.trim()).filter(Boolean),
+      percent: Number(draft.rollout[key].percent),
+    }])),
+  }
+}
 
 function IngestionControls() {
   const [saved, setSaved] = useState(null)
   const [draft, setDraft] = useState(null)
   const [configured, setConfigured] = useState(false)
+  const [collection, setCollection] = useState(null)
   const [health, setHealth] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -24,8 +55,9 @@ function IngestionControls() {
     try {
       const data = await apiJson(INGESTION_API)
       setSaved(data.controls)
-      setDraft({ blizzard: data.controls.blizzard, addon: data.controls.addon })
+      setDraft(draftFrom(data.controls))
       setConfigured(data.blizzardConfigured)
+      setCollection(data.collection || null)
     } catch {
       setError('Could not load ingestion controls. No changes have been made.')
     } finally {
@@ -54,46 +86,64 @@ function IngestionControls() {
         body: JSON.stringify(next),
       })
       setSaved(data.controls)
-      setDraft({ blizzard: data.controls.blizzard, addon: data.controls.addon })
+      setDraft(draftFrom(data.controls))
       setConfigured(data.blizzardConfigured)
-      setNotice('Ingestion settings saved.')
+      setCollection(data.collection || null)
+      setNotice('Ingestion settings saved. They apply to the next upload and the next poll.')
     } catch {
-      setError('Settings could not be confirmed. Refresh before making another change.')
+      setError('Settings could not be saved (check market keys: one per line; percent 0–100), or could not be confirmed. Refresh before making another change.')
     } finally {
       setBusy(false)
     }
   }
 
-  const dirty = draft && saved && (draft.blizzard !== saved.blizzard || draft.addon !== saved.addon)
+  const dirty = draft && saved && JSON.stringify(requestFrom(draft)) !== JSON.stringify(requestFrom(draftFrom(saved)))
   const disk = health?.disk
   const gib = (bytes) => Number.isFinite(bytes) ? (bytes / 1024 ** 3).toFixed(2) + ' GiB' : 'Unknown'
+  const setRollout = (key, field, value) => setDraft({ ...draft, rollout: { ...draft.rollout, [key]: { ...draft.rollout[key], [field]: value } } })
 
   return (
     <section className="admin-ingestion" aria-label="Data ingestion controls">
       <header className="admin-ingestion__header">
         <div>
           <h2>Data ingestion</h2>
-          <p>Control new Auction House writes without restarting the server. Other telemetry remains active.</p>
+          <p>Control new Auction House writes without restarting the server. Each source collects only where its switch is on, the market is in its rollout, no archive hold is active and storage protection allows it. Other telemetry remains active.</p>
         </div>
         <button type="button" className="gw-admin-refresh" onClick={load} disabled={busy}>Refresh</button>
       </header>
       {error && <p role="alert" className="gw-admin-error">{error}</p>}
       {draft ? (
         <>
+          <label className="admin-ingestion__source">
+            <span><strong>Kill switch</strong><small>Stops all Auction House ingestion at once, whatever else is set. Lifting it restores the saved switches and rollouts.</small>
+              <small>Saved state: {saved.killSwitch ? 'Engaged: nothing is ingested' : 'Off'}</small></span>
+            <input type="checkbox" checked={draft.killSwitch} disabled={busy} onChange={(event) => setDraft({ ...draft, killSwitch: event.target.checked })} />
+          </label>
           <div className="admin-ingestion__sources">
-            {[
-              { key: 'blizzard', name: 'Blizzard API', description: configured ? 'Scheduled auction house snapshots.' : 'API credentials are not configured; enabling will not start polling.' },
-              { key: 'addon', name: 'Player auction scans', description: 'Auction observations uploaded by Guildweaver clients.' },
-            ].map(({ key, name, description }) => (
-              <label key={key} className="admin-ingestion__source">
-                <span><strong>{name}</strong><small>{description}</small><small>Saved state: {saved[key] ? 'Enabled' : 'Paused'}</small></span>
-                <input type="checkbox" checked={draft[key]} disabled={busy} onChange={(event) => setDraft({ ...draft, [key]: event.target.checked })} />
-              </label>
-            ))}
+            {SOURCES.map(({ key, source, name, example }) => {
+              const status = collectionText(collection?.sources?.[source])
+              const description = key === 'blizzard'
+                ? (configured ? 'Scheduled auction house snapshots.' : 'API credentials are not configured; enabling will not start polling.')
+                : 'Auction observations uploaded by Guildweaver clients. Clients capture only on rolled-out houses, read at their next login.'
+              return (
+                <fieldset key={key} className="admin-ingestion__source">
+                  <legend><strong>{name}</strong></legend>
+                  <label>
+                    <span><small>{description}</small><small>Saved state: {saved[key] ? 'Enabled' : 'Paused'} · Now: {status ? status.text : 'Unknown'}</small></span>
+                    <input type="checkbox" checked={draft[key]} disabled={busy} onChange={(event) => setDraft({ ...draft, [key]: event.target.checked })} aria-label={`${name} enabled`} />
+                  </label>
+                  <label><small>Rolled-out markets, one key per line (for example {example})</small>
+                    <textarea rows={3} value={draft.rollout[key].markets} disabled={busy} onChange={(event) => setRollout(key, 'markets', event.target.value)} /></label>
+                  <label><small>Plus this percentage of all other markets (0–100)</small>
+                    <input type="number" min="0" max="100" step="1" value={draft.rollout[key].percent} disabled={busy} onChange={(event) => setRollout(key, 'percent', event.target.value)} /></label>
+                </fieldset>
+              )
+            })}
           </div>
           <div className="admin-ingestion__actions">
-            <button type="button" className="gw-admin-refresh" disabled={busy || !dirty} onClick={() => save(draft)}>Save changes</button>
-            <button type="button" className="gw-admin-refresh" disabled={busy || (!saved.blizzard && !saved.addon && !dirty)} onClick={() => save({ blizzard: false, addon: false })}>Pause all auction ingestion</button>
+            <button type="button" className="gw-admin-refresh" disabled={busy || !dirty} onClick={() => save(requestFrom(draft))}>Save changes</button>
+            <button type="button" className="gw-admin-refresh" disabled={busy || saved.killSwitch} onClick={() => save({ ...requestFrom(draftFrom(saved)), killSwitch: true })}>Stop all Auction House ingestion now</button>
+            <button type="button" className="gw-admin-refresh" disabled={busy || (!saved.blizzard && !saved.addon && !dirty)} onClick={() => save({ blizzard: false, addon: false })}>Pause both sources</button>
             <span role="status">{notice || (saved.updatedAt ? 'Last saved ' + new Date(saved.updatedAt).toLocaleString() : 'Initial defaults')}</span>
           </div>
         </>
@@ -111,7 +161,7 @@ function IngestionControls() {
             {health.alerts?.length > 0 && <p role="alert" className="gw-admin-error">{health.alerts.join(' · ')}</p>}
           </>
         ) : <p>Loading storage report…</p>}
-        <p>Pausing retains existing history. A snapshot already being written may finish; queued client scans can be pruned by the addon's normal queue limits.</p>
+        <p>Pausing retains existing history. A snapshot already being written may finish. Paused client uploads are answered &quot;paused&quot; and held by the bridge, never stored; the add-on keeps a bounded queue and drops its oldest scans beyond it. Observations missed while paused are not recovered.</p>
       </div>
     </section>
   )

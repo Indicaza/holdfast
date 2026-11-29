@@ -72,7 +72,7 @@ test("production disk pressure: throttles, pauses, resumes with hysteresis, and 
   assert.deepEqual([(await sim.control()).state.state, sim.gate().reason, sim.gate().throttle], ["throttled", "disk_low", 0.5]);
   sim.disk.freeBytes = 2.5 * GiB; // effective 0.5 GiB
   assert.equal((await sim.control()).state.state, "paused", "escalation is immediate");
-  assert.equal((await sim.uploadScan(player)).status, 503, "addon scans refused while paused");
+  assert.equal((await sim.uploadScan(player)).status, 423, "addon scans refused while paused");
   assert.equal((await sim.syncCharacter(player)).status, 201, "INVARIANT 6: telemetry unaffected");
   await sim.check("paused");
   // Space frees but only just: 1.5 GiB effective is above pause-enter, below pause-exit.
@@ -375,7 +375,7 @@ test("a manual administrator pause overrides automatic recovery; the composed ki
   assert.equal(status.status, 200, status.text);
   assert.deepEqual([status.json.controller.effective.blizzard, status.json.controller.effective.addon], [false, false], "the administrator's pause still applies");
   const refused = await sim.uploadScan(player);
-  assert.deepEqual([refused.status, refused.json.error], [503, "auction_ingestion_paused"]);
+  assert.deepEqual([refused.status, refused.json.error], [423, "auction_ingestion_paused"]);
   assert.equal((await sim.syncCharacter(player)).status, 201);
   // A kill switch, as stored by the ingestion rollout controls, is composed off as well.
   sim.tx((db) => db.prepare("UPDATE app_meta SET value = ? WHERE key = 'market_ingestion_controls'").run(JSON.stringify({ blizzard: true, addon: true, killSwitch: true })));
@@ -384,8 +384,8 @@ test("a manual administrator pause overrides automatic recovery; the composed ki
   assert.deepEqual([killed.gate.blizzard, killed.gate.addon], [false, false], "a kill switch is never overridden");
   assert.equal(sim.gate().addon, 1, "the persisted storage gate stays the storage decision alone");
   const killedScan = await sim.uploadScan(player);
-  assert.deepEqual([killedScan.status, killedScan.json.error], [503, "auction_ingestion_paused"], "the kill switch stops addon ingestion itself, not only the composed gate");
-  await sim.request("/api/admin/guildweaver/ingestion", { persona: "owner", method: "PUT", body: { blizzard: true, addon: true } });
+  assert.deepEqual([killedScan.status, killedScan.json.error], [423, "auction_ingestion_paused"], "the kill switch stops addon ingestion itself, not only the composed gate");
+  await sim.request("/api/admin/guildweaver/ingestion", { persona: "owner", method: "PUT", body: { blizzard: true, addon: true, killSwitch: false } });
   assert.ok([200, 201].includes((await sim.uploadScan(player)).status), "resumed by the administrator");
   await sim.check("resumed");
 }));

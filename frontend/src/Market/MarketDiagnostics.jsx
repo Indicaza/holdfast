@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-import { SOURCE_LABELS, formatAge, formatDateTime } from './marketFormat.js'
+import { SOURCE_LABELS, collectionText, formatAge, formatDateTime } from './marketFormat.js'
 import { marketWrite, useMarketResource } from './useMarket.js'
 
 function ago(seconds, now) {
@@ -59,6 +59,14 @@ export default function MarketDiagnostics() {
   return (
     <div className="gw-diag">
       <section className="gw-diag__cards">
+        {['official_api', 'addon_scan'].map((key) => {
+          const source = data.collection?.sources?.[key]
+          const status = collectionText(source, now)
+          return source ? (
+            <div key={key} className={status.warn ? 'is-stale' : ''}><span>{SOURCE_LABELS[key]} collection</span><strong>{status.text}</strong>
+              <small>Last observation {ago(source.lastObservedAt, now)} · rollout {source.rollout.markets} house(s) + {source.rollout.percent}%{source.pausedUploads?.count ? ` · ${source.pausedUploads.count} uploads answered paused since restart` : ''}</small></div>
+          ) : null
+        })}
         <div><span>Markets</span><strong>{data.markets.length}</strong><small>{apiHouses.length} API houses · {data.markets.length - apiHouses.length} in-game</small></div>
         <div><span>Blizzard API</span><strong>{provider.config?.configured ? 'Connected' : 'Not configured'}</strong>
           <small>{provider.config?.configured ? `${provider.config.regions?.join(', ')} · every ${Math.round((provider.config.refreshSeconds || 0) / 60)} min · ${provider.stats?.requestsLastHour ?? 0}/${provider.config.maxRequestsPerHour} requests this hour` : 'Set BLIZZARD_CLIENT_ID and BLIZZARD_CLIENT_SECRET on the server.'}</small></div>

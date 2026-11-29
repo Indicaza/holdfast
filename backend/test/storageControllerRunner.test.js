@@ -186,13 +186,15 @@ test("addon scans: paused gate refuses before anything is stored; throttled admi
   setGate("paused");
   const before = stored();
   const refused = await scan("gate-1");
-  assert.equal(refused.status, 503, refused.text);
+  // One admission path for addon scans (auctionScanAdmission): the storage
+  // gate answers like every other pause, 423, which the bridge holds.
+  assert.equal(refused.status, 423, refused.text);
   assert.equal(refused.json.error, "auction_ingestion_paused");
-  assert.equal(refused.json.reason, "storage_controller");
-  assert.equal(refused.headers.get("retry-after"), "300");
+  assert.equal(refused.json.state, "paused_by_storage");
+  assert.equal(refused.headers.get("retry-after"), "900");
   assert.equal(stored(), before, "nothing persisted or acknowledged");
   // Non-auction telemetry is never gated.
-  assert.notEqual((await request("/api/bridge/telemetry", { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: { kind: "state" } })).json?.reason, "storage_controller");
+  assert.notEqual((await request("/api/bridge/telemetry", { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: { kind: "state" } })).json?.state, "paused_by_storage");
   setGate("throttled");
   const keys = Array.from({ length: 400 }, (_, index) => `upload-${index}`);
   const admitted = keys.filter((key) => archiveGateAdmits("addon", key));

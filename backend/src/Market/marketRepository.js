@@ -2,6 +2,7 @@ import { readMarketArchiveHoldInDatabase } from "./marketArchiveHold.js";
 import { appendRawObservationsInDatabase } from "../Archive/ledgerRawLog.js";
 import { retentionTargetsInDatabase, runRawPruneBatchInDatabase } from "../Archive/storageControllerRetention.js";
 import { createHash } from "node:crypto";
+import { normalizeIngestionControls, validateIngestionControlsInput } from "./marketIngestionPolicy.js";
 
 import { withGuildDatabase, withGuildTransaction } from "../Data/database.js";
 import { iconStatusInDatabase } from "../GameData/iconRegistry.js";
@@ -75,32 +76,28 @@ function json(value, fallback) {
 
 const INGESTION_CONTROL_KEY = "market_ingestion_controls";
 
+// The administrator's Auction House ingestion controls (rules and defaults:
+// marketIngestionPolicy.js). Production starts with every source off and no
+// market in any rollout; development starts with everything on.
 export function readMarketIngestionControls() {
-  return withGuildDatabase((db) => {
-    const row = db.prepare("SELECT value, updated_at FROM app_meta WHERE key = ?").get(INGESTION_CONTROL_KEY);
-    const stored = json(row?.value, null);
-    const initial = !row && process.env.NODE_ENV !== "production";
-    // A stored kill switch (the ingestion rollout controls) turns both
-    // sources off, as the storage controller composes it
-    // (Archive/storageController.js readAdminIngestionInDatabase).
-    const killed = Boolean(stored?.killSwitch);
-    return {
-      blizzard: !killed && (stored?.blizzard === true || initial),
-      addon: !killed && (stored?.addon === true || initial),
-      updatedAt: row?.updated_at || null,
-      updatedBy: text(stored?.updatedBy, 160) || null,
-    };
-  });
+  return withGuildDatabase(readMarketIngestionControlsInDatabase);
 }
 
+export function readMarketIngestionControlsInDatabase(db) {
+  const row = db.prepare("SELECT value, updated_at FROM app_meta WHERE key = ?").get(INGESTION_CONTROL_KEY);
+  return normalizeIngestionControls(json(row?.value, null), { exists: Boolean(row), initial: process.env.NODE_ENV !== "production", updatedAt: row?.updated_at });
+}
+
+// Saves a change ({ blizzard, addon } always; killSwitch and rollout
+// optional, kept when left out). Refused (null) when invalid, or when it
+// would enable a source during an archive hold.
 export function writeMarketIngestionControls(input, actor) {
-  if (!input || typeof input !== "object" || Array.isArray(input)
-      || Object.keys(input).length !== 2 || typeof input.blizzard !== "boolean"
-      || typeof input.addon !== "boolean") return null;
   return withGuildTransaction((db) => {
-    if ((input.blizzard || input.addon) && readMarketArchiveHoldInDatabase(db)) return null;
+    const next = validateIngestionControlsInput(input, readMarketIngestionControlsInDatabase(db));
+    if (!next) return null;
+    if ((next.blizzard || next.addon) && readMarketArchiveHoldInDatabase(db)) return null;
     const updatedAt = new Date().toISOString();
-    const value = { blizzard: input.blizzard, addon: input.addon, updatedBy: text(actor, 160) };
+    const value = { ...next, updatedBy: text(actor, 160) };
     db.prepare(`INSERT INTO app_meta (key, value, updated_at) VALUES (?, ?, ?)
       ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`)
       .run(INGESTION_CONTROL_KEY, JSON.stringify(value), updatedAt);

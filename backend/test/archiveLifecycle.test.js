@@ -78,7 +78,7 @@ test("both offline: backlog grows, ingestion pauses, nothing unprotected is prun
   } });
   assert.deepEqual([sim.gate().state, sim.gate().reason], ["paused", "archive_backlog_replicas_away"]);
   const refused = await sim.uploadScan(player);
-  assert.deepEqual([refused.status, refused.json.error], [503, "auction_ingestion_paused"], "addon scans refused while paused");
+  assert.deepEqual([refused.status, refused.json.error], [423, "auction_ingestion_paused"], "addon scans refused while paused");
   assert.equal((await sim.syncCharacter(player)).status, 201, "character sync is never paused");
   a.online = true;
   b.online = true;

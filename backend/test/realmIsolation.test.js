@@ -320,8 +320,12 @@ test("pausing addon auction ingestion keeps raw scans out of storage while chara
       envelope: { schemaVersion: 1, eventType: "auction_scan", capturedAt: 1793340000, realm: PVP, region: "US", installationId: "install-pause", characterId: "character-rook", payloadSchemaVersion: 1,
         payload: { schemaVersion: 1, scanId: "paused-scan", observedAt: 1793340000, market: { faction: "alliance" }, query: { kind: "commodity" }, coverage: "items",
           items: [{ itemId: 2589, quantity: 20, listings: 2, complete: true, prices: [[30, 20, 2]] }] } } });
-    assert.equal(answer.status, 503, answer.text);
+    // 423, not 503: the bridge holds a 4xx per record and lets the file
+    // settle, instead of re-reading SavedVariables every poll while paused.
+    assert.equal(answer.status, 423, answer.text);
     assert.equal(answer.json.error, "auction_ingestion_paused");
+    assert.equal(answer.json.outcome, "paused");
+    assert.equal(answer.json.state, "paused_by_admin");
     assert.equal(withGuildDatabase((db) => db.prepare("SELECT COUNT(*) AS n FROM guildweaver_telemetry_records WHERE event_type = 'auction_scan'").get().n), before);
     assert.ok([200, 201].includes((await syncCharacter(request, ash.token, "character-rook", PVP)).status));
   }
