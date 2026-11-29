@@ -3,6 +3,7 @@ import { readMarketArchiveHold, setMarketArchiveHold } from "../Market/marketArc
 
 import { requirePermission } from "../Auth/permissions.js";
 import { readArchiveDevices, setArchiveDevice } from "./archiveRepository.js";
+import { grantArchiveReplica, readArchiveReplicaAdmin, revokeArchiveReplica } from "../Archive/ledgerAdmin.js";
 import { readMarketIngestionControls, writeMarketIngestionControls } from "../Market/marketRepository.js";
 import { blizzardAuctionConfig } from "../Market/blizzardAuctionProvider.js";
 import {
@@ -51,6 +52,42 @@ export function createGuildweaverAdminRouter() {
       return res.json({ device });
     } catch (error) {
       console.error("Archive device update unavailable", error);
+      return res.status(503).json({ error: "archive_unavailable" });
+    }
+  });
+
+  // gw-archive/2 research replicas (docs/ARCHIVE_PROTOCOL.md): any paired
+  // device may be granted; the grant, not the owner's role, is what counts.
+  router.get("/archive/replicas", (_req, res) => {
+    res.set("Cache-Control", "no-store");
+    try {
+      res.json(readArchiveReplicaAdmin());
+    } catch (error) {
+      console.error("Archive replica list unavailable", error);
+      res.status(503).json({ error: "archive_unavailable" });
+    }
+  });
+  router.put("/archive/replicas/:deviceId", (req, res) => {
+    res.set("Cache-Control", "no-store");
+    try {
+      const result = grantArchiveReplica({ deviceId: req.params.deviceId, required: req.body?.required, label: req.body?.label, actor: req.auth.user.id });
+      if (result.error === "device_unknown") return res.status(404).json({ error: "device_unknown" });
+      if (result.error === "replica_slots_exhausted") return res.status(409).json({ error: result.error });
+      if (result.error) return res.status(400).json({ error: result.error });
+      return res.json({ replica: result });
+    } catch (error) {
+      console.error("Archive replica grant unavailable", error);
+      return res.status(503).json({ error: "archive_unavailable" });
+    }
+  });
+  router.delete("/archive/replicas/:deviceId", (req, res) => {
+    res.set("Cache-Control", "no-store");
+    try {
+      const result = revokeArchiveReplica({ deviceId: req.params.deviceId, actor: req.auth.user.id });
+      if (!result) return res.status(404).json({ error: "replica_unknown" });
+      return res.json({ replica: result });
+    } catch (error) {
+      console.error("Archive replica revoke unavailable", error);
       return res.status(503).json({ error: "archive_unavailable" });
     }
   });

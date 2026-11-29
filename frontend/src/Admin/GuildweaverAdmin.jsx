@@ -205,6 +205,71 @@ function ArchiveDevices() {
   )
 }
 
+// gw-archive/2 research replicas: any paired device, granted per device.
+function ResearchReplicas() {
+  const [state, setState] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function load() {
+    setBusy(true)
+    setError('')
+    try {
+      setState(await apiJson('/api/admin/guildweaver/archive/replicas'))
+    } catch {
+      setError('Could not load research replicas.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  useEffect(() => { load() }, [])
+
+  async function change(device) {
+    setBusy(true)
+    setError('')
+    try {
+      await apiJson('/api/admin/guildweaver/archive/replicas/' + encodeURIComponent(device.id), device.replica
+        ? { method: 'DELETE' }
+        : { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ required: true }) })
+      setState(await apiJson('/api/admin/guildweaver/archive/replicas'))
+    } catch {
+      setError('Change could not be confirmed. Refresh to verify.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const protection = state?.protection
+  return (
+    <section className="admin-ingestion" aria-label="Research replicas">
+      <header className="admin-ingestion__header">
+        <div>
+          <h2>Research replicas</h2>
+          <p>Paired computers that keep the complete Auction House history (gw-archive/2). Revoking stops every replica request at once.</p>
+        </div>
+        <button type="button" className="gw-admin-refresh" disabled={busy} onClick={load}>Refresh</button>
+      </header>
+      {error && <p role="alert" className="gw-admin-error">{error}</p>}
+      {protection && <p>Required replicas: {protection.requiredCount} of {protection.quorum} needed{protection.quorumReady ? '' : ' (nothing may be pruned until the quorum is reached)'}.</p>}
+      {!state ? <p>Loading devices…</p> : state.devices.length === 0 ? <p>No paired devices.</p> : (
+        <div className="admin-ingestion__sources">
+          {state.devices.map((device) => (
+            <label className="admin-ingestion__source" key={device.id}>
+              <span>
+                <strong>{device.name}</strong>
+                <small>Device ID: {device.id} · member {device.memberId}</small>
+                <small>{device.replica ? `Replica slot ${device.replica.slot}${device.replica.required ? ', required' : ''}` : 'Not a research replica'}</small>
+              </span>
+              <input type="checkbox" aria-label={'Research replica permission for ' + device.name} checked={Boolean(device.replica)} disabled={busy} onChange={() => change(device)} />
+            </label>
+          ))}
+        </div>
+      )}
+    </section>
+  )
+}
+
 function Gate({ session }) {
   if (session.status === 'loading') {
     return <PageShell eyebrow="Guildweaver Admin" title="Checking credentials" intro="Verifying administrative access." centered className="admin-page admin-page--gate" />
@@ -250,6 +315,7 @@ export default function GuildweaverAdmin() {
       </nav>
       <IngestionControls />
       <ArchiveDevices />
+      <ResearchReplicas />
       <GuildweaverConsole />
     </PageShell>
   )
