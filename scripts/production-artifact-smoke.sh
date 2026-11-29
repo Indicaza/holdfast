@@ -94,6 +94,13 @@ probe_state() {
   '
 }
 
+probe_expected_schema_version() {
+  docker exec -w /app/backend "$CONTAINER_NAME" node --input-type=module -e '
+    const { guildMigrationHistory } = await import("/app/backend/src/Data/database.js");
+    console.log(Math.max(...guildMigrationHistory().map((entry) => entry.version)));
+  '
+}
+
 probe_startup_backup() {
   docker exec "$CONTAINER_NAME" node --input-type=module -e '
     import { existsSync, readdirSync } from "node:fs";
@@ -157,7 +164,12 @@ smoke_http
 smoke_atlas
 probe_state | tee "$FIRST_STATE_FILE"
 
-grep -q '"schemaVersion":26' "$FIRST_STATE_FILE"
+# The schema version this artifact's own migration list ends at (derived,
+# not pinned: archive migrations 27-30 land from parallel branches).
+EXPECTED_SCHEMA_VERSION="$(probe_expected_schema_version)"
+echo "Expected schema version: $EXPECTED_SCHEMA_VERSION"
+[[ "$EXPECTED_SCHEMA_VERSION" =~ ^[0-9]+$ ]]
+grep -q "\"schemaVersion\":$EXPECTED_SCHEMA_VERSION," "$FIRST_STATE_FILE"
 grep -q '"members":3' "$FIRST_STATE_FILE"
 grep -q '"quests":1' "$FIRST_STATE_FILE"
 grep -q '"objectives":2' "$FIRST_STATE_FILE"

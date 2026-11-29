@@ -16,6 +16,8 @@ import { runBackup } from "../backup.mjs";
 import { backendModule, contentDigests, dataRoot, listBackups, verifyDatabase } from "../lib.mjs";
 import { rebuild } from "../rebuild.mjs";
 import { restoreBackup } from "../restore.mjs";
+// Derived from the reserved archive migrations (27-30 land independently).
+import { LATEST_MIGRATION_VERSION } from "../../../backend/testSupport/migrationVersions.js";
 
 const { migrateGuildDatabase } = await backendModule("Data/database.js");
 const quiet = { info() {}, warn() {}, error() {} };
@@ -187,7 +189,7 @@ test("the rebuild cleans a bloated database, keeps everything else identical, an
   const result = await rebuild({ root: backupRoot, now, log: quiet });
   const { manifest } = result;
   assert.equal(manifest.ok, true, JSON.stringify(manifest.validation));
-  assert.equal(manifest.schemaVersion, 26);
+  assert.equal(manifest.schemaVersion, LATEST_MIGRATION_VERSION);
   assert.equal(manifest.validation.integrity, "ok");
   assert.equal(manifest.validation.preservedTablesIdentical, true);
   assert.ok(manifest.validation.preservedTables > 50);
@@ -199,10 +201,13 @@ test("the rebuild cleans a bloated database, keeps everything else identical, an
   const rows = (table) => compact.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n;
   assert.equal(rows("market_observations"), 21, "current state only");
   assert.ok(rows("market_snapshots") <= 27, "the sold-out item no longer pins its snapshot");
-  assert.ok(rows("market_series_hourly") <= 19 * 49 + 169, "48 hours of hourly history; 7 days for the favorite (i:7)");
-  assert.ok(compact.prepare("SELECT COUNT(*) AS n FROM market_series_hourly WHERE item_key = 'i:7'").get().n > 100, "the watched item keeps its week");
-  assert.ok(rows("market_series_monthly") >= 20 * 3, "months rolled up before days were dropped");
-  assert.ok(compact.prepare("SELECT MIN(day) AS d FROM market_series_daily WHERE item_key <> 'i:7'").get().d >= new Date((now - 40 * DAY) * 1000).toISOString().slice(0, 10));
+  // Series and raw history is archive-gated (feat/storage-controller): no
+  // replica holds this backup's rows, so the rebuild deletes none of them.
+  // Only migration 24 (pre-ledger, version 23 → 24) drops hourly rows past
+  // 7 days, as it always did.
+  assert.ok(rows("market_series_hourly") >= 20 * 167 && rows("market_series_hourly") <= 20 * 169, `hourly history beyond migration 24's 7 days is kept (${rows("market_series_hourly")})`);
+  assert.equal(rows("market_series_daily"), 20 * 70, "every day kept: no replica holds it");
+  assert.ok(rows("market_series_monthly") >= 20 * 3, "months rolled up");
   assert.equal(compact.prepare("SELECT quantity FROM market_summaries WHERE item_key = 'i:99'").get().quantity, 0, "current state of a sold-out item kept");
   compact.close();
   assert.ok(manifest.sizes.auctionHouseBytes.after < manifest.sizes.auctionHouseBytes.before);

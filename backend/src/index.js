@@ -18,9 +18,14 @@ import { backfillEconomicObservationsInDatabase } from "./Economy/economicObserv
 import { createBlizzardAuctionProvider } from "./Market/blizzardAuctionProvider.js";
 import { marketItemDataEnv, startMarketRefresher } from "./Market/marketRefresh.js";
 import { readMarketIngestionControls } from "./Market/marketRepository.js";
+import { marketInRollout } from "./Market/marketIngestionPolicy.js";
+import { marketIngestionDecision } from "./Market/marketIngestionState.js";
 import { createBlizzardGameDataProvider } from "./GameData/blizzardGameDataProvider.js";
 import { createStartupLifecycle, notReadyHandler, startEventLoopStallMonitor } from "./Production/startupLifecycle.js";
 import { createStorageObservatory } from "./Production/storageObservatory.js";
+import { startArchiveSealer } from "./Archive/ledgerSealer.js";
+import { startStorageController } from "./Archive/storageControllerRunner.js";
+import { createStorageMetricsSampler } from "./Archive/storageControllerMetrics.js";
 
 dotenv.config();
 // Configuration errors stop the process before it binds a port.
@@ -176,7 +181,12 @@ try {
 
   // Background services start only after every migration has run. The
   // market refresher's first tick and maintenance wait a minute.
-  const marketRefresh = startMarketRefresher({ provider: auctionProvider, itemProvider: marketItemProvider, enabled: () => readMarketIngestionControls().blizzard });
+  // Polling runs only while the administrator's controls, the archive hold
+  // and the storage gate all allow it, and only for houses in the Blizzard
+  // rollout (marketIngestionPolicy.js); each is read again every tick.
+  const marketRefresh = startMarketRefresher({ provider: auctionProvider, itemProvider: marketItemProvider,
+    enabled: () => marketIngestionDecision("blizzard").allowed,
+    marketAllowed: (marketKey) => marketInRollout(readMarketIngestionControls().rollout.blizzard, marketKey) });
   stops.push(() => marketRefresh.stop());
   const storageObservatory = createStorageObservatory({ dataDir: runtimeDataDirectory(), databaseFile: guildDatabaseFile() });
   const app = await lifecycle.phase("application", () => createApp({
@@ -204,6 +214,14 @@ try {
   stops.push(startOffsiteBackupScheduler());
   stops.push(startReadModelCompaction());
   stops.push(storageObservatory.start());
+  // gw-archive/2: journaled Auction House changes become immutable batches
+  // for registered replicas (ARCHIVE_SEALER=off disables it).
+  stops.push(startArchiveSealer());
+  // The storage controller: pauses or throttles Auction House ingestion
+  // when disk, WAL or the archive backlog demand it, and (only with
+  // ARCHIVE_RETENTION=on) prunes rows every required replica holds.
+  // ARCHIVE_STORAGE_CONTROLLER=off disables it (the gate then stays open).
+  stops.push(startStorageController({ sample: createStorageMetricsSampler({ dataDir: runtimeDataDirectory(), databaseFile: guildDatabaseFile() }) }));
 } catch (error) {
   lifecycle.fail(error);
   console.error("Startup failed", error);

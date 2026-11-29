@@ -1,5 +1,8 @@
 import { readMarketArchiveHoldInDatabase } from "./marketArchiveHold.js";
+import { appendRawObservationsInDatabase } from "../Archive/ledgerRawLog.js";
+import { retentionTargetsInDatabase, runRawPruneBatchInDatabase } from "../Archive/storageControllerRetention.js";
 import { createHash } from "node:crypto";
+import { normalizeIngestionControls, validateIngestionControlsInput } from "./marketIngestionPolicy.js";
 
 import { withGuildDatabase, withGuildTransaction } from "../Data/database.js";
 import { iconStatusInDatabase } from "../GameData/iconRegistry.js";
@@ -73,28 +76,28 @@ function json(value, fallback) {
 
 const INGESTION_CONTROL_KEY = "market_ingestion_controls";
 
+// The administrator's Auction House ingestion controls (rules and defaults:
+// marketIngestionPolicy.js). Production starts with every source off and no
+// market in any rollout; development starts with everything on.
 export function readMarketIngestionControls() {
-  return withGuildDatabase((db) => {
-    const row = db.prepare("SELECT value, updated_at FROM app_meta WHERE key = ?").get(INGESTION_CONTROL_KEY);
-    const stored = json(row?.value, null);
-    const initial = !row && process.env.NODE_ENV !== "production";
-    return {
-      blizzard: stored?.blizzard === true || initial,
-      addon: stored?.addon === true || initial,
-      updatedAt: row?.updated_at || null,
-      updatedBy: text(stored?.updatedBy, 160) || null,
-    };
-  });
+  return withGuildDatabase(readMarketIngestionControlsInDatabase);
 }
 
+export function readMarketIngestionControlsInDatabase(db) {
+  const row = db.prepare("SELECT value, updated_at FROM app_meta WHERE key = ?").get(INGESTION_CONTROL_KEY);
+  return normalizeIngestionControls(json(row?.value, null), { exists: Boolean(row), initial: process.env.NODE_ENV !== "production", updatedAt: row?.updated_at });
+}
+
+// Saves a change ({ blizzard, addon } always; killSwitch and rollout
+// optional, kept when left out). Refused (null) when invalid, or when it
+// would enable a source during an archive hold.
 export function writeMarketIngestionControls(input, actor) {
-  if (!input || typeof input !== "object" || Array.isArray(input)
-      || Object.keys(input).length !== 2 || typeof input.blizzard !== "boolean"
-      || typeof input.addon !== "boolean") return null;
   return withGuildTransaction((db) => {
-    if ((input.blizzard || input.addon) && readMarketArchiveHoldInDatabase(db)) return null;
+    const next = validateIngestionControlsInput(input, readMarketIngestionControlsInDatabase(db));
+    if (!next) return null;
+    if ((next.blizzard || next.addon) && readMarketArchiveHoldInDatabase(db)) return null;
     const updatedAt = new Date().toISOString();
-    const value = { blizzard: input.blizzard, addon: input.addon, updatedBy: text(actor, 160) };
+    const value = { ...next, updatedBy: text(actor, 160) };
     db.prepare(`INSERT INTO app_meta (key, value, updated_at) VALUES (?, ?, ?)
       ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`)
       .run(INGESTION_CONTROL_KEY, JSON.stringify(value), updatedAt);
@@ -446,7 +449,14 @@ export function beginMarketSnapshotInDatabase(db, { market, sourceType, sourceId
 // house. The observation replaces the previous one of the same market,
 // variant, source, completeness and full view (scope_key; '' for item
 // searches and partial pages) unless that one is newer (a late retry).
-export function addMarketSnapshotItemsInDatabase(db, { snapshotId, market, sourceType, coverage, observedAt, items, mode = "recorded", now = nowSeconds() }) {
+//
+// Every recorded part is also appended to the raw log (archive ledger,
+// dataset ah-raw) in the same transaction, late observations included: the
+// raw log keeps what the latest-per-key upsert overwrites or ignores.
+// `raw: false` marks items production derived itself rather than accepted
+// (the "none listed" items a full view implies), which are not evidence.
+export function addMarketSnapshotItemsInDatabase(db, { snapshotId, market, sourceType, coverage, observedAt, items, mode = "recorded", raw = true, now = nowSeconds() }) {
+  if (mode === "recorded" && raw && snapshotId) appendRawObservationsInDatabase(db, { snapshotId, observedAt, items, now });
   const snapshot = snapshotId ? db.prepare("SELECT scope_key, coverage FROM market_snapshots WHERE id = ?").get(snapshotId) : null;
   const scopeKey = snapshot?.coverage === "full" ? snapshot.scope_key : "";
   const upsertObservation = db.prepare(`INSERT INTO market_observations (snapshot_id, scope_key, market_key, item_key, item_id, source_type,
@@ -537,7 +547,7 @@ export function settleMarketSnapshotInDatabase(db, { snapshotId }) {
 export function finishMarketSnapshotInDatabase(db, { snapshotId, market, sourceType, now = nowSeconds() }) {
   const { items, waiting, observedAt } = absentMarketItemsInDatabase(db, { snapshotId });
   if (waiting) return { absent: 0, waiting: true };
-  if (items.length) addMarketSnapshotItemsInDatabase(db, { snapshotId, market, sourceType, coverage: "full", observedAt, items, now });
+  if (items.length) addMarketSnapshotItemsInDatabase(db, { snapshotId, market, sourceType, coverage: "full", observedAt, items, raw: false, now });
   settleMarketSnapshotInDatabase(db, { snapshotId });
   return { absent: items.length };
 }
@@ -571,7 +581,9 @@ export function recordMarketCheckInDatabase(db, { marketKey, sourceType, sourceI
 //      transactions); the watched set is refreshed from it
 //   2. weekly and monthly aggregates are rolled up from days (once a day)
 //   3. retention deletes, finest resolution first; each delete checks that
-//      the coarser row holding what it removes exists (and is final)
+//      the coarser row holding what it removes exists (and is final) and
+//      that every required archive replica holds the row's current
+//      revision; only with retention on (ARCHIVE_RETENTION, pruneTasks)
 //   4. bookkeeping rows (snapshots, checks, runs) past their retention
 //   5. success is recorded last: an interrupted run is simply run again
 //
@@ -635,16 +647,42 @@ function* marketRangeTasks(itemPage) {
   return ranges;
 }
 
-function* pruneTasks(now, ranges, batchRows) {
+// Retention. Gated tables (series and the raw log) are pruned only with
+// `retention` on, and then only rows every required archive replica holds
+// at their current revision (seriesPruneSteps, runRawPruneBatchInDatabase:
+// the check is inside each DELETE), at most `batchRows` per task. The
+// website's six-hourly run passes ARCHIVE_RETENTION (off by default);
+// explicit calls (tests, the offline rebuild) default to on, still gated.
+// Bookkeeping tables keep their retention either way.
+function* pruneTasks(now, ranges, batchRows, { retention = true } = {}) {
   const pruned = {};
   const held = {};
-  for (const step of seriesPruneSteps(now)) {
-    pruned[step.name] = 0;
-    held[step.name] = 0;
-    for (const { marketKey, range } of ranges) {
-      const result = yield task(`prune_${step.name}`, (db) => runSeriesPruneStepInDatabase(db, step, marketKey, range));
-      pruned[step.name] += result.removed;
-      held[step.name] += result.held;
+  const unprotected = {};
+  if (retention) {
+    const targets = yield task("retention_targets", (db) => retentionTargetsInDatabase(db));
+    for (const step of seriesPruneSteps(now, { targets })) {
+      pruned[step.name] = 0;
+      held[step.name] = 0;
+      unprotected[step.name] = 0;
+      for (const { marketKey, range } of ranges) {
+        for (;;) {
+          const result = yield task(`prune_${step.name}`, (db) => runSeriesPruneStepInDatabase(db, step, marketKey, range, { limit: batchRows }));
+          pruned[step.name] += result.removed;
+          if (result.removed < batchRows) {
+            held[step.name] += result.held;
+            unprotected[step.name] += result.unprotected;
+            break;
+          }
+        }
+      }
+    }
+    pruned.raw = 0;
+    const cutoff = now - targets.rawHours * 3600;
+    for (let cursor = 0; ;) {
+      const result = yield task("prune_raw", (db) => runRawPruneBatchInDatabase(db, { cutoff, afterRawId: cursor, limit: batchRows }));
+      pruned.raw += result.removed;
+      cursor = result.cursor;
+      if (result.done) break;
     }
   }
   for (const step of marketPruneSteps(now)) {
@@ -655,8 +693,8 @@ function* pruneTasks(now, ranges, batchRows) {
       if (removed < batchRows) break;
     }
   }
-  yield task("record_prune", (db) => noteMaintenance(db, "prune", now, { ...pruned, held }));
-  return { pruned, held };
+  yield task("record_prune", (db) => noteMaintenance(db, "prune", now, { ...pruned, held, unprotected, retention: retention ? "on" : "off" }));
+  return { pruned, held, unprotected };
 }
 
 // The budget measurement in one go, recorded for diagnostics (tests, the
@@ -673,7 +711,7 @@ export function recordMarketStorageInDatabase(db, now, storage) {
   noteMaintenance(db, "storage", now, storage);
 }
 
-export function* marketMaintenanceTasks(now = nowSeconds(), { batchRows = 2000, itemPage = 500, measure = true } = {}) {
+export function* marketMaintenanceTasks(now = nowSeconds(), { batchRows = 2000, itemPage = 500, measure = true, retention = true } = {}) {
   const watched = yield task("watched", (db) => refreshWatchedInDatabase(db, now));
   const ranges = yield* marketRangeTasks(itemPage);
   const rolled = { weeks: 0, months: 0, references: 0 };
@@ -689,7 +727,7 @@ export function* marketMaintenanceTasks(now = nowSeconds(), { batchRows = 2000, 
     }
     yield task("record_rollup", (db) => noteMaintenance(db, "series_rollup", now, { ...rolled, sinceDays: Number.isFinite(sinceDays) ? sinceDays : null }));
   }
-  const { pruned, held } = yield* pruneTasks(now, ranges, batchRows);
+  const { pruned, held } = yield* pruneTasks(now, ranges, batchRows, { retention });
   let names = 0;
   const stale = yield task("stale_names", (db) => db.prepare("SELECT item_id AS itemId FROM market_item_meta WHERE name_source IN ('', 'addon') LIMIT 5000").all());
   for (let start = 0; start < stale.length; start += NAME_BATCH) {
@@ -707,13 +745,13 @@ function runTasks(db, tasks) {
   return next.value;
 }
 
-// Retention alone, in one go.
-export function pruneMarketDataInDatabase(db, now = nowSeconds()) {
-  const { pruned, held } = runTasks(db, (function* plan() {
+// Retention alone, in one go (gated tables only where protected).
+export function pruneMarketDataInDatabase(db, now = nowSeconds(), { batchRows = 2000, retention = true } = {}) {
+  const { pruned, held, unprotected } = runTasks(db, (function* plan() {
     const ranges = yield* marketRangeTasks(2000);
-    return yield* pruneTasks(now, ranges, 1_000_000);
+    return yield* pruneTasks(now, ranges, batchRows, { retention });
   })());
-  return { ...pruned, held };
+  return { ...pruned, held, unprotected };
 }
 
 // The whole plan in one go (tests, the offline rebuild).

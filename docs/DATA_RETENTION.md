@@ -42,3 +42,89 @@ Sizes below come from the local development copy (64.5 MiB, schema v17, 25 chara
 3. New retention rules ship with a dry-run count (rows and bytes) taken from a production snapshot, and the PR states the expected savings.
 4. Nothing runs `VACUUM` automatically. Deleted pages are reused by later writes. Shrinking the file is a planned operator task that needs free disk equal to the database and a maintenance window.
 5. Immutable observations are never pruned for age. They move to a cold archive (compressed, object storage, with checksums) only once that archive exists and is verified.
+
+## Archive-gated retention and the storage controller
+
+Since `feat/storage-controller` (migration 29), Auction House history is pruned from production only once it is safe in the archive (`docs/ARCHIVE_PROTOCOL.md`, "Storage controller"). Production protects its disk by **pausing Auction House ingestion**, never by deleting history no quorum of replicas holds.
+
+### What may be deleted, and when
+
+The gated tables are `market_raw_observations` (dataset `ah-raw`) and `market_series_hourly`, `_daily`, `_weekly`, `_monthly`. A row is deleted only when **all** of these hold, checked inside the `DELETE` statement itself:
+
+1. every required replica holds the row's exact current revision (`(archive_mask & requiredMask) = requiredMask`, the ledger's predicate); a later change resets the mask in the same transaction, so a revision bumped between archival and pruning is never deleted;
+2. the replica quorum is ready (`ARCHIVE_REQUIRED_REPLICAS`, default 2, required replicas registered); otherwise nothing gated is deleted at all;
+3. the row is older than its retention target, and the coarser row that holds it exists as before (an hour's day; a day's final week and month; a week's final month).
+
+Every statement deletes at most one batch (500 rows in the controller, 2000 in maintenance), chosen by primary key, in its own short transaction with the event loop free in between. `SQLITE_BUSY` backs off (60 s doubling to an hour). `market_summaries` (current prices) is never pruned. Bookkeeping tables (snapshots, checks, runs, ladders, interest) keep their retention above, unchanged.
+
+All gated deletes are built in `backend/src/Archive/storageControllerRetention.js`. `backend/test/storageControllerGuard.test.js` fails if a `DELETE` or `DROP` of a gated table appears anywhere else, and `storageControllerPrune.test.js` runs every maintenance path under a temporary trigger that aborts any delete of an unprotected row. Paths audited and gated: `seriesPruneSteps` (hourly, daily, weekly, the monthly 24-month prune), the six-hourly market maintenance, `pruneMarketDataInDatabase`/`runMarketMaintenanceInDatabase` (tests, the offline rebuild `tools/storage/rebuild.mjs`), and the controller's own prune (which adds the raw log). Migration 24's rebuild of the series tables only runs on pre-ledger databases (version < 24). No foreign key or trigger cascades into a gated table.
+
+### Retention targets
+
+| Dataset | Default target | Environment | Notes |
+|---|---|---|---|
+| current prices | kept | — | never pruned |
+| raw log | 48 h (`received_at`) | `ARCHIVE_RETENTION_RAW_HOURS` | |
+| hourly | 48 h; watched items 7 days | `ARCHIVE_RETENTION_HOURLY_HOURS`, `_WATCHED_HOURLY_HOURS` | the protocol's "hourly 7 d" is the watched window |
+| daily | 30 days; watched 90 days | `ARCHIVE_RETENTION_DAILY_DAYS`, `_WATCHED_DAILY_DAYS` | after its week and month are final |
+| weekly | 52 weeks | `ARCHIVE_RETENTION_WEEKLY_WEEKS` | after its month is final |
+| monthly | 24 months | `ARCHIVE_RETENTION_MONTHLY_MONTHS` | kept until protected, then pruned |
+
+`app_meta` key `archive_retention_targets` (JSON with the same names, `rawHours`, `hourlyHours`, …) overrides the environment. Floors: raw 1 h, hourly 24 h, daily 30 d, weekly 52 w, monthly 1. A watched window is never shorter than the normal one. The defaults equal `RETENTION` in `marketSeries.js`, which the charts read (a test keeps them equal).
+
+### Automatic pruning is off until approved
+
+`ARCHIVE_RETENTION=on` is required for any **automatic** prune of gated tables (the controller's runner and the six-hourly maintenance). It is off by default. **While it is off, and while no replica quorum exists, Auction House history only grows**: measured on the seeded benchmark (`node backend/scripts/archiveRetentionBenchmark.mjs`), an hourly row costs about 90 B and a raw row about 28 B per item; at production's ~124,000 item/market rows polled hourly that is roughly 270 MB/day of hourly history plus about 80 MB/day of raw log. The controller pauses ingestion before that exhausts the disk.
+
+### The storage controller
+
+Every 60 s (first run 45 s after start) a worker thread samples: filesystem free and capacity (statfs of the data directory), database and WAL size, reusable pages (`freelist_count × page_size`), Auction House ingestion (raw bytes in the last hour plus journal rows/hour), the archive backlog (unsealed rows, unreplicated batch bytes) and replica availability (`archive_replicas.last_seen_at`, or the scheduler's heartbeats where `archive_replica_state` exists).
+
+*Effective free* = filesystem free + reusable pages − `ARCHIVE_RESERVE_BYTES` (default 2 GiB, kept for the rest of Guildweaver). SQLite deletes free pages, not file size, so effective free, not disk utilisation, is what counts. Nothing runs `VACUUM`.
+
+| Signal | Throttle enter / exit | Pause enter / exit |
+|---|---|---|
+| effective free | < 3 GiB / > 4 GiB | < 1 GiB / > 2 GiB |
+| runway (effective free ÷ ingestion rate) | < 72 h / > 120 h | < 24 h / > 48 h |
+| WAL file | > 1 GiB / < 512 MiB | > 3 GiB / < 1.5 GiB |
+| archive backlog | > 1 GiB / < 768 MiB | > 2 GiB / < 1.5 GiB, **only while required replicas are away** |
+
+A worse signal moves the state up at once. A state is relaxed one level at a time, only after every signal has been past its exit threshold continuously for the cooldown (`ARCHIVE_CONTROLLER_COOLDOWN_SECONDS`, default 30 min) and the state has been held that long. While restricted, the runway uses the ingestion rate seen while normal. Missing metrics never relax the state. Above 256 MiB of WAL a `PASSIVE` checkpoint is requested from the worker (never `TRUNCATE` or `RESTART`), at most every 5 minutes. Other thresholds: `ARCHIVE_CONTROLLER_CONFIG` (JSON).
+
+| State | Blizzard polling | Addon scans |
+|---|---|---|
+| `normal` | as scheduled | admitted |
+| `throttled` | each house polled 1/throttle less often (throttle 0.5: half as often, at most 8× slower) | a stable share `throttle` of uploads admitted (by `Idempotency-Key`); the rest get `503 auction_ingestion_paused` with `Retry-After` |
+| `paused` | none | all refused before anything is stored |
+
+The decision is persisted in `archive_storage_controller` (migration 29), so a restart resumes where it was (a paused website comes back paused, mid-cooldown). `readArchiveIngestionGate()` reads it. **Effective ingestion = administrator controls (including any kill switch) AND no archive hold AND the gate.** The gate only restricts and never overrides an administrator's pause. `ARCHIVE_STORAGE_CONTROLLER=off` stops the runner and opens the gate.
+
+**Observations missed while ingestion is paused or throttled cannot be guaranteed recoverable.** Blizzard's API only serves the current auction house: hours not polled are gone. Paused addon scans stay in the bridge's bounded local queue and may be pruned there before they are retried.
+
+### Diagnostics
+
+`GET /api/admin/guildweaver/archive/storage` (Sync Console) and `GET /api/admin/storage/archive` (storage observatory), site.admin only: state, reason, since, cooldown, the storage gate and the last composed (effective) gate, administrator controls, thresholds, the last metrics and signals, protection and backlog, protected/unprotected rows per gated table (counted in the worker every 30 min), retention targets and whether automatic retention is on, the last prune (rows per table, transactions, largest transaction), back-off, the last checkpoint and the last error. State changes are logged as `{"event":"archive_storage_controller",…}`, prunes as `archive_storage_prune`.
+
+### Operator steps
+
+- **Paused for disk** (`disk_low`, `runway_short`): check `/api/admin/storage/overview` and `growth`. Space comes back by pruning protected rows (needs replicas and `ARCHIVE_RETENTION=on`) or by removing non-AH files (legacy deploy backups). Do not `VACUUM` a nearly full disk. The controller resumes by itself once effective free stays above the exit threshold for the cooldown.
+- **Paused for the backlog with replicas away** (`archive_backlog_replicas_away`): bring a replica back online (`gw archive status` on the edge machine). Ingestion resumes once the backlog drains below the exit threshold.
+- **WAL large** (`wal_large`): a long reader is starving checkpoints; the controller requests passive checkpoints. Find and end the long reader (e.g. a stuck export).
+- **Force ingestion off**: use the administrator controls (or kill switch); the controller never turns it back on.
+- **Emergency override** of the controller: `ARCHIVE_STORAGE_CONTROLLER=off` (gate open) and redeploy. Only with verified headroom.
+
+### Dress rehearsal (local only)
+
+`node backend/scripts/archiveEndToEnd.mjs --bridge <guildweaver-bridge checkout> [--days 3] [--items 20] [--keep]` (Node 22+) starts the real app on a fresh temporary data directory, seeds Auction House history, registers two required research replicas, runs the real sealing loop and then real bridge replication passes for each replica into separate archive roots, and prints PASS/FAIL for: batches sealed, each pass, `verifyStore` of each local archive, one receipt per sealed batch per replica, and every hourly row held by both replicas at its current revision. It never touches a real database and exits non-zero on any failure. It is not run in CI; run it before the live verification below. The integration and failure-injection suites are `backend/test/archiveLifecycle*.test.js` (holdfast) and `test/archiveLifecycle.test.js` (bridge).
+
+### Activation runbook (ARCHIVE_RETENTION=on)
+
+Needs explicit human approval. Do not enable before every step passes.
+
+1. Two required replicas are registered and online (`/api/admin/guildweaver/archive/replicas`: `protection.quorumReady: true`).
+2. The backlog is drained: `backlog.unsealedTotal` and `unreplicatedBatches` near zero, `backfillOpen: 0`.
+3. On each edge machine `gw archive verify` passes for every dataset.
+4. `/api/admin/guildweaver/archive/storage`: `rows` shows protected counts close to the rows past their targets; `lastError` empty.
+5. Dry run on a fresh backup: restore it locally, run `pruneProtectedMarketDataInDatabase` (or `tools/storage/rebuild.mjs`) and compare row counts with the status page; confirm summaries and current prices are identical.
+6. Set `ARCHIVE_RETENTION=on` and redeploy. Watch `archive_storage_prune` logs for an hour: `maxRowsInTransaction ≤ 500`, no `busy` storms, request latency unchanged.
+7. Rollback: unset `ARCHIVE_RETENTION` and redeploy. Pruned rows are restored from the replicas, never from production.

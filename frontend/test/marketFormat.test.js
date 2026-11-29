@@ -3,6 +3,7 @@ import test from 'node:test'
 
 import {
   auctionHref,
+  collectionText,
   chartGaps,
   chartSegments,
   formatAge,
@@ -154,4 +155,23 @@ test('history points are labelled by their resolution, months included', () => {
   assert.equal(formatDayLabel('2026-11-02', 'week'), 'Week of Nov 2')
   assert.equal(formatDayLabel('2026-11-01', 'month'), 'Nov 2026')
   assert.deepEqual(['hour', 'day', 'week', 'month'].map(resolutionLabel), ['hourly', 'daily', 'weekly', 'monthly'])
+})
+
+test('collection status reads as collecting, paused (and by whom) or stale since a time', () => {
+  const now = 1_800_000_000
+  assert.equal(collectionText(null, now), null)
+  assert.deepEqual(collectionText({ state: 'collecting', lastObservedAt: now - 600 }, now), { text: 'Collecting', warn: false })
+  assert.deepEqual(collectionText({ state: 'paused_by_admin', reason: 'kill_switch', lastObservedAt: now - 600 }, now),
+    { text: 'Collection paused by an administrator (all Auction House ingestion stopped)', warn: true })
+  assert.deepEqual(collectionText({ state: 'paused_by_admin', reason: 'source_disabled' }, now), { text: 'Collection paused by an administrator', warn: true })
+  assert.deepEqual(collectionText({ state: 'paused_by_storage', reason: 'low_disk' }, now), { text: 'Collection paused by storage protection', warn: true })
+  assert.deepEqual(collectionText({ state: 'paused_by_archive_hold' }, now), { text: 'Collection paused while history is archived', warn: true })
+  assert.deepEqual(collectionText({ state: 'not_in_rollout' }, now), { text: 'Not collected for this house yet', warn: true })
+  const stale = collectionText({ state: 'stale', lastObservedAt: now - 3 * 86400, staleSince: now - 2 * 86400 }, now)
+  assert.equal(stale.warn, true)
+  assert.match(stale.text, /^Stale since /)
+  assert.equal(collectionText({ state: 'stale', lastObservedAt: null }, now).text, 'No observations yet')
+  for (const state of ['collecting', 'paused_by_admin', 'paused_by_storage', 'stale', 'not_in_rollout', 'not_configured']) {
+    assert.doesNotMatch(collectionText({ state }, now).text, /\bsales?\b|\bsold\b/i)
+  }
 })

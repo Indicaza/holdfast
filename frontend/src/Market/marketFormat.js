@@ -361,3 +361,24 @@ const BIND_LABELS = { 0: 'Not bound: tradeable', 1: 'Binds when picked up', 2: '
 export function bindLabel(bindType) {
   return BIND_LABELS[bindType] || 'Binding not known yet'
 }
+
+// Whether a source (or one house's source) is collecting new observations,
+// from the server's collection status: collecting, paused (by an
+// administrator, the archive hold or storage protection) or stale since a
+// time. Asking prices only; nothing here is a sale.
+export function collectionText(status, now = Math.floor(Date.now() / 1000)) {
+  if (!status) return null
+  switch (status.state) {
+    case 'collecting': return { text: 'Collecting', warn: false }
+    case 'paused_by_admin': return { text: status.reason === 'kill_switch' ? 'Collection paused by an administrator (all Auction House ingestion stopped)'
+      : status.reason === 'rollout_empty' ? 'Collection paused by an administrator (no house rolled out)' : 'Collection paused by an administrator', warn: true }
+    case 'paused_by_storage': return { text: 'Collection paused by storage protection', warn: true }
+    case 'paused_by_archive_hold': return { text: 'Collection paused while history is archived', warn: true }
+    case 'not_in_rollout': return { text: 'Not collected for this house yet', warn: true }
+    case 'not_configured': return { text: 'Not configured', warn: true }
+    case 'stale': return status.lastObservedAt
+      ? { text: `Stale since ${formatDateTime(status.staleSince)} · last observation ${formatAge(Math.max(0, now - status.lastObservedAt))}`, warn: true }
+      : { text: 'No observations yet', warn: true }
+    default: return { text: 'Collection status unknown', warn: true }
+  }
+}

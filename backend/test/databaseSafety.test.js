@@ -11,6 +11,7 @@ import {
   withGuildTransaction,
 } from "../src/Data/database.js";
 import { importLegacyJsonIfNeeded } from "../src/Data/initializeData.js";
+import { expectedMigrationVersions } from "../testSupport/migrationVersions.js";
 
 const REQUIRED_TABLES = [
   "app_meta",
@@ -273,7 +274,7 @@ test("fresh database applies every migration and satisfies the schema contract",
         assert.ok(names.includes(required), `required table ${required} is missing`);
       }
 
-      assert.deepEqual(appliedMigrationVersions(), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26]);
+      assert.deepEqual(appliedMigrationVersions(), expectedMigrationVersions());
       assert.equal(db.prepare("PRAGMA quick_check").get().quick_check, "ok");
       assert.equal(db.prepare("PRAGMA foreign_key_check").all().length, 0);
     } finally {

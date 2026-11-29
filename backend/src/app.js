@@ -98,6 +98,8 @@ export function createApp({ discordAuthOptions, developmentAuthOptions, publicGa
     return res.status(409).json({ error: "forever_live_bridge_required" });
   });
   app.use(["/api/bridge/telemetry", "/api/bridge/characters/snapshot"], express.json({ limit: "4mb" }));
+  // gw-archive/2 attestations: up to LIMITS.maxAttestationRecords (key, sha256) pairs.
+  app.use("/api/bridge/archive/v2/attestations", express.json({ limit: "512kb" }));
   app.use(express.json({ limit: "256kb" }));
   app.get("/api/bridge/release", (req, res) => {
     res.set("Cache-Control", "no-store");

@@ -3,8 +3,12 @@ import { readMarketArchiveHold, setMarketArchiveHold } from "../Market/marketArc
 
 import { requirePermission } from "../Auth/permissions.js";
 import { readArchiveDevices, setArchiveDevice } from "./archiveRepository.js";
+import { grantArchiveReplica, readArchiveReplicaAdmin, revokeArchiveReplica } from "../Archive/ledgerAdmin.js";
+import { readStorageControllerStatus } from "../Archive/storageControllerStatus.js";
 import { readMarketIngestionControls, writeMarketIngestionControls } from "../Market/marketRepository.js";
 import { blizzardAuctionConfig } from "../Market/blizzardAuctionProvider.js";
+import { readMarketCollectionStatus } from "../Market/marketCollectionStatus.js";
+import { readMarketIngestionState } from "../Market/marketIngestionState.js";
 import {
   readGuildweaverAdminSummary,
   readGuildweaverSnapshot,
@@ -16,6 +20,14 @@ import {
   readTelemetryRecord,
   readTelemetrySummary,
 } from "./telemetryRecordRepository.js";
+
+// The controls as saved, what each source is effectively doing (controls
+// AND archive hold AND the storage gate) and when each last observed.
+function ingestionAnswer(controls) {
+  const state = readMarketIngestionState();
+  return { controls, blizzardConfigured: blizzardAuctionConfig().configured,
+    effective: { gate: state.gate, hold: Boolean(state.hold) }, collection: readMarketCollectionStatus({ state }) };
+}
 
 export function createGuildweaverAdminRouter() {
   const router = Router();
@@ -55,10 +67,58 @@ export function createGuildweaverAdminRouter() {
     }
   });
 
+  // The storage controller: state, reason, thresholds, metrics, backlog,
+  // protected rows and the last prune (docs/DATA_RETENTION.md). Read-only.
+  router.get("/archive/storage", (_req, res) => {
+    res.set("Cache-Control", "no-store");
+    try {
+      res.json({ controller: readStorageControllerStatus() });
+    } catch (error) {
+      console.error("Storage controller status unavailable", error);
+      res.status(503).json({ error: "archive_unavailable" });
+    }
+  });
+
+  // gw-archive/2 research replicas (docs/ARCHIVE_PROTOCOL.md): any paired
+  // device may be granted; the grant, not the owner's role, is what counts.
+  router.get("/archive/replicas", (_req, res) => {
+    res.set("Cache-Control", "no-store");
+    try {
+      res.json(readArchiveReplicaAdmin());
+    } catch (error) {
+      console.error("Archive replica list unavailable", error);
+      res.status(503).json({ error: "archive_unavailable" });
+    }
+  });
+  router.put("/archive/replicas/:deviceId", (req, res) => {
+    res.set("Cache-Control", "no-store");
+    try {
+      const result = grantArchiveReplica({ deviceId: req.params.deviceId, required: req.body?.required, label: req.body?.label, actor: req.auth.user.id });
+      if (result.error === "device_unknown") return res.status(404).json({ error: "device_unknown" });
+      if (result.error === "replica_slots_exhausted") return res.status(409).json({ error: result.error });
+      if (result.error) return res.status(400).json({ error: result.error });
+      return res.json({ replica: result });
+    } catch (error) {
+      console.error("Archive replica grant unavailable", error);
+      return res.status(503).json({ error: "archive_unavailable" });
+    }
+  });
+  router.delete("/archive/replicas/:deviceId", (req, res) => {
+    res.set("Cache-Control", "no-store");
+    try {
+      const result = revokeArchiveReplica({ deviceId: req.params.deviceId, actor: req.auth.user.id });
+      if (!result) return res.status(404).json({ error: "replica_unknown" });
+      return res.json({ replica: result });
+    } catch (error) {
+      console.error("Archive replica revoke unavailable", error);
+      return res.status(503).json({ error: "archive_unavailable" });
+    }
+  });
+
   router.get("/ingestion", (_req, res) => {
     try {
       res.set("Cache-Control", "no-store");
-      res.json({ controls: readMarketIngestionControls(), blizzardConfigured: blizzardAuctionConfig().configured });
+      res.json(ingestionAnswer(readMarketIngestionControls()));
     } catch (error) {
       console.error("Unable to read ingestion controls", error);
       res.status(503).json({ error: "ingestion_controls_unavailable" });
@@ -71,7 +131,7 @@ export function createGuildweaverAdminRouter() {
       const controls = writeMarketIngestionControls(req.body, req.auth.user.id);
       if (!controls) return res.status(400).json({ error: "invalid_ingestion_controls" });
       console.info(JSON.stringify({ event: "market_ingestion_controls", ...controls }));
-      return res.json({ controls, blizzardConfigured: blizzardAuctionConfig().configured });
+      return res.json(ingestionAnswer(controls));
     } catch (error) {
       console.error("Unable to save ingestion controls", error);
       return res.status(503).json({ error: "ingestion_controls_unavailable" });

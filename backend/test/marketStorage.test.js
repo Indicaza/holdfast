@@ -22,6 +22,7 @@ import {
   storageStatus,
 } from "../src/Market/marketRepository.js";
 import { dayOf, monthOf, RETENTION, rollUpSeriesInDatabase } from "../src/Market/marketSeries.js";
+import { replicateEverythingInDatabase } from "../testSupport/storageProtection.js";
 
 // Storage regression tests: what the Auction House keeps, for how long, and
 // how big it gets. Deterministic workloads only; production scale is
@@ -183,6 +184,11 @@ test("nothing is deleted before the coarser resolution holding it exists and is 
   const months = withGuildDatabase((db) => db.prepare("SELECT month, days, min_low, min_high, final FROM market_series_monthly WHERE item_key = 'i:1' AND final = 1 ORDER BY month").all());
   assert.equal(months.length, 1, "October is final; the current month is not");
   assert.equal(months.reduce((sum, row) => sum + row.days, 0), 10, "a month counts the days observed: missing days stay missing");
+  // Rolled up, but no replica holds the days yet: still kept (archive-gated).
+  const unreplicated = withGuildTransaction((db) => pruneMarketDataInDatabase(db, now));
+  assert.equal(unreplicated.daily, 0, "nothing no quorum of replicas holds is deleted");
+  assert.equal(unreplicated.unprotected.daily, 10, "and reported as waiting for the archive");
+  withGuildTransaction(replicateEverythingInDatabase);
   const removed = withGuildTransaction((db) => pruneMarketDataInDatabase(db, now));
   assert.equal(removed.daily, 10);
   assert.equal(removed.held.daily, 0);
@@ -267,6 +273,8 @@ function simulate({ until, from = T0, maintain = true, onDay = null }) {
 function runMarketMaintenanceInDatabaseQuietly(now) {
   const last = withGuildDatabase((db) => db.prepare("SELECT ran_at FROM market_maintenance WHERE name = 'rollup'").get()?.ran_at ?? 0);
   if (now - last < 6 * HOUR) return null;
+  // Complete replication assumed: this test is about what retention keeps.
+  withGuildTransaction(replicateEverythingInDatabase);
   return withGuildTransaction((db) => runMarketMaintenanceInDatabase(db, now, { measure: false }));
 }
 
@@ -290,7 +298,8 @@ test("90 days of activity: bounded storage, correct charts, current prices, budg
     if (day === 45 || day === 89) rowsAt[day] = storageByTable().rows;
   } });
   const now = END;
-  const result = await maintainMarketsIfDue({ now, yieldFn: async () => {}, force: true });
+  withGuildTransaction(replicateEverythingInDatabase);
+  const result = await maintainMarketsIfDue({ now, yieldFn: async () => {}, force: true, retention: true });
   assert.equal(withGuildDatabase((db) => db.prepare("PRAGMA integrity_check").get().integrity_check), "ok");
 
   // Current state and bookkeeping are bounded by items, not by time.

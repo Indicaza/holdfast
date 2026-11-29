@@ -22,7 +22,11 @@ const TYPICAL_SHARE = 0.3;
 // Reliability when observations are equally fresh and complete: what a
 // player's client showed is the live house; Blizzard's snapshot is up to an
 // hour behind; a third-party provider is a copy of either.
+// Sources are never merged into one: each keeps its own observations, and
+// this ranking only breaks ties between equally fresh, equally complete
+// observations (selectObservation, rules 1-2).
 const SOURCE_RANK = Object.freeze({ addon_scan: 3, official_api: 2, provider: 1 });
+export const CURRENT_PRICE_SOURCE_PREFERENCE = Object.freeze(Object.keys(SOURCE_RANK).sort((a, b) => SOURCE_RANK[b] - SOURCE_RANK[a]));
 export const PRICE_POINTS = 10;
 // The price levels kept for an item's current price list (market depth).
 export const LADDER_LEVELS = 200;
