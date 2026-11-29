@@ -22,6 +22,8 @@ import { createBlizzardGameDataProvider } from "./GameData/blizzardGameDataProvi
 import { createStartupLifecycle, notReadyHandler, startEventLoopStallMonitor } from "./Production/startupLifecycle.js";
 import { createStorageObservatory } from "./Production/storageObservatory.js";
 import { startArchiveSealer } from "./Archive/ledgerSealer.js";
+import { startStorageController } from "./Archive/storageControllerRunner.js";
+import { createStorageMetricsSampler } from "./Archive/storageControllerMetrics.js";
 
 dotenv.config();
 // Configuration errors stop the process before it binds a port.
@@ -208,6 +210,11 @@ try {
   // gw-archive/2: journaled Auction House changes become immutable batches
   // for registered replicas (ARCHIVE_SEALER=off disables it).
   stops.push(startArchiveSealer());
+  // The storage controller: pauses or throttles Auction House ingestion
+  // when disk, WAL or the archive backlog demand it, and (only with
+  // ARCHIVE_RETENTION=on) prunes rows every required replica holds.
+  // ARCHIVE_STORAGE_CONTROLLER=off disables it (the gate then stays open).
+  stops.push(startStorageController({ sample: createStorageMetricsSampler({ dataDir: runtimeDataDirectory(), databaseFile: guildDatabaseFile() }) }));
 } catch (error) {
   lifecycle.fail(error);
   console.error("Startup failed", error);
