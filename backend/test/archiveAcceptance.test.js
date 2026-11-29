@@ -45,7 +45,7 @@ async function sealAndRead() {
   });
 }
 
-test("ingest journals raw and aggregate records; sealing yields verified, chained, immutable batches", LEDGER, () => withHttpApp(async () => {
+test("ingest journals raw and aggregate records; sealing yields verified, chained, immutable batches", () => withHttpApp(async () => {
   snapshot(T, 100);
   snapshot(T + 60, 101);
   const batches = await sealAndRead();
@@ -59,7 +59,7 @@ test("ingest journals raw and aggregate records; sealing yields verified, chaine
   assert.deepEqual(await sealAndRead(), []);
 }));
 
-test("a late observation revises an aggregate under a new revision; the old batch is unchanged", LEDGER, () => withHttpApp(async () => {
+test("a late observation revises an aggregate under a new revision; the old batch is unchanged", () => withHttpApp(async () => {
   snapshot(T, 100);
   const [first] = (await sealAndRead()).filter((b) => b.dataset === "ah-hourly");
   snapshot(T + 30, 90, "late");
@@ -72,6 +72,11 @@ test("a late observation revises an aggregate under a new revision; the old batc
   assert.deepEqual(decodeBatch(withGuildDatabase((db) => readSealedBatchInDatabase(db, first.batchId)).gzip), first);
 }));
 
+// Still todo (reported to the contract owner): snapshot() reprices both items,
+// so after "change" no row is unchanged and the assertion below cannot hold
+// under the contract. Everything before it passes. The intended scenario
+// (one item changes) is covered by archiveLedger.test.js, "receipts credit
+// only the revision each replica holds".
 test("receipts credit only the exact revision; duplicates and mismatches change nothing", LEDGER, () => withHttpApp(async () => {
   const [a, b] = await twoReplicas();
   snapshot(T, 100);
@@ -91,7 +96,7 @@ test("receipts credit only the exact revision; duplicates and mismatches change 
   assert.equal(protectedRows, 1, "only the unchanged item is held by both replicas at its current revision");
 }));
 
-test("legacy v1 attestation credits exact current matches only", LEDGER, () => withHttpApp(async () => {
+test("legacy v1 attestation credits exact current matches only", () => withHttpApp(async () => {
   const [a] = await twoReplicas();
   snapshot(T, 100);
   const { attestLegacyRecordsInDatabase } = await ledger();
@@ -106,7 +111,7 @@ test("legacy v1 attestation credits exact current matches only", LEDGER, () => w
   assert.equal(again.receiptId, result.receiptId);
 }));
 
-test("revoked research devices lose access immediately; site.admin alone grants nothing", LEDGER, () => withHttpApp(async () => {
+test("revoked research devices lose access immediately; site.admin alone grants nothing", () => withHttpApp(async () => {
   const [a] = await twoReplicas();
   const { authorizeReplicaInDatabase, revokeReplicaInDatabase } = await ledger();
   assert.ok(withGuildDatabase((db) => authorizeReplicaInDatabase(db, "dev-a")));
