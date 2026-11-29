@@ -4,6 +4,7 @@ import { readMarketArchiveHold, setMarketArchiveHold } from "../Market/marketArc
 import { requirePermission } from "../Auth/permissions.js";
 import { readArchiveDevices, setArchiveDevice } from "./archiveRepository.js";
 import { grantArchiveReplica, readArchiveReplicaAdmin, revokeArchiveReplica } from "../Archive/ledgerAdmin.js";
+import { readStorageControllerStatus } from "../Archive/storageControllerStatus.js";
 import { readMarketIngestionControls, writeMarketIngestionControls } from "../Market/marketRepository.js";
 import { blizzardAuctionConfig } from "../Market/blizzardAuctionProvider.js";
 import {
@@ -53,6 +54,18 @@ export function createGuildweaverAdminRouter() {
     } catch (error) {
       console.error("Archive device update unavailable", error);
       return res.status(503).json({ error: "archive_unavailable" });
+    }
+  });
+
+  // The storage controller: state, reason, thresholds, metrics, backlog,
+  // protected rows and the last prune (docs/DATA_RETENTION.md). Read-only.
+  router.get("/archive/storage", (_req, res) => {
+    res.set("Cache-Control", "no-store");
+    try {
+      res.json({ controller: readStorageControllerStatus() });
+    } catch (error) {
+      console.error("Storage controller status unavailable", error);
+      res.status(503).json({ error: "archive_unavailable" });
     }
   });
 
