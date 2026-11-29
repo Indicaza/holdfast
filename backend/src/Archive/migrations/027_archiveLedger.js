@@ -193,8 +193,10 @@ export const migration = {
         uncompressed_bytes INTEGER NOT NULL,
         created_at TEXT NOT NULL,
         sealed_at INTEGER NOT NULL,
-        payload BLOB,
-        record_index BLOB,
+        -- Item-key range of a series batch (NULL otherwise): which batches
+        -- a legacy attestation can complete (archive ledger, "attested").
+        key_from TEXT,
+        key_to TEXT,
         receipt_mask INTEGER NOT NULL DEFAULT 0,
         replicated_at INTEGER,
         payload_dropped_at INTEGER,
@@ -202,6 +204,13 @@ export const migration = {
       );
       -- Batches whose payload is still stored: the replication backlog plus grace.
       CREATE INDEX archive_batches_held_idx ON archive_batches(batch_no) WHERE payload_dropped_at IS NULL;
+      CREATE INDEX archive_batches_keys_idx ON archive_batches(dataset, source_type, market_key, key_from) WHERE payload_dropped_at IS NULL;
+      -- Payloads apart from headers, so header scans never read blob pages.
+      CREATE TABLE archive_batch_payloads (
+        batch_no INTEGER PRIMARY KEY,
+        payload BLOB NOT NULL,
+        record_index BLOB
+      );
 
       CREATE TABLE archive_receipts (
         replica_id TEXT NOT NULL,
@@ -211,6 +220,10 @@ export const migration = {
         record_count INTEGER NOT NULL,
         credited INTEGER NOT NULL,
         received_at INTEGER NOT NULL,
+        -- 'ack': the replica downloaded and verified the batch.
+        -- 'attested': it already held every record at these revisions
+        -- through a legacy attestation; counts exactly like an ack.
+        kind TEXT NOT NULL DEFAULT 'ack' CHECK (kind IN ('ack', 'attested')),
         PRIMARY KEY (replica_id, batch_id)
       ) WITHOUT ROWID;
       CREATE INDEX archive_receipts_batch_idx ON archive_receipts(batch_id);
@@ -230,7 +243,7 @@ export const migration = {
         unknown INTEGER NOT NULL,
         created_at INTEGER NOT NULL
       );
-      CREATE INDEX archive_attestations_replica_idx ON archive_attestations(replica_id, created_at);
+      CREATE INDEX archive_attestations_replica_idx ON archive_attestations(replica_id, dataset, market_key, source_type, created_at);
 
       -- Rows from before activation, walked once per dataset and market in key order.
       CREATE TABLE archive_backfill (

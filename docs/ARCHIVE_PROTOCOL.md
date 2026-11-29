@@ -147,6 +147,17 @@ changes):
 - **Backfill/snapshot batches** take a fresh journal sequence
   (`seqFrom = seqTo`), and a backfill page is sealed only while its partition
   has no pending delta, so `seqFrom > previous.seqTo` always holds.
+- **Attested receipts.** When a replica's bit is set on every record of a
+  stored series batch at exactly that batch's revisions (a legacy
+  attestation), the ledger writes a receipt with `kind = 'attested'`
+  (`receiptId = "at_" + sha256({protocol, replicaId, batchId,
+  attestation})[0:40]`). It is checked after each attestation (stored
+  batches of that partition whose item-key range overlaps the matched keys,
+  bounded) and when a batch is sealed (replicas whose bit was on every sealed
+  row). Such receipts count exactly like acks: obligations, partial
+  replication, payload drop. A partial match or a record changed since the
+  attestation leaves the batch outstanding. Payloads live in
+  `archive_batch_payloads`, apart from headers.
 - **Payloads** are dropped (header and receipts kept) once every required
   replica holds a receipt, the quorum is ready and
   `ARCHIVE_PAYLOAD_GRACE_SECONDS` (default 86400) has passed. A batch whose
