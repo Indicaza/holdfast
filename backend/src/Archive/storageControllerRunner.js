@@ -146,10 +146,12 @@ export async function runStorageControllerTick({
     const admin = readAdminIngestionInDatabase(db, { env });
     const decision = evaluateStorageController({ metrics, state: previous, config, admin, now: at });
     const prior = readStorageControllerRowInDatabase(db);
-    const keepCounts = rowCounts ?? (prior ? JSON.parse(prior.detail || "{}").rowCounts ?? null : null);
+    const priorDetail = prior ? JSON.parse(prior.detail || "{}") : {};
+    // Kept across ticks: the last row counts and the last checkpoint.
+    const keepCounts = rowCounts ?? priorDetail.rowCounts ?? null;
     const { rowCounts: _ignored, ...lean } = metrics || {};
     writeStorageControllerStateInDatabase(db, { state: decision.state, gate: decision.gate, metrics: metrics ? lean : null, config,
-      extra: { rowCounts: keepCounts, retention: retention ? "on" : "off", error: result.error } });
+      extra: { rowCounts: keepCounts, checkpoint: priorDetail.checkpoint ?? null, retention: retention ? "on" : "off", error: result.error } });
     if (result.checkpoint) recordStorageCheckpointInDatabase(db, { at, result: result.checkpoint });
     return { decision, previous };
   });

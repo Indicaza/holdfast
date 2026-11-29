@@ -33,6 +33,11 @@
 // past 30 days, price ladders and view counts past their windows. Nothing
 // else: accounts, guild configuration, sign-in and pairing, wishlists,
 // game data, recipes, dungeon loot, telemetry are copied unchanged.
+//
+// Series and raw-log deletes are archive-gated like the website's own
+// (docs/DATA_RETENTION.md, "Archive-gated retention"): a history row is
+// dropped only if every required replica holds its exact current revision
+// in the backup. A backup without a replica quorum keeps all its history.
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, rm, writeFile } from "node:fs/promises";
