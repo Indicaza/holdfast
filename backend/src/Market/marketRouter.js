@@ -1,6 +1,7 @@
 import { Router } from "express";
 
 import { requireAuthenticated, requirePermission } from "../Auth/permissions.js";
+import { readMarketCollectionStatus, withMarketCollection } from "./marketCollectionStatus.js";
 import { readCraftCosts } from "./marketCrafting.js";
 import {
   createShoppingList,
@@ -81,7 +82,7 @@ export function createMarketRouter({ refresher = null, providerConfig = null } =
     };
   }
 
-  router.get("/markets", read("markets", () => readMarkets()));
+  router.get("/markets", read("markets", () => withMarketCollection(readMarkets())));
   // Browse (no q: this market's listings) or search (q: every known item
   // that matches, with this market's listings where there are any; listed=1
   // leaves out items with none). Categories are keys of marketCategories.js.
@@ -141,9 +142,9 @@ export function createMarketRouter({ refresher = null, providerConfig = null } =
   router.get("/admin/status", requirePermission("site.admin"), read("status", () => ({
     provider: refresher ? refresher.stats() : null, ...readMarkets(),
   })));
-  router.get("/admin/diagnostics", requirePermission("site.admin"), read("diagnostics", () => readMarketDiagnostics({
+  router.get("/admin/diagnostics", requirePermission("site.admin"), read("diagnostics", () => ({ ...readMarketDiagnostics({
     refresherStats: refresher ? refresher.stats() : null, providerConfig,
-  })));
+  }), collection: readMarketCollectionStatus() })));
   router.post("/admin/links", requirePermission("site.admin"), write("link", (req) => setMarketLink({ marketKey: req.body?.marketKey,
     linkedMarketKey: req.body?.linkedMarketKey, shared: req.body?.shared === true })));
 
