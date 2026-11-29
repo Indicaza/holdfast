@@ -9,6 +9,7 @@ GET /api/admin/storage/tables          per table: domain, data bytes, index byte
 GET /api/admin/storage/backups         pre-migration snapshots (name, kind, size, versions) and off-site backup health
 GET /api/admin/storage/ingestion       telemetry, character, economy and market rows in the last 24 h / 7 d; telemetry by domain (records, stored bytes)
 GET /api/admin/storage/growth          bytes per day overall and by domain over 1, 7 and 30 days
+GET /api/admin/storage/archive         storage controller: state, gate, thresholds, metrics, protected rows, last prune (DATA_RETENTION.md)
 GET /api/admin/storage/maintenance     market maintenance runs (prune counts, roll-ups)
 GET /api/admin/storage/health          disk use, growth baseline and rates, days until full, alert codes
 ```

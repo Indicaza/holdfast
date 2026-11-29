@@ -281,6 +281,31 @@ Initial retention targets (configurable, reconcile with `RETENTION`):
 current prices retained; raw 48 h; hourly 7 d; daily 30 d; older history
 pruned from production once eligible.
 
+Implementation notes (`feat/storage-controller`; clarifications, not
+contract changes; details in `docs/DATA_RETENTION.md`, "Archive-gated
+retention"):
+
+- **Retention reconciliation.** "Hourly 7 d" is the longest hourly window
+  (watched items); normal items keep `RETENTION.hourlyHours` (48 h), so the
+  storage budget and charts are unchanged. Daily 30 d (watched 90 d),
+  weekly 52 w and monthly 24 months as `RETENTION`. Targets are minimum
+  ages: a row also needs its coarser roll-up and protection.
+- **Activation.** Automatic pruning of gated tables needs
+  `ARCHIVE_RETENTION=on` (off by default); ingestion protection is always
+  on. Explicit calls (offline rebuild, tests) are gated by protection only.
+- **Gate.** The persisted gate is the storage decision alone; callers
+  compose it with the administrator's controls (a truthy `killSwitch` is
+  off) and the hold, so an administrator change applies at once. Throttle:
+  polling intervals × 1/throttle (at most 8×); addon uploads admitted for a
+  stable share `throttle` by idempotency key. An unreadable gate is closed.
+- **Cooldown.** A state is relaxed one level only after every signal has
+  been past its exit threshold *continuously* for `cooldownSeconds` and
+  the state was held that long. Escalation is immediate.
+- **Backlog.** Unreplicated batch bytes plus unsealed rows (150 B per
+  series row, the measured raw-row size for raw). It pauses only while
+  fewer than the quorum of required replicas are online (seen within
+  `LIMITS.offlineAfterSeconds`); with them online it throttles at most.
+
 ## Bridge (guildweaver-bridge, `feat/edge-replication`)
 
 `src/archive/protocol.js` is a byte-identical copy of the holdfast file. The
