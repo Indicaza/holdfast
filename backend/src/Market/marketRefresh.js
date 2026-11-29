@@ -149,7 +149,7 @@ export function createMarketRefresher({ provider, now = () => Date.now(), log = 
         const gone = withGuildDatabase((db) => absentMarketItemsInDatabase(db, { snapshotId: begun.snapshotId }));
         for (let start = 0; start < gone.items.length; start += CHUNK_ITEMS) {
           withGuildTransaction((db) => addMarketSnapshotItemsInDatabase(db, { snapshotId: begun.snapshotId, market, sourceType: provider.sourceType,
-            coverage: "full", observedAt: gone.observedAt, items: gone.items.slice(start, start + CHUNK_ITEMS), now: at }));
+            coverage: "full", observedAt: gone.observedAt, items: gone.items.slice(start, start + CHUNK_ITEMS), raw: false, now: at }));
           absent += Math.min(CHUNK_ITEMS, gone.items.length - start);
           await yieldToRequests();
         }

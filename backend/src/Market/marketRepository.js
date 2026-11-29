@@ -1,4 +1,5 @@
 import { readMarketArchiveHoldInDatabase } from "./marketArchiveHold.js";
+import { appendRawObservationsInDatabase } from "../Archive/ledgerRawLog.js";
 import { createHash } from "node:crypto";
 
 import { withGuildDatabase, withGuildTransaction } from "../Data/database.js";
@@ -446,7 +447,14 @@ export function beginMarketSnapshotInDatabase(db, { market, sourceType, sourceId
 // house. The observation replaces the previous one of the same market,
 // variant, source, completeness and full view (scope_key; '' for item
 // searches and partial pages) unless that one is newer (a late retry).
-export function addMarketSnapshotItemsInDatabase(db, { snapshotId, market, sourceType, coverage, observedAt, items, mode = "recorded", now = nowSeconds() }) {
+//
+// Every recorded part is also appended to the raw log (archive ledger,
+// dataset ah-raw) in the same transaction, late observations included: the
+// raw log keeps what the latest-per-key upsert overwrites or ignores.
+// `raw: false` marks items production derived itself rather than accepted
+// (the "none listed" items a full view implies), which are not evidence.
+export function addMarketSnapshotItemsInDatabase(db, { snapshotId, market, sourceType, coverage, observedAt, items, mode = "recorded", raw = true, now = nowSeconds() }) {
+  if (mode === "recorded" && raw && snapshotId) appendRawObservationsInDatabase(db, { snapshotId, observedAt, items, now });
   const snapshot = snapshotId ? db.prepare("SELECT scope_key, coverage FROM market_snapshots WHERE id = ?").get(snapshotId) : null;
   const scopeKey = snapshot?.coverage === "full" ? snapshot.scope_key : "";
   const upsertObservation = db.prepare(`INSERT INTO market_observations (snapshot_id, scope_key, market_key, item_key, item_id, source_type,
@@ -537,7 +545,7 @@ export function settleMarketSnapshotInDatabase(db, { snapshotId }) {
 export function finishMarketSnapshotInDatabase(db, { snapshotId, market, sourceType, now = nowSeconds() }) {
   const { items, waiting, observedAt } = absentMarketItemsInDatabase(db, { snapshotId });
   if (waiting) return { absent: 0, waiting: true };
-  if (items.length) addMarketSnapshotItemsInDatabase(db, { snapshotId, market, sourceType, coverage: "full", observedAt, items, now });
+  if (items.length) addMarketSnapshotItemsInDatabase(db, { snapshotId, market, sourceType, coverage: "full", observedAt, items, raw: false, now });
   settleMarketSnapshotInDatabase(db, { snapshotId });
   return { absent: items.length };
 }
