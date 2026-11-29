@@ -51,6 +51,7 @@ export function createSimulatedDevice({ name, token, deviceId, http, freeBytes =
     faults: [],
     requests: [],
     failures: 0,
+    leased: [], // every batch id a lease was received for
   };
 
   const take = (route) => {
@@ -233,6 +234,7 @@ export function createSimulatedDevice({ name, token, deviceId, http, freeBytes =
         if (answer.status !== 200) { report.errors.push({ route: "leases", status: answer.status, error: answer.json?.error }); break; }
         const leases = [...answer.json.leases].sort((a, b) => partitionId({ dataset: a.dataset, ...a.partition }).localeCompare(partitionId({ dataset: b.dataset, ...b.partition })) || a.sequence - b.sequence);
         report.leases += leases.length;
+        device.leased.push(...leases.map((lease) => lease.batchId));
         if (!leases.length) { report.pollAfterSeconds = answer.json.pollAfterSeconds; break; }
         if (crashAt === "after-leases") throw new SimulatedNetworkError("crash", "leases");
         for (const lease of leases) {

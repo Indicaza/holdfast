@@ -225,6 +225,9 @@ export async function withArchiveLifecycle(t, run, { env = {}, controllerConfig 
           assert.equal(granted.status, 200, granted.text);
           device.replicaId = granted.json.replica.replicaId;
           device.slot = granted.json.replica.slot;
+          // A re-grant after a revocation is a new replica with a new slot.
+          (device.replicaIds ||= new Set()).add(device.replicaId);
+          (device.slots ||= new Set()).add(device.slot);
           device.halted = null;
           return granted.json.replica;
         },
@@ -316,8 +319,8 @@ export async function withArchiveLifecycle(t, run, { env = {}, controllerConfig 
 
         // Invariants 2, 3, 5 and 6 after a step (1 is checked around every prune).
         async check(label = "step") {
-          const byReplica = new Map(devices.filter((device) => device.replicaId).map((device) => [device.replicaId, device]));
-          const bySlot = new Map(devices.filter((device) => Number.isInteger(device.slot)).map((device) => [device.slot, device]));
+          const byReplica = new Map(devices.flatMap((device) => [...(device.replicaIds ?? [])].map((id) => [id, device])));
+          const bySlot = new Map(devices.flatMap((device) => [...(device.slots ?? [])].map((slot) => [slot, device])));
           withGuildDatabase((db) => {
             // 2. No receipt without the device having verified and stored that exact batch.
             for (const receipt of db.prepare("SELECT replica_id, batch_id, sha256, record_count, kind FROM archive_receipts").all()) {
