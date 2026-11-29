@@ -211,7 +211,7 @@ never connects to them.
 | `GET /v2/batches/:batchId` | ledger | gzip bytes, `Content-Type: application/gzip`, headers `X-Archive-Batch-Id`, `X-Archive-Sha256`; served under a live lease, an existing receipt, or for gap repair (below) |
 | `POST /v2/acks` | ledger (+ scheduler releases the lease) | `{ acks: [{ batchId, leaseId, sha256, recordCount }] ≤ 32 }` → `{ receipts: [{ batchId, receiptId, status: "recorded"\|"duplicate" }], rejected: [{ batchId, error }] }` |
 | `POST /v2/attestations` | ledger | `{ legacyDataset, partition, holdId, records: [{ key, dataSha256 }] ≤ 2000 }` → `{ receiptId, matched, mismatched, unknown }` |
-| `GET /v2/manifest?dataset&market&source&afterSequence` | ledger | `{ batches: [header…] ≤ 500, next }` (headers, never payloads) |
+| `GET /v2/manifest?dataset&market&source&afterSequence` | ledger | `{ batches: [header…] ≤ 500, next }` (headers, never payloads). Each header carries `receipt: { kind: "ack"\|"attested", receiptId } \| null` for the asking replica; a replica records an `attested` batch as held by its legacy import instead of downloading it |
 | `GET /v2/status` | ledger + scheduler | replica view: permission, outstanding batch count/bytes, last receipt, availability |
 
 `GET /v2/batches/:batchId` serves any stored batch to an authorized replica:

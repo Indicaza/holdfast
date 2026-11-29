@@ -455,6 +455,12 @@ test("attested coverage: imported before sealing, the batch is no obligation (ba
   assert.ok(!outstandingIds(a).includes(daily.batchId), "imported records are not downloaded again");
   assert.ok(outstandingIds(a).includes(sealed.find((header) => header.dataset === "ah-hourly").batchId), "what was not imported still is");
   assert.ok(outstandingIds(b).includes(daily.batchId), "another replica still owes it");
+  // The manifest tells each replica what it already holds, so gap repair
+  // skips the download.
+  const manifest = (replica) => withGuildDatabase((db) => listBatchHeadersInDatabase(db, { dataset: "ah-daily", market: daily.partition.market,
+    source: daily.partition.source, replicaId: replica.replicaId })).batches.find((header) => header.batchId === daily.batchId);
+  assert.deepEqual(manifest(a).receipt, { kind: "attested", receiptId: receiptOf(a, daily).receipt_id });
+  assert.equal(manifest(b).receipt, null);
   assert.equal(ack(a, daily).status, "duplicate");
   // After activation: a delta whose rows were attested before it was sealed.
   snapshot(T + 60, 120, "next");
