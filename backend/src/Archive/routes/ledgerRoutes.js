@@ -159,7 +159,7 @@ export function ledgerRoutes(router, deps = {}) {
       return sendArchiveError(res, "invalid_request");
     }
     try {
-      const page = withGuildDatabase((db) => listBatchHeadersInDatabase(db, { dataset, market, source, afterSequence, limit: 500 }));
+      const page = withGuildDatabase((db) => listBatchHeadersInDatabase(db, { dataset, market, source, afterSequence, limit: 500, replicaId: req.archiveReplica.replicaId }));
       if (!page) return sendArchiveError(res, "invalid_request");
       return res.json({ protocol: PROTOCOL, batches: page.batches.map(({ batchNo: _no, sealedAt: _at, uncompressedBytes: _u, ...header }) => header), next: page.next });
     } catch (error) {
