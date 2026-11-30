@@ -194,6 +194,42 @@ test('catalog query bounds, search escaping and stable cursor pagination', () =>
   assert.equal((await request(`/api/game-data/v1/items?${scope}`, { method: 'POST', body: {} })).status, 404);
 }));
 
+test('public catalog quality filters paginate and reference sources stay separate from observations', () => withHttpApp(async ({ request }) => {
+  for (const [id, quality] of [[100, 0], [101, 2], [102, 0]]) {
+    const value = structuredClone(definition);
+    value.payload.item = { ...value.payload.item, itemId: id, name: `Catalog item ${id}`, qualityId: quality };
+    value.payload.reference = `item:${id}`;
+    ingest(value);
+  }
+  const filtered = `${scope}&quality=0&limit=1&q=Catalog`;
+  const first = await request(`/api/game-data/v1/items?${filtered}`);
+  assert.equal(first.status, 200);
+  assert.match(first.headers.get('cache-control'), /^public/);
+  assert.deepEqual(first.json.items.map((item) => item.itemId), [100]);
+  assert.equal(first.json.nextAfter, 100);
+  const next = await request(`/api/game-data/v1/items?${filtered}&after=100`, { persona: 'member' });
+  assert.deepEqual(next.json.items.map((item) => item.itemId), [102]);
+  assert.equal(next.json.nextAfter, null);
+  for (const query of ['quality=9', 'quality=', 'quality=1&quality=2', 'after=1e2', 'limit=0x10', 'character=PRIVATE', 'q=%00']) {
+    const rejected = await request(`/api/game-data/v1/items?${scope}&${query}`);
+    assert.equal(rejected.status, 400, query);
+    assert.equal(rejected.headers.get('cache-control'), 'no-store', query);
+  }
+  const reference = await request(`/api/game-data/v1/items/6463?${scope}`);
+  assert.equal(reference.status, 200);
+  assert.equal(reference.json.item.referenceOnly, true);
+  assert.deepEqual(reference.json.sources, []);
+  assert.ok(reference.json.referenceSources.some(({ instanceId }) => instanceId === 43));
+  assert.equal((await request(`/api/game-data/v1/items/6463?${scope}&character=PRIVATE`)).status, 400);
+  assert.equal((await request('/api/game-data/v1/scopes?member=PRIVATE')).status, 400);
+  assert.equal((await request('/api/player/loot/wishlist')).status, 401);
+  withGuildDatabase((db) => db.prepare("UPDATE public_game_items SET definition_json = 'broken' WHERE item_id = 100").run());
+  const incomplete = await request(`/api/game-data/v1/items/100?${scope}`);
+  assert.equal(incomplete.status, 200);
+  assert.equal(incomplete.json.item.name, 'Catalog item 100');
+  assert.equal(incomplete.json.item.tooltipLines, undefined);
+}));
+
 test('newer base definitions and recipes survive sparse or stale reports; unknown schemas are rejected atomically', () => withHttpApp(async () => {
   const fresh = structuredClone(definition); fresh.capturedAt += 100; fresh.payload.item.name = 'New Linen'; ingest(fresh);
   ingest(definition); ingest(mob);

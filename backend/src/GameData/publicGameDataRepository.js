@@ -1,9 +1,13 @@
 import { withGuildDatabase } from "../Data/database.js";
+import { referenceItemFacts, referenceSourcesOf } from "../Atlas/referenceLoot.js";
+import { pick } from "../PublicApi/publicApi.js";
 import { gameInteger, gameText, publicItemDefinition } from "./publicGameDataModel.js";
 
 function itemFromRow(row) {
-  const detail = publicItemDefinition(JSON.parse(row.definition_json), { base: row.definition_json !== "{}" }) || {};
-  return { ...detail, itemId: row.item_id, name: gameText(row.name), qualityId: row.quality_id,
+  let detail;
+  try { detail = publicItemDefinition(JSON.parse(row.definition_json), { base: row.definition_json !== "{}" }); } catch { detail = null; }
+  const name = gameText(row.name) || `Item ${row.item_id}`;
+  return { ...detail, itemId: row.item_id, name, qualityId: row.quality_id,
     iconFileDataId: row.icon_file_id, gameBuild: row.game_build, locale: row.locale };
 }
 
@@ -34,24 +38,26 @@ export function publicGameScopes() {
     FROM public_game_items GROUP BY game_build, locale ORDER BY MAX(captured_at) DESC, game_build DESC, locale LIMIT 100`).all() }));
 }
 
-export function searchPublicItems({ gameBuild, locale, q = "", after = 0, limit = 40 }) {
+export function searchPublicItems({ gameBuild, locale, q = "", after = 0, limit = 40, quality = null }) {
   return withGuildDatabase((db) => {
     const pattern = `%${q.replace(/[\\%_]/g, "\\$&")}%`;
     const rows = db.prepare(`SELECT * FROM public_game_items WHERE game_build = ? AND locale = ? AND item_id > ?
-      AND (? = '' OR name LIKE ? ESCAPE '\\' OR CAST(item_id AS TEXT) = ?) ORDER BY item_id LIMIT ?`)
-      .all(gameBuild, locale, after, q, pattern, q, limit + 1);
+      AND (? IS NULL OR quality_id = ?) AND (? = '' OR name LIKE ? ESCAPE '\\' OR CAST(item_id AS TEXT) = ?) ORDER BY item_id LIMIT ?`)
+      .all(gameBuild, locale, after, quality, quality, q, pattern, q, limit + 1);
     return { schemaVersion: 1, gameBuild, locale, items: rows.slice(0, limit).map(itemFromRow),
       nextAfter: rows.length > limit ? rows[limit - 1].item_id : null };
   });
 }
 
 function recipeFromRow(row) {
-  const raw = JSON.parse(row.definition_json);
-  return { recipeId: gameInteger(raw.recipeId, 1), name: gameText(raw.name), professionId: gameInteger(raw.professionId, 1),
+  let raw;
+  try { raw = JSON.parse(row.definition_json); } catch { return null; }
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  return { recipeId: gameInteger(raw.recipeId, 1), name: gameText(raw.name) || `Recipe ${row.recipe_id}`, professionId: gameInteger(raw.professionId, 1),
     professionName: gameText(raw.professionName), craftedItemId: gameInteger(raw.craftedItemId, 1),
     minQuantity: gameInteger(raw.minQuantity, 1), maxQuantity: gameInteger(raw.maxQuantity, 1), requiredLevel: gameInteger(raw.requiredLevel),
-    reagents: (Array.isArray(raw.reagents) ? raw.reagents : []).slice(0, 16).map((entry) => ({ itemId: gameInteger(entry.itemId, 1),
-      quantity: gameInteger(entry.quantity, 1), optional: entry.optional === true })).filter((entry) => entry.itemId && entry.quantity) };
+    reagents: (Array.isArray(raw.reagents) ? raw.reagents : []).slice(0, 16).map((entry) => ({ itemId: gameInteger(entry?.itemId, 1),
+      quantity: gameInteger(entry?.quantity, 1), optional: entry?.optional === true })).filter((entry) => entry.itemId && entry.quantity) };
 }
 
 function sourcesForItem(db, itemId, gameBuild, locale) {
@@ -81,7 +87,12 @@ function locationsForItem(db, itemId, gameBuild, locale) {
 export function readPublicItem(itemId, { gameBuild, locale }) {
   return withGuildDatabase((db) => {
     const row = db.prepare("SELECT * FROM public_game_items WHERE item_id = ? AND game_build = ? AND locale = ?").get(itemId, gameBuild, locale);
-    if (!row) return null;
+    const referenceItem = row ? null : referenceItemFacts(itemId);
+    if (!row && !referenceItem) return null;
+    const item = row ? itemFromRow(row) : {
+      itemId, gameBuild, locale, referenceOnly: true,
+      ...pick(referenceItem, ["name", "qualityId", "iconFileDataId"]),
+    };
     const createdBy = db.prepare("SELECT * FROM public_game_recipes WHERE crafted_item_id = ? AND game_build = ? AND locale = ? ORDER BY recipe_id LIMIT 51").all(itemId, gameBuild, locale);
     const usedBy = db.prepare(`SELECT DISTINCT r.* FROM public_game_recipes r JOIN public_game_recipe_reagents reagent
       ON reagent.recipe_id = r.recipe_id AND reagent.game_build = r.game_build AND reagent.locale = r.locale
@@ -89,15 +100,19 @@ export function readPublicItem(itemId, { gameBuild, locale }) {
     const sourceRows = sourcesForItem(db, itemId, gameBuild, locale);
     const sources = sourceRows.slice(0, 50).map((source) => ({ ...source, name: gameText(source.name), zone: gameText(source.zone),
       instanceName: gameText(source.instanceName), questLootObserved: Boolean(source.questLootObserved) }));
-    const recipes = [...createdBy, ...usedBy].map(recipeFromRow);
+    const createdRecipes = createdBy.slice(0, 50).map(recipeFromRow).filter((recipe) => recipe?.recipeId && recipe.craftedItemId);
+    const usedRecipes = usedBy.slice(0, 50).map(recipeFromRow).filter((recipe) => recipe?.recipeId && recipe.craftedItemId);
+    const recipes = [...createdRecipes, ...usedRecipes];
     const referencedIds = [...new Set(recipes.flatMap((recipe) => [recipe.craftedItemId, ...recipe.reagents.map((entry) => entry.itemId)]))];
     const names = new Map(referencedIds.length ? db.prepare(`SELECT item_id, name FROM public_game_items
       WHERE game_build = ? AND locale = ? AND item_id IN (${referencedIds.map(() => "?").join(",")})`)
       .all(gameBuild, locale, ...referencedIds).map((entry) => [entry.item_id, gameText(entry.name)]) : []);
     const references = referencedIds.map((id) => ({ itemId: id, name: names.get(id) || `Item ${id}` }));
-    return { schemaVersion: 1, item: itemFromRow(row), sources, locations: locationsForItem(db, itemId, gameBuild, locale),
-      createdBy: createdBy.slice(0, 50).map(recipeFromRow), usedBy: usedBy.slice(0, 50).map(recipeFromRow), references,
-      truncated: { sources: sourceRows.length > 50, createdBy: createdBy.length > 50, usedBy: usedBy.length > 50 },
+    const reference = referenceSourcesOf(itemId).filter((source) => source.sourceType !== "quest");
+    const referenceSources = reference.slice(0, 50).map((source) => pick(source, ["instanceId", "dungeonName", "bossName", "npcId", "sourceType"]));
+    return { schemaVersion: 1, item, sources, referenceSources, locations: locationsForItem(db, itemId, gameBuild, locale),
+      createdBy: createdRecipes, usedBy: usedRecipes, references,
+      truncated: { sources: sourceRows.length > 50, createdBy: createdBy.length > 50, usedBy: usedBy.length > 50, ...(reference.length > 50 ? { referenceSources: true } : {}) },
       evidence: { basis: "observed_loot_windows", dropRatesAvailable: false, verified: false,
         note: "These are client-reported sightings, not a complete drop table. Loot visibility and quest eligibility vary; missing items are not zero drops. Quantities describe loot offered, not items acquired." } };
   });
