@@ -127,6 +127,7 @@ jobs:
       NODE_ENV: test
       PORT: 4173
       SERVE_FRONTEND: "true"
+      TRUST_PROXY: loopback
       SESSION_SECRET: holdfast-e2e-session-secret-change-me-1234567890
 
     steps:

@@ -289,6 +289,9 @@ test('disconnecting a computer asks first, then stops it uploading', async ({ pa
   await authenticate(context, 'player')
   await page.goto('/dashboard/sync')
   await expect(page.locator('.gw-device')).toHaveCount(1)
+  await page.route('**/api/bridge/pairing/**', (route) => route.continue({
+    headers: { ...route.request().headers(), 'x-forwarded-for': '192.0.2.10' },
+  }))
   await connectAndSync(page, { deviceName: 'Old laptop' })
   await expect(page.locator('.gw-device')).toHaveCount(2)
   const laptop = page.locator('.gw-device').filter({ hasText: 'Old laptop' })
