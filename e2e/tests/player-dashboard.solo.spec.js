@@ -9,13 +9,26 @@ const account = (page, name = 'Pip Player') => page.getByRole('button', { name: 
 const rail = (page) => page.getByRole('navigation', { name: 'Dashboard workspaces' })
 const heading = (page) => page.locator('.gw-top h1')
 
-test('signed out, the dashboard asks for Discord and private data stays private', async ({ page, request }) => {
-  await page.goto('/dashboard/characters')
-  await expect(page.getByRole('heading', { name: 'Your dashboard' })).toBeVisible()
+test('signed out, the workspace opens on the Dungeon Atlas, requests no private data and offers sign-in', async ({ page, request }) => {
+  const requested = []
+  page.on('request', (sent) => {
+    const { pathname } = new URL(sent.url())
+    if (/^\/api\/(player|market|intelligence|notifications)(\/|$)/.test(pathname)) requested.push(pathname)
+  })
+  await page.goto('/dashboard')
+  await expect(page).toHaveURL(/\/dashboard\/dungeons$/)
+  await expect(page.getByRole('heading', { name: 'Dungeon Atlas' })).toBeVisible()
+  await page.goto('/dashboard/characters?character=someone')
+  await expect(page).toHaveURL(/\/dashboard\/characters\?character=someone$/)
+  await expect(heading(page)).toHaveText('Characters')
+  await expect(page.getByRole('link', { name: 'Back to site' })).toHaveAttribute('href', '/')
+  await rail(page).getByRole('link', { name: /^Auction House/ }).click()
+  await expect(heading(page)).toHaveText('Auction House')
   await expect(page.locator('main').getByRole('button', { name: 'Sign in with Discord' })).toBeVisible()
   for (const route of ['/api/player/overview', '/api/player/characters', '/api/player/devices', '/api/player/farming']) {
     expect((await request.get(route)).status(), route).toBe(401)
   }
+  expect(requested).toEqual([])
 })
 
 test('a new player follows the first-run checklist to their first sync, then sees characters by server', async ({ page, context }) => {
@@ -223,10 +236,10 @@ test('signed in, every page is in one app frame; signing out leaves nothing behi
 
   await account(page).click()
   await menu.getByRole('menuitem', { name: 'Sign out' }).click()
-  await expect(page.locator('.navbar').getByRole('button', { name: 'Sign in with Discord' })).toBeVisible()
+  await expect(page.locator('main').getByRole('button', { name: 'Sign in with Discord' })).toBeVisible()
   await expect(page.locator('.gw-device')).toHaveCount(0)
-  await page.locator('.navbar').getByRole('link', { name: 'Dashboard' }).click()
-  await expect(page.getByRole('heading', { name: 'Your dashboard' })).toBeVisible()
+  await rail(page).getByRole('link', { name: /^Characters/ }).click()
+  await expect(heading(page)).toHaveText('Characters')
   await expect(page.locator('.gw-char')).toHaveCount(0)
 })
 

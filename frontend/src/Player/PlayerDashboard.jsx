@@ -5,7 +5,7 @@ import { useSession } from '../Auth/sessionContext.js'
 import AccountPage from '../Account/Account.jsx'
 import '../Account/Account.css'
 import { Button } from '../DesignSystem/index.js'
-import { guildFeaturesEnabled } from '../Features/guildFeatures.js'
+import { guildFeaturesEnabled, guildFeaturesMode } from '../Features/guildFeatures.js'
 import '../Guildweaver/GuildweaverConnect.css'
 import Navbar, { AccountMenu } from '../Home/Navbar/Navbar.jsx'
 import CharacterProfileModal from '../Intelligence/CharacterProfileModal.jsx'
@@ -15,7 +15,7 @@ import { useLiveResource } from '../Live/useLiveResource.js'
 import { navigate } from '../Navigation/navigation.js'
 import PageLoading from '../PageLoading/PageLoading.jsx'
 import PageShell from '../PageShell/PageShell.jsx'
-import { accountMenuLinks } from '../navigation.js'
+import { accountMenuLinks, siteHomeLink } from '../navigation.js'
 import CommandPalette from './CommandPalette.jsx'
 import PlayerCharacters from './PlayerCharacters.jsx'
 import PlayerAuctions from '../Market/PlayerAuctions.jsx'
@@ -31,9 +31,12 @@ import PlayerSync from './PlayerSync.jsx'
 import {
   ALL_SERVERS,
   DASHBOARD_VIEWS,
+  GUEST_SECTION,
   MAP_VIEW,
   PLAYER_TOPICS,
   dashboardHref,
+  guestRedirect,
+  guestViews,
   readServerParam,
   relativeTime,
   resolveServer,
@@ -42,39 +45,52 @@ import {
   storedServer,
   withServer,
 } from './playerModel.js'
-import { Icon, SkeletonRows, Tip } from './ui.jsx'
+import { EmptyState, Icon, SkeletonRows, Tip } from './ui.jsx'
 import './Player.css'
 import './PlayerApp.css'
 
-// Signed out, the dashboard is a page of the site: the site's navbar and
-// a way in.
-function SignedOut({ session }) {
+// Whether anyone is signed in is unknown: say so, and load nothing.
+function ConnectionProblem({ session }) {
   return (
     <>
       <Navbar variant="platform" />
-      <PageShell
-        eyebrow="Guildweaver"
-        title="Your dashboard"
-        intro="Community drop rates for every herb, vein, pool and creature, plus your own characters, professions and gathering. Private to you. No guild required."
-        centered
-        compact
-      >
+      <PageShell eyebrow="Guildweaver" title="Connection problem" intro="Guildweaver could not check your session. Try again in a moment." centered compact>
         <div className="player-signed-out">
-          <p>Sign in with Discord to search drop rates and connect Guildweaver on your computer.</p>
-          <div className="player-signed-out__actions">
-            <Button
-              variant="primary"
-              size="lg"
-              onClick={() => (session.status === 'error' ? session.refresh() : session.signIn(signInReturnTo()))}
-            >
-              {session.status === 'error' ? 'Retry connection' : 'Sign in with Discord'}
-            </Button>
-            <Button variant="secondary" size="lg" href="/download">Download Guildweaver</Button>
-          </div>
-          <p className="player-signed-out__note">Discord sign-in only identifies you. It never adds you to a server or a guild.</p>
+          <Button variant="primary" size="lg" onClick={() => session.refresh()}>Retry connection</Button>
         </div>
       </PageShell>
     </>
+  )
+}
+
+// In the toolbar's account place for a guest: back to the site, and sign in
+// (which returns to this page).
+function GuestAccount({ session }) {
+  const home = siteHomeLink(guildFeaturesMode)
+  return (
+    <>
+      <a className="gw-btn gw-btn--sm" href={home.href}>{home.label}</a>
+      <button type="button" className="gw-btn gw-btn--primary gw-btn--sm" aria-label="Sign in with Discord" onClick={() => session.signIn(signInReturnTo())}>Sign in</button>
+    </>
+  )
+}
+
+// A guest's section. Every section reads APIs that need a session, so for a
+// guest this renders in place of the section, which never mounts or fetches.
+function GuestSection({ view, session }) {
+  return (
+    <EmptyState
+      title={view.id === GUEST_SECTION ? 'Dungeon Atlas' : view.label}
+      icon={view.icon}
+      action={(
+        <div className="player-signed-out__actions">
+          <button type="button" className="gw-btn gw-btn--primary" onClick={() => session.signIn(signInReturnTo())}>Sign in with Discord</button>
+          <a className="gw-btn" href="/download">Download Guildweaver</a>
+        </div>
+      )}
+    >
+      {view.description}. Sign in to open it. Discord only identifies you: it never adds you to a server or a guild.
+    </EmptyState>
   )
 }
 
@@ -190,6 +206,7 @@ function useSearchShortcut(open) {
 export default function PlayerDashboard({ section = 'overview', queryString = '' }) {
   const live = useLiveUpdates()
   const session = useSession()
+  const guest = session.status === 'ready' && !session.authenticated
   const userId = session.authenticated ? session.user?.id || '' : ''
   const overview = useLiveResource('/api/player/overview', { topics: PLAYER_TOPICS, enabled: session.authenticated })
   const servers = useMemo(() => overview.data?.servers || [], [overview.data])
@@ -223,6 +240,11 @@ export default function PlayerDashboard({ section = 'overview', queryString = ''
   useEffect(() => { if (section !== 'map') setMapRequest(null) }, [section])
   useSearchShortcut(session.authenticated ? openSearch : noop)
 
+  useEffect(() => {
+    const target = guest ? guestRedirect(section, window.location) : null
+    if (target) navigate(target, { replace: true })
+  }, [guest, section])
+
   // Once the player's servers are known, the URL names the server shown: the
   // remembered or most recent one, or "all" when that was chosen.
   useEffect(() => {
@@ -246,7 +268,25 @@ export default function PlayerDashboard({ section = 'overview', queryString = ''
   const characters = useMemo(() => overview.data?.characters || [], [overview.data])
 
   if (session.status === 'loading') return <PageLoading label="Checking your session…" />
-  if (session.status === 'error' || !session.authenticated) return <SignedOut session={session} />
+  if (session.status === 'error') return <ConnectionProblem session={session} />
+  if (guest) {
+    const shown = guestViews(views)
+    const view = shown.find((entry) => entry.id === section) || shown.find((entry) => entry.id === GUEST_SECTION)
+    return (
+      <PlayerShell
+        views={shown}
+        activeView={view.id}
+        title={view.label}
+        account={<GuestAccount session={session} />}
+        collapsed={collapsed}
+        mobileOpen={mobileOpen}
+        onToggleCollapsed={toggleCollapsed}
+        onToggleMobile={setMobileOpen}
+      >
+        <GuestSection view={view} session={session} />
+      </PlayerShell>
+    )
+  }
 
   const current = views.find((view) => view.id === section) || views[0]
   const expired = overview.error?.status === 401
