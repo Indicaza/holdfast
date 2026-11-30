@@ -239,7 +239,11 @@ test('signed in, every page is in one app frame; signing out leaves nothing behi
 
   await account(page).click()
   await menu.getByRole('menuitem', { name: 'Sign out' }).click()
-  await expect(page.locator('main').getByRole('button', { name: 'Sign in with Discord' })).toBeVisible()
+  // Signed out of Home, the guest workspace opens on the public atlas.
+  await expect(page).toHaveURL(/\/dashboard\/dungeons(\?|$)/)
+  await expect(page.getByText(/\d+ of \d+ dungeons/)).toBeVisible()
+  await expect(page.locator('.gw-top').getByRole('button', { name: 'Sign in with Discord' })).toBeVisible()
+  await expect(account(page)).toHaveCount(0)
   await expect(page.locator('.gw-device')).toHaveCount(0)
   await rail(page).getByRole('link', { name: /^Characters/ }).click()
   await expect(heading(page)).toHaveText('Characters')
