@@ -38,9 +38,9 @@ test('the account action says how the player signs in', () => {
 
 test('the avatar menu links real views of the player\'s own data', () => {
   assert.deepEqual(accountMenuLinks(null).map((link) => [link.label, link.href]), [
-    ['My Characters', '/dashboard/characters'],
-    ['Settings & Sync', '/dashboard/sync'],
-    ['Account & Privacy', '/account'],
+    ['Characters', '/dashboard/characters'],
+    ['Settings', '/dashboard/sync'],
+    ['Account', '/account'],
   ])
   for (const link of accountMenuLinks(null)) assert.ok(matchRoute(link.href), link.href)
 })

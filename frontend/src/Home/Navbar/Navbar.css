@@ -4,14 +4,25 @@
   top: 0;
   width: 100%;
   min-height: var(--nav-height);
+  /* Room for the glass's lower edge. */
+  border-bottom: 1px solid transparent;
+  box-shadow: var(--shadow-paper);
+}
+
+/* Smoked glass: the page moves dimly behind it. It is a layer of its own
+   because a blur on the navbar itself would keep its menus from blurring the
+   page. */
+.navbar::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 -1px;
   border-bottom: var(--border-subtle);
   background:
     linear-gradient(180deg, rgba(160, 198, 250, 0.025), transparent 60%, rgba(2, 8, 20, 0.16)),
     color-mix(in srgb, var(--rubber) 82%, transparent);
-  box-shadow:
-    0 0.75rem 2rem rgba(0, 0, 0, 0.2),
-    inset 0 1px 0 var(--rubber-light);
-  /* Smoked glass: the page moves dimly behind it. */
+  box-shadow: inset 0 1px 0 var(--rubber-light);
+  content: "";
+  pointer-events: none;
   backdrop-filter: blur(14px) saturate(1.3);
 }
 
@@ -144,7 +155,8 @@
 .navbar__link,
 .navbar__sign-in-button,
 .navbar__menu-button,
-.navbar__account-button {
+.navbar__account-button,
+.navbar__account-item {
   --key: color-mix(in srgb, var(--rubber) 45%, transparent);
 }
 
@@ -166,8 +178,8 @@
 
 .navbar__session-state {
   display: grid;
-  min-width: var(--control-height-sm);
-  min-height: var(--control-height-sm);
+  min-width: var(--control-height-md);
+  min-height: var(--control-height-md);
   place-items: center;
   color: var(--color-text-muted);
   letter-spacing: 0.15em;
@@ -185,20 +197,22 @@
 }
 
 .navbar__account-button {
+  --interactive-radius: 50%;
   --key-ink: var(--color-accent-bright);
   display: grid;
-  width: var(--control-height-sm);
-  height: var(--control-height-sm);
+  width: var(--control-height-md);
+  height: var(--control-height-md);
   /* The key's rim, around the avatar. */
-  padding: 6px;
+  padding: 3px;
   place-items: center;
   cursor: pointer;
 }
 
-.navbar__account-button img {
+.navbar__account-button img,
+.navbar__account-portrait img {
   width: 100%;
   height: 100%;
-  border-radius: calc(var(--radius-button) - 3px);
+  border-radius: 50%;
   object-fit: cover;
 }
 
@@ -208,96 +222,152 @@
   padding-inline: clamp(1rem, 1.6vw, 1.5rem);
 }
 
+/* A panel of the navbar's glass, lifted off the page as the navbar is. */
 .navbar__account-menu {
   position: absolute;
   top: calc(100% + var(--space-3));
   right: 0;
-  width: min(15rem, calc(100vw - 2 * var(--layout-gutter)));
+  width: min(20rem, calc(100vw - 2 * var(--layout-gutter)));
   max-height: calc(100dvh - var(--nav-height) - 1rem);
   overflow: auto;
-  padding: var(--space-2);
-  border: var(--border-accent);
+  padding: var(--space-3);
+  border: var(--border-subtle);
   border-radius: var(--radius-lg);
   background:
-    linear-gradient(150deg, rgba(29, 69, 111, 0.08), transparent 48%),
-    var(--color-surface-strong);
+    linear-gradient(145deg, rgba(160, 198, 250, 0.05), transparent 45%, rgba(2, 8, 20, 0.2)),
+    color-mix(in srgb, var(--rubber) 88%, transparent);
   box-shadow:
-    var(--shadow-panel),
-    inset 0 1px 0 rgba(247, 245, 239, 0.025);
+    inset 1px 1px 0 var(--rubber-light),
+    var(--shadow-paper),
+    var(--shadow-panel);
+  backdrop-filter: blur(18px) saturate(1.3);
   opacity: 0;
+  scale: 0.97;
+  transform-origin: top right;
   visibility: hidden;
-  transition:
-    opacity var(--duration-fast) var(--ease-standard),
-    visibility var(--duration-fast) var(--ease-standard);
+  transition-property: opacity, scale, visibility;
+  transition-duration: var(--duration-fast);
+  transition-timing-function: var(--ease-standard);
 }
 
+/* Visible at once, so its items can take focus. */
 .navbar__account-menu--open {
   opacity: 1;
+  scale: 1;
   visibility: visible;
+  transition-property: opacity, scale;
 }
 
 .navbar__account-identity {
-  display: grid;
-  gap: 0.1rem;
-  overflow-wrap: anywhere;
-  margin-bottom: var(--space-1);
-  padding: var(--space-3) var(--space-3) var(--space-4);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  /* In line with the keys, which sit inside their hitboxes. */
+  margin: 0 4px var(--space-2);
+  padding: var(--space-1) 0 var(--space-3);
   border-bottom: var(--border-subtle);
 }
 
-.navbar__account-identity strong {
+/* The avatar, set into the panel. */
+.navbar__account-portrait {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: none;
+  padding: 3px;
+  border-radius: 50%;
+  background: var(--rubber-well);
+  box-shadow:
+    inset 2px 2px 4px var(--rubber-cast),
+    1px 1px 1px var(--rubber-light);
+  color: var(--color-accent-bright);
+  place-items: center;
+}
+
+.navbar__account-name {
+  display: grid;
+  min-width: 0;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.navbar__account-name strong {
   color: var(--color-text-strong);
   font-family: var(--font-display);
   font-size: var(--font-size-body);
   font-weight: var(--font-weight-display);
 }
 
-.navbar__account-identity span {
+.navbar__account-name small {
   color: var(--color-text-muted);
   font-size: var(--font-size-xs);
 }
 
+/* Equal keys, two to a row. */
 .navbar__account-links {
   display: grid;
-  gap: 0.2rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px 4px;
 }
 
-.navbar__account-links a,
-.navbar__account-links button {
-  width: 100%;
+/* Surface and states: theme/buttons.css. */
+.navbar__account-item {
   display: flex;
-  align-items: center;
   min-height: var(--control-height-sm);
-  padding: var(--space-3);
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--color-text);
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0 0.9rem;
   font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-medium);
-  text-align: left;
-  cursor: pointer;
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.2;
+  white-space: nowrap;
 }
 
-.navbar__account-links a:hover,
-.navbar__account-links a:focus-visible,
-.navbar__account-links button:hover,
-.navbar__account-links button:focus-visible {
-  border-color: rgba(196, 166, 103, 0.22);
-  background:
-    linear-gradient(90deg, rgba(196, 166, 103, 0.1), transparent),
-    rgba(29, 69, 111, 0.08);
-  box-shadow: inset 2px 0 0 rgba(221, 193, 125, 0.68);
-  color: var(--color-accent-bright);
+.navbar__account-icon {
+  flex: none;
+  fill: none;
+  stroke: var(--color-accent-bright);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.6;
 }
 
-.navbar__account-links button:last-of-type:hover,
-.navbar__account-links button:last-of-type:focus-visible {
-  border-color: rgba(210, 112, 98, 0.26);
-  background:
-    linear-gradient(90deg, rgba(190, 78, 78, 0.1), transparent),
-    rgba(29, 69, 111, 0.06);
-  box-shadow: inset 2px 0 0 rgba(220, 130, 116, 0.58);
-  color: #e8b4ab;
+/* The way out is quieter than the pages. */
+.navbar__account-item--sign-out {
+  --key-ink: var(--color-text-muted);
+}
+
+.navbar__account-item--sign-out:hover,
+.navbar__account-item--sign-out:focus-visible {
+  --key-ink: var(--color-text-strong);
+}
+
+.navbar__account-item--sign-out .navbar__account-icon {
+  stroke: currentColor;
+}
+
+/* Alone on the last row, it fills it. */
+.navbar__account-item--sign-out:nth-child(odd) {
+  --key-grow: 1.01;
+  grid-column: 1 / -1;
+  justify-content: center;
+}
+
+.navbar__account-error {
+  grid-column: 1 / -1;
+}
+
+/* On phones the menu button sits right of the avatar, so the panel hangs from
+   the navbar instead. */
+@media (max-width: 48rem) {
+  .navbar .navbar__account {
+    position: static;
+  }
+
+  .navbar .navbar__account-menu {
+    top: calc(100% + var(--space-2));
+    right: var(--layout-gutter);
+  }
 }
 
 .navbar__menu-button,
@@ -362,6 +432,14 @@
 
 @media (max-width: 48rem) {
   .navbar--holdfast .navbar__sign-in-button:not(.navbar__button-guildweaver) {
+    display: none;
+  }
+}
+
+/* Signed in on a narrow phone, the rook stands alone: its name has no room
+   beside the Guildweaver button and the avatar. */
+@media (max-width: 24rem) {
+  .navbar--holdfast:has(.navbar__account) .navbar__brand-name {
     display: none;
   }
 }
@@ -451,8 +529,8 @@
 .navbar__mobile-link[aria-current="page"] {
   background: var(--rubber-well);
   box-shadow:
-    inset 2px 3px 6px var(--rubber-cast),
-    inset -1px -1px 3px var(--rubber-light);
+    inset 2px 2px 4px var(--rubber-cast),
+    inset -1px -1px 2px var(--rubber-light);
   color: var(--color-accent-bright);
 }
 
@@ -460,13 +538,4 @@
   font-family: var(--font-display);
   font-size: var(--font-size-body);
   font-weight: var(--font-weight-display);
-}
-
-.navbar__account-links a[aria-current="page"] {
-  color: var(--color-accent-bright);
-  box-shadow: inset 2px 0 0 rgba(221, 193, 125, 0.5);
-}
-
-.navbar__account-menu--open {
-  transition: opacity var(--duration-fast) var(--ease-standard);
 }

@@ -119,7 +119,7 @@ function SyncStatus({ sync, ready, paused, server, collapsed }) {
 // admin tools. The dashboard's own pages are in the sidebar, not repeated.
 function Account({ session }) {
   const links = [
-    { label: 'Account & privacy', href: dashboardHref('account') },
+    { label: 'Account', href: dashboardHref('account'), icon: 'account' },
     ...accountMenuLinks(session.guild, { guildFeatures: guildFeaturesEnabled, admin: session.hasPermission('site.admin') })
       .filter((link) => !link.href.startsWith('/dashboard') && link.href !== '/account'),
   ]

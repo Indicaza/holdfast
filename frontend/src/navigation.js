@@ -60,11 +60,13 @@ export function myGuildLink(memberGuild) {
   return memberGuild?.slug ? { label: 'My guild', href: guildHref(memberGuild.slug) } : null
 }
 
-// The avatar menu links the player's consolidated views.
+// The avatar menu links the player's consolidated views. Its buttons are all
+// one size, so labels are short and about the same length. icon names one of
+// the menu's icons (Home/Navbar).
 export const playerMenuLinks = [
-  { label: 'My Characters', href: '/dashboard/characters' },
-  { label: 'Settings & Sync', href: '/dashboard/sync' },
-  { label: 'Account & Privacy', href: '/account' },
+  { label: 'Characters', href: '/dashboard/characters', icon: 'characters' },
+  { label: 'Settings', href: '/dashboard/sync', icon: 'settings' },
+  { label: 'Account', href: '/account', icon: 'account' },
 ]
 
 // The avatar menu. With guild features on it also links the player's profile
@@ -73,9 +75,9 @@ export const playerMenuLinks = [
 export function accountMenuLinks(memberGuild, { guildFeatures = false, admin = false } = {}) {
   return [
     ...playerMenuLinks,
-    ...(guildFeatures && memberGuild?.slug ? [{ label: 'My Profile', href: `${guildHref(memberGuild.slug)}/members/me` }] : []),
-    ...(guildFeatures && memberGuild?.slug ? [{ label: memberGuild.name || 'My guild', href: guildHref(memberGuild.slug) }] : []),
-    ...(admin ? [{ label: 'Sync console (admin)', href: '/admin/guildweaver' }] : []),
+    ...(guildFeatures && memberGuild?.slug ? [{ label: 'Profile', href: `${guildHref(memberGuild.slug)}/members/me`, icon: 'profile' }] : []),
+    ...(guildFeatures && memberGuild?.slug ? [{ label: 'My guild', href: guildHref(memberGuild.slug), icon: 'guild' }] : []),
+    ...(admin ? [{ label: 'Console', href: '/admin/guildweaver', icon: 'console' }] : []),
   ]
 }
 
