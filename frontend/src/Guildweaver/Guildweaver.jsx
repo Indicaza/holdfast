@@ -4,7 +4,7 @@ import { useLiveResource } from '../Live/useLiveResource.js'
 import Modal from '../Modal/Modal.jsx'
 import PageShell from '../PageShell/PageShell.jsx'
 import GuildweaverDownload from './GuildweaverDownload.jsx'
-import { guildweaverRepositories } from './downloads.js'
+import GuildweaverShowcase from './GuildweaverShowcase.jsx'
 import './Guildweaver.css'
 
 const fallbackRelease = {
@@ -15,43 +15,8 @@ const fallbackRelease = {
   reportIssue: 'https://github.com/Indicaza/guildweaver-bridge/issues/new/choose',
 }
 
-const syncFacts = [
-  'Character identity, level, class, spec, gear, and supported professions',
-  'Bags, gold, recipes, and gathering, fishing and loot observations',
-  'Local addon data read from WoW SavedVariables',
-]
-
-const authorityFacts = [
-  'Your Battle.net or WoW password',
-  'Your Discord messages or servers',
-  'Protected in-game actions: it only reads what the addon saves',
-]
-
-const detailItems = [
-  {
-    id: 'source',
-    title: 'Open source',
-    body: 'Browse the website, bridge, and addon repositories.',
-  },
-  {
-    id: 'privacy',
-    title: 'What gets synced',
-    body: 'See the data boundary and what Guildweaver cannot access.',
-  },
-  {
-    id: 'architecture',
-    title: 'How it works',
-    body: 'See the path from WoW to the bridge and your dashboard.',
-  },
-  {
-    id: 'verification',
-    title: 'Verify the download',
-    body: 'Release artifacts, public builds, checksums, and alpha status.',
-  },
-]
-
 export default function Guildweaver() {
-  const [activeModal, setActiveModal] = useState(null)
+  const [showVerification, setShowVerification] = useState(false)
   // Release metadata, cached across page changes. The public GitHub edge
   // channel remains a safe fallback.
   const { data: metadata } = useLiveResource('/api/guildweaver/release')
@@ -59,13 +24,19 @@ export default function Guildweaver() {
 
   return (
     <PageShell
-      eyebrow="For every WoW Forever player"
-      title="Guildweaver"
-      intro="Install it once. Guildweaver finds WoW, installs the addon, syncs your telemetry to Guildweaver, and keeps itself updated."
+      title="About Guildweaver"
+      intro="Guildweaver brings your WoW Forever characters and gameplay into a private dashboard. The open-source pipeline starts with a Lua addon, crosses a local Node.js bridge and ends in SQLite-backed APIs for players and market research."
       centered
       className="guildweaver-page"
     >
-      <section className="guildweaver-download-panel">
+      <div className="guildweaver-showcase__actions">
+        <a className="guildweaver-download__primary" href="#install">Get Guildweaver</a>
+        <a className="guildweaver-download__secondary" href="#architecture">Explore the architecture</a>
+      </div>
+
+      <GuildweaverShowcase />
+
+      <section className="guildweaver-download-panel" id="install">
         <p className="guildweaver-release-status"><span aria-hidden="true" />{release.channelLabel} release · Windows · macOS · Linux</p>
         <GuildweaverDownload />
         <div className="guildweaver-download-panel__footer">
@@ -75,7 +46,7 @@ export default function Guildweaver() {
             <button
               className="guildweaver-text-button"
               type="button"
-              onClick={() => setActiveModal('verification')}
+              onClick={() => setShowVerification(true)}
             >
               Guildweaver is currently unsigned alpha software
             </button>
@@ -85,16 +56,15 @@ export default function Guildweaver() {
 
       <section className="guildweaver-section">
         <div className="guildweaver-section__heading">
-          <p>What happens next</p>
-          <h2>Install. Approve. Done.</h2>
+          <h2>Install and connect Guildweaver</h2>
         </div>
 
         <ol className="guildweaver-steps">
           <li>
             <span className="guildweaver-step-number">1</span>
             <div>
-              <strong>Open the installer</strong>
-              <span>Click Install Guildweaver, then open the file your browser downloads.</span>
+              <strong>Download for your platform</strong>
+              <span>Open the Windows or macOS installer. On Linux, choose the package for your CPU and follow the <a href="https://github.com/Indicaza/guildweaver-bridge/blob/main/README.md#linux">manual setup instructions</a>.</span>
             </div>
           </li>
           <li>
@@ -114,107 +84,19 @@ export default function Guildweaver() {
         </ol>
       </section>
 
-      <section className="guildweaver-section">
-        <div className="guildweaver-section__heading">
-          <p>Want more detail?</p>
-          <h2>Everything is inspectable.</h2>
-          <span>You do not need any of this to install Guildweaver. It is here if you want to look deeper.</span>
-        </div>
-
-        <div className="guildweaver-detail-list">
-          {detailItems.map((item) => (
-            <button type="button" key={item.id} onClick={() => setActiveModal(item.id)}>
-              <span>
-                <strong>{item.title}</strong>
-                <small>{item.body}</small>
-              </span>
-              <b aria-hidden="true">→</b>
-            </button>
-          ))}
-        </div>
-      </section>
-
       <nav className="guildweaver-footer-links" aria-label="Guildweaver resources">
         <a href={release.releasePage} target="_blank" rel="noreferrer">Current release ↗</a>
         <a href={release.reportIssue} target="_blank" rel="noreferrer">Report a bug ↗</a>
         <a href="/privacy">Guildweaver privacy</a>
       </nav>
 
-      {activeModal === 'source' ? (
-        <Modal
-          eyebrow="Open source"
-          title="Inspect the whole stack."
-          intro="The website, addon, and bridge are open source."
-          size="wide"
-          onClose={() => setActiveModal(null)}
-        >
-          <div className="guildweaver-modal-repositories">
-            {guildweaverRepositories.map((repository) => (
-              <a href={repository.href} key={repository.href} target="_blank" rel="noreferrer">
-                <strong>{repository.name}</strong>
-                <span>{repository.description}</span>
-                <small>View on GitHub ↗</small>
-              </a>
-            ))}
-          </div>
-        </Modal>
-      ) : null}
-
-      {activeModal === 'privacy' ? (
-        <Modal
-          eyebrow="Data boundary"
-          title="Game facts, not credentials."
-          intro="The addon observes game data. Your dashboard is private to you."
-          size="wide"
-          onClose={() => setActiveModal(null)}
-        >
-          <div className="guildweaver-modal-columns">
-            <section>
-              <p>Can sync</p>
-              <ul>
-                {syncFacts.map((fact) => <li key={fact}>{fact}</li>)}
-              </ul>
-            </section>
-            <section>
-              <p>Cannot access or control</p>
-              <ul>
-                {authorityFacts.map((fact) => <li key={fact}>{fact}</li>)}
-              </ul>
-            </section>
-          </div>
-          <a className="guildweaver-modal-link" href="/privacy">Read Guildweaver privacy policy →</a>
-        </Modal>
-      ) : null}
-
-      {activeModal === 'architecture' ? (
-        <Modal
-          eyebrow="Architecture"
-          title="No black box."
-          intro="The addon observes WoW. The bridge moves supported data over HTTPS. The website displays your synced telemetry."
-          size="wide"
-          onClose={() => setActiveModal(null)}
-        >
-          <div className="guildweaver-architecture__diagram" aria-label="Guildweaver data flow">
-            <span>World of Warcraft</span>
-            <b>↓ SavedVariables</b>
-            <span>Guildweaver Addon</span>
-            <b>↓ Local files</b>
-            <span>Guildweaver Bridge</span>
-            <b>↓ HTTPS</b>
-            <span>Your private dashboard</span>
-            <b>↕</b>
-            <span>Discord</span>
-          </div>
-        </Modal>
-      ) : null}
-
-      {activeModal === 'verification' ? (
+      {showVerification ? (
         <Modal
           eyebrow="Verification"
           title="Trust, but verify."
           intro="Guildweaver is early software. The source, build pipeline, releases, and checksums are public."
           size="wide"
-          onClose={() => setActiveModal(null)}
+          onClose={() => setShowVerification(false)}
         >
           <div className="guildweaver-verification-modal">
             <p>
