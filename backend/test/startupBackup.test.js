@@ -7,6 +7,7 @@ import { DatabaseSync } from "node:sqlite";
 import { LATEST_MIGRATION_VERSION } from "../testSupport/migrationVersions.js";
 
 import {
+  applyMigration,
   guildDatabaseFile,
   migrateGuildDatabase,
   openGuildDatabase,
@@ -14,6 +15,7 @@ import {
 import {
   backupGuildDatabaseBeforeMigrations,
   listStartupBackups,
+  quickCheck,
   requiredBackupBytes,
   startupBackupDirectory,
 } from "../src/Data/startupBackup.js";
@@ -271,5 +273,99 @@ test("development does not create automatic startup snapshots", async () => {
 
     const result = await backupGuildDatabaseBeforeMigrations();
     assert.deepEqual(result, { status: "disabled" });
+  });
+});
+
+// A current database as it was before the given migrations were recorded.
+function forgetMigrations(...versions) {
+  const db = openGuildDatabase();
+  try {
+    db.exec("DROP INDEX IF EXISTS game_loot_observations_world_idx");
+    for (const version of versions) db.prepare("DELETE FROM schema_migrations WHERE version = ?").run(version);
+  } finally {
+    db.close();
+  }
+}
+
+test("a release that only adds indexes takes no snapshot, and one with any other migration does", async () => {
+  await withTemporaryData(async () => {
+    process.env.NODE_ENV = "production";
+    forgetMigrations(31);
+
+    const result = await backupGuildDatabaseBeforeMigrations();
+    assert.deepEqual(result, { status: "index-only", pending: [{ version: 31, name: "world_atlas_index", indexOnly: true }] });
+    assert.deepEqual(await listStartupBackups(), []);
+
+    const db = openGuildDatabase();
+    try {
+      assert.ok(db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'game_loot_observations_world_idx'").get());
+      assert.ok(db.prepare("SELECT 1 FROM schema_migrations WHERE version = 31").get());
+    } finally {
+      db.close();
+    }
+
+    forgetMigrations(26, 31);
+    const mixed = await backupGuildDatabaseBeforeMigrations({ log: {} });
+    assert.equal(mixed.status, "created");
+    assert.deepEqual(mixed.pending.map(({ version }) => version), [26, 31]);
+  });
+});
+
+test("an index-only migration that does anything else is rolled back", () => {
+  const unsafe = {
+    "updates rows": "UPDATE things SET a = 9",
+    "deletes rows": "DELETE FROM things",
+    "adds a table": "CREATE TABLE extra (a)",
+    "adds a column": "ALTER TABLE things ADD COLUMN c",
+    "recreates a table": "DROP TABLE things; CREATE TABLE things (a, b)",
+    "drops an index": "DROP INDEX things_a",
+    "replaces an index": "DROP INDEX things_a; CREATE INDEX things_a ON things(b)",
+    "adds a unique index": "CREATE UNIQUE INDEX things_b ON things(b)",
+    "adds a trigger": "CREATE TRIGGER t AFTER INSERT ON things BEGIN DELETE FROM things; END",
+  };
+  const db = new DatabaseSync(":memory:");
+  try {
+    db.exec(`CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, name TEXT, applied_at TEXT);
+      CREATE TABLE things (a, b); CREATE INDEX things_a ON things(a); INSERT INTO things VALUES (1, 2), (3, 4);`);
+    const state = () => JSON.stringify([
+      db.prepare("SELECT type, name, sql FROM sqlite_master ORDER BY type, name").all(),
+      db.prepare("SELECT * FROM things").all(),
+      db.prepare("SELECT version FROM schema_migrations").all(),
+    ]);
+    const before = state();
+    for (const [label, sql] of Object.entries(unsafe)) {
+      assert.throws(() => applyMigration(db, { version: 1, name: label, indexOnly: true, up: (target) => target.exec(sql) }),
+        /marked indexOnly/, label);
+      assert.equal(state(), before, label);
+    }
+
+    applyMigration(db, { version: 1, name: "plain", indexOnly: true, up: (target) => target.exec("CREATE INDEX things_b ON things(b)") });
+    assert.ok(db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'things_b'").get());
+    assert.equal(db.prepare("SELECT COUNT(*) AS count FROM schema_migrations").get().count, 1);
+  } finally {
+    db.close();
+  }
+});
+
+test("the snapshot logs each stage and repeats it while the check runs", async () => {
+  await withTemporaryData(async () => {
+    process.env.NODE_ENV = "production";
+    seedVersionFiveDatabase();
+    const lines = [];
+    const result = await backupGuildDatabaseBeforeMigrations({ log: { info: (line) => lines.push(JSON.parse(line)) }, progressMs: 1 });
+    assert.equal(result.status, "created");
+    assert.ok(lines.every((line) => line.event === "startup_backup" && line.bytes > 0 && line.elapsedMs >= 0));
+    assert.equal(lines[0].stage, "copying");
+    // Repeats need a free event loop: a check on the main thread logs its stage once.
+    assert.ok(lines.filter((line) => line.stage === "checking").length > 1);
+  });
+});
+
+test("a snapshot check that cannot read the file fails instead of passing", async () => {
+  await withTemporaryData(async (directory) => {
+    const file = path.join(directory, "broken.sqlite");
+    await writeFile(file, "this is not sqlite".repeat(100));
+    await assert.rejects(() => quickCheck(file), /not a database/);
+    await assert.rejects(() => quickCheck(path.join(directory, "missing.sqlite")));
   });
 });

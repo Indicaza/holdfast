@@ -878,20 +878,49 @@ function runMigrations(db, { throughVersion = Infinity } = {}) {
       continue;
     }
 
-    db.exec("BEGIN IMMEDIATE");
+    applyMigration(db, migration);
+  }
+}
 
-    try {
-      migration.up(db);
-      db
-        .prepare(
-          "INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)",
-        )
-        .run(migration.version, migration.name, new Date().toISOString());
-      db.exec("COMMIT");
-    } catch (error) {
-      db.exec("ROLLBACK");
-      throw error;
-    }
+// Applies one migration and records it, or rolls both back.
+export function applyMigration(db, migration) {
+  db.exec("BEGIN IMMEDIATE");
+
+  try {
+    if (migration.indexOnly) runIndexOnly(db, migration);
+    else migration.up(db);
+    db
+      .prepare(
+        "INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)",
+      )
+      .run(migration.version, migration.name, new Date().toISOString());
+    db.exec("COMMIT");
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
+}
+
+// An `indexOnly` migration runs without a pre-migration snapshot
+// (startupBackup.js), so it may only add ordinary indexes: changing a row, a
+// table or an existing index, or adding a unique index, throws and is rolled
+// back. rootpage catches a table dropped and recreated with the same SQL.
+function runIndexOnly(db, migration) {
+  const schema = () => new Map(db
+    .prepare("SELECT type, name, tbl_name, rootpage, sql FROM sqlite_master").all()
+    .map((entry) => [`${entry.type}:${entry.name}`, entry]));
+  const changes = () => db.prepare("SELECT total_changes() AS count").get().count;
+
+  const before = schema();
+  const changesBefore = changes();
+  migration.up(db);
+  const after = schema();
+
+  const kept = [...before].every(([key, entry]) => JSON.stringify(after.get(key)) === JSON.stringify(entry));
+  const addsOnlyIndexes = [...after].every(([key, entry]) => before.has(key)
+    || (entry.type === "index" && !/^CREATE\s+UNIQUE\b/i.test(entry.sql || "")));
+  if (!kept || !addsOnlyIndexes || changes() !== changesBefore) {
+    throw new Error(`Migration ${migration.version} (${migration.name}) is marked indexOnly but does more than add non-unique indexes`);
   }
 }
 
@@ -908,7 +937,7 @@ export function pendingGuildMigrations(db) {
   );
   return migrations
     .filter((migration) => !applied.has(migration.version))
-    .map(({ version, name }) => ({ version, name }));
+    .map(({ version, name, indexOnly }) => ({ version, name, ...(indexOnly ? { indexOnly } : {}) }));
 }
 
 export function guildDatabaseFile() {

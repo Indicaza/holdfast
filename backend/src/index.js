@@ -126,6 +126,8 @@ try {
     for (const failed of startupBackup.pruned?.failed || []) console.error(`Could not remove old startup snapshot ${failed.name}: ${failed.error}`);
   } else if (startupBackup.status === "reused") {
     console.log(`Reusing unchanged pre-migration snapshot ${startupBackup.file}`);
+  } else if (startupBackup.status === "index-only") {
+    console.log("Pending migrations only add indexes: no pre-migration snapshot needed");
   } else if (startupBackup.status === "skipped-by-operator") {
     console.warn("MIGRATION_BACKUP=skip: applying migrations without a local pre-migration snapshot");
   }

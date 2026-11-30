@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rename, rm, stat, statfs, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { Worker } from "node:worker_threads";
 import { backup, DatabaseSync } from "node:sqlite";
 
 import { recipeStoreConversion } from "../Character/recipeStore.js";
@@ -10,7 +11,9 @@ import { runtimeDataDirectory } from "./runtimeData.js";
 // Pre-migration safety snapshots on the application disk.
 //
 // A snapshot is taken only when this release has migrations to apply: an
-// ordinary restart copies nothing. Each snapshot is verified before it is
+// ordinary restart copies nothing. Neither does a release whose pending
+// migrations are all `indexOnly`, which the migration runner enforces
+// (runIndexOnly in database.js). Each snapshot is verified before it is
 // trusted and is described by a sidecar JSON file (schema versions, source
 // file identity, size). A restart that finds the newest snapshot still
 // matching the unchanged database reuses it instead of copying again, so a
@@ -55,13 +58,31 @@ async function sourceIdentity(file) {
   return { bytes: stats.size, mtimeMs: Math.trunc(stats.mtimeMs) };
 }
 
-function quickCheck(file) {
-  const db = new DatabaseSync(file, { readOnly: true });
-  try {
-    return db.prepare("PRAGMA quick_check").get()?.quick_check;
-  } finally {
-    db.close();
-  }
+// In a worker thread, so the server still answers health checks while the
+// whole snapshot is read. SQLite cannot be interrupted there, so a process
+// told to stop still waits for the check (or the platform's kill). Anything
+// but a result is a failure.
+export function quickCheck(file) {
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(new URL("./startupBackupCheckWorker.js", import.meta.url), { workerData: { file } });
+    worker.once("message", ({ integrity }) => resolve(integrity));
+    worker.once("error", reject);
+    worker.once("exit", (code) => reject(new Error(`snapshot check exited with ${code} before a result`)));
+  });
+}
+
+// Logs each stage as it starts, then regularly until stopped, so a long
+// snapshot does not look like a stuck deploy.
+function startProgress({ bytes, log, intervalMs }) {
+  const startedAt = Date.now();
+  let stage;
+  const report = () => log.info?.(JSON.stringify({ event: "startup_backup", stage, bytes, elapsedMs: Date.now() - startedAt }));
+  const timer = setInterval(report, intervalMs);
+  timer.unref?.();
+  return {
+    stage(next) { stage = next; report(); },
+    stop() { clearInterval(timer); },
+  };
 }
 
 export function startupBackupDirectory() {
@@ -153,6 +174,8 @@ export async function backupGuildDatabaseBeforeMigrations({
   keep,
   statfsImpl = statfs,
   removeImpl = rm,
+  log = console,
+  progressMs = 30_000,
 } = {}) {
   if (env.NODE_ENV !== "production") {
     return { status: "disabled" };
@@ -177,6 +200,9 @@ export async function backupGuildDatabaseBeforeMigrations({
     ];
     if (!pending.length) {
       return { status: "not-needed", pending: [] };
+    }
+    if (pending.every((change) => change.indexOnly)) {
+      return { status: "index-only", pending };
     }
     fromVersion = Number(sourceDb.prepare("SELECT MAX(version) AS version FROM schema_migrations").get()?.version ?? 0);
   } catch (error) {
@@ -225,9 +251,12 @@ export async function backupGuildDatabaseBeforeMigrations({
     const destination = path.join(directory, name);
     const partial = `${destination}${PARTIAL_SUFFIX}`;
     const startedAt = Date.now();
+    const progress = startProgress({ bytes: identity.bytes, log, intervalMs: progressMs });
     try {
+      progress.stage("copying");
       await backup(sourceDb, partial);
-      const integrity = quickCheck(partial);
+      progress.stage("checking");
+      const integrity = await quickCheck(partial);
       if (integrity !== "ok") {
         throw new Error(
           `Refusing startup migration because the existing Holdfast database failed quick_check: ${integrity || "unknown"}`,
@@ -237,6 +266,8 @@ export async function backupGuildDatabaseBeforeMigrations({
     } catch (error) {
       await rm(partial, { force: true });
       throw error;
+    } finally {
+      progress.stop();
     }
     const bytes = await fileBytes(destination);
     await writeFile(sidecarPath(destination), `${JSON.stringify({
