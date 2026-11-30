@@ -92,7 +92,7 @@ function ItemFacts({ data, scope }) {
       </> : null}
       {locations.length ? <details className="catalog-locations"><summary>Approximate map locations ({locations.length})</summary><ul>{locations.map((point, index) =>
         <li key={index}>Map {point.mapId}: {(point.x * 100).toFixed(0)}, {(point.y * 100).toFixed(0)} · Player position at {point.positionKind === 'player_at_loot' ? 'looting' : 'gathering'}</li>)}</ul>
-        <p>Each point covers 2% of the map and requires at least three contributors. It is an approximate player location.</p>
+        <p>Each point covers 2% of the map. Creatures and open water require at least three contributors. It is an approximate player location.</p>
       </details> : null}
     </section>
     <div className="catalog-recipe-columns">

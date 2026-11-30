@@ -1,7 +1,7 @@
 import { withGuildDatabase } from "../Data/database.js";
 import { referenceItemFacts, referenceSourcesOf } from "../Atlas/referenceLoot.js";
 import { pick } from "../PublicApi/publicApi.js";
-import { gameInteger, gameText, publicItemDefinition } from "./publicGameDataModel.js";
+import { gameInteger, gameText, publicItemDefinition, publishableSql } from "./publicGameDataModel.js";
 
 function itemFromRow(row) {
   let detail;
@@ -79,7 +79,7 @@ function locationsForItem(db, itemId, gameBuild, locale) {
     FROM game_loot_outputs out JOIN game_loot_observations o ON o.id = out.observation_id
     WHERE out.item_id = ? AND o.game_build = ? AND o.locale = ? AND o.map_id IS NOT NULL AND o.x IS NOT NULL AND o.y IS NOT NULL
     GROUP BY o.activity, o.discipline, o.source_kind, o.source_id, o.instance_id, o.difficulty_id, o.map_id, o.position_kind, cellX, cellY
-    HAVING COUNT(DISTINCT o.contributor_key) >= 3
+    HAVING ${publishableSql("o")}
     ORDER BY COUNT(*) DESC, mapId, cellX, cellY LIMIT 100`).all(itemId, gameBuild, locale)
     .map(({ cellX, cellY, ...row }) => ({ ...row, x: (cellX + 0.5) / 50, y: (cellY + 0.5) / 50, cellSize: 0.02, coordinateSystem: "ui_map_normalized" }));
 }

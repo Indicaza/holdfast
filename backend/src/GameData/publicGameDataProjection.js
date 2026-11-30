@@ -39,6 +39,9 @@ function insertLoot(db, observation, outputs) {
   const point = position(observation.location);
   const source = observation.source;
   const instance = observation.instance || {};
+  const mapId = gameInteger(observation.location?.mapId, 1);
+  const zone = gameText(observation.location?.zone);
+  const positionKind = observation.location?.positionKind === "player_at_loot" ? "player_at_loot" : "player_at_cast";
   db.prepare(`INSERT INTO game_loot_observations
     (observation_key, contributor_key, game_build, locale, activity, discipline, source_kind, source_id,
       source_name, instance_id, instance_name, difficulty_id, map_id, zone, x, y, position_kind, captured_at)
@@ -48,8 +51,15 @@ function insertLoot(db, observation, outputs) {
   `).run(observation.key, observation.contributor, observation.gameBuild, observation.locale, observation.activity,
     observation.discipline, source.kind, gameInteger(source.id, 1), gameText(source.name),
     gameInteger(instance.instanceId, 1), gameText(instance.name), gameInteger(instance.difficultyId),
-    gameInteger(observation.location?.mapId, 1), gameText(observation.location?.zone), point.x, point.y,
-    observation.location?.positionKind === "player_at_loot" ? "player_at_loot" : "player_at_cast", observation.capturedAt);
+    mapId, zone, point.x, point.y, positionKind, observation.capturedAt);
+  // A position the first report could not read. Only the same contributor can
+  // add it: another player's position under this contributor's key would count
+  // one person twice toward MIN_CONTRIBUTORS.
+  if (point.x !== null && point.y !== null) {
+    db.prepare(`UPDATE game_loot_observations SET map_id = ?, zone = ?, x = ?, y = ?, position_kind = ?
+      WHERE observation_key = ? AND contributor_key = ? AND (x IS NULL OR y IS NULL)
+    `).run(mapId, zone, point.x, point.y, positionKind, observation.key, observation.contributor);
+  }
   const row = db.prepare("SELECT id FROM game_loot_observations WHERE observation_key = ?").get(observation.key);
   // Items this observation had not reported before: a corpse looted twice
   // (or resent) is one sighting of each item, for anything that counts them.

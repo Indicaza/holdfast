@@ -1,3 +1,14 @@
+// The public map reads the newest observations of each discipline. With this
+// it can do so without reading every combat or dungeon row in between.
+export const worldAtlasIndexMigration = {
+  version: 31,
+  name: "world_atlas_index",
+  up(db) {
+    db.exec(`CREATE INDEX IF NOT EXISTS game_loot_observations_world_idx
+      ON game_loot_observations(discipline, id) WHERE instance_id IS NULL`);
+  },
+};
+
 export const publicGameDataMigration = {
   version: 11,
   name: "public_game_facts_and_mob_loot",

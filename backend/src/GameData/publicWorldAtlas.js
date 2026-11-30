@@ -4,14 +4,14 @@ import { withGuildDatabase } from "../Data/database.js";
 import { economicSourceKey, slug } from "../Economy/economicObservationModel.js";
 import { observedRate } from "../Economy/farmingStatistics.js";
 import { publicRead, textInput } from "../PublicApi/publicApi.js";
-import { gameInteger, gameText } from "./publicGameDataModel.js";
+import { gameInteger, gameText, publishableSql } from "./publicGameDataModel.js";
 
+// Observations read per request, shared evenly by the disciplines it covers.
 const SAMPLE_LIMIT = 25000;
-const SOURCE_LIMIT = 150;
-const POINT_LIMIT = 2500;
+const SOURCE_LIMIT = 300;
+const POINT_LIMIT = 5000;
 const OUTPUT_LIMIT = 100;
 const GRID = 50;
-const MIN_CONTRIBUTORS = 3;
 const SOURCE_KINDS = {
   herbalism: ["herb-node"],
   mining: ["ore-vein"],
@@ -23,38 +23,84 @@ const DISCIPLINES = Object.keys(SOURCE_KINDS);
 const sourcePattern = /^[a-z0-9-]+(?::[a-z0-9-]+){2,3}$/;
 const configured = new WeakSet();
 
+function worldSourceKey(activity, discipline, kind, id, rawName, mapId, rawZone) {
+  if (!Object.hasOwn(SOURCE_KINDS, discipline) || !SOURCE_KINDS[discipline].includes(kind)) return null;
+  if (discipline === "loot") return activity === "corpse_loot" && id > 0 ? `loot:creature:npc-${id}` : null;
+  const name = gameText(rawName);
+  if (!name && !id && kind !== "fishing-water") return null;
+  return economicSourceKey({ discipline, kind, name, objectId: id, npcId: discipline === "skinning" ? id : null, mapId, zone: gameText(rawZone) });
+}
+
+// Thousands of observations share each key, and it is slow to build.
+const SOURCE_KEY_CACHE_LIMIT = 10000;
+const sourceKeyCache = new Map();
+
+function cachedWorldSourceKey(...identity) {
+  const cacheKey = identity.join("\u0000");
+  let key = sourceKeyCache.get(cacheKey);
+  if (key === undefined) {
+    key = worldSourceKey(...identity);
+    if (sourceKeyCache.size >= SOURCE_KEY_CACHE_LIMIT) sourceKeyCache.clear();
+    sourceKeyCache.set(cacheKey, key);
+  }
+  return key;
+}
+
 function connection(db) {
   if (configured.has(db)) return;
-  db.function("world_atlas_source", { deterministic: true }, (activity, discipline, kind, id, rawName, mapId, rawZone) => {
-    const name = gameText(rawName);
-    const zone = gameText(rawZone);
-    if (!Object.hasOwn(SOURCE_KINDS, discipline) || !SOURCE_KINDS[discipline].includes(kind)) return null;
-    if (discipline === "loot") return activity === "corpse_loot" && id > 0 ? `loot:creature:npc-${id}` : null;
-    if (!name && !id && kind !== "fishing-water") return null;
-    return economicSourceKey({ discipline, kind, name, objectId: id, npcId: discipline === "skinning" ? id : null, mapId, zone });
-  });
+  // SQLite needs the argument count, which a rest parameter does not give.
+  db.function("world_atlas_source", { deterministic: true }, (activity, discipline, kind, id, name, mapId, zone) =>
+    cachedWorldSourceKey(activity, discipline, kind, id, name, mapId, zone));
   db.function("world_atlas_item_slug", { deterministic: true }, (name) => slug(gameText(name)));
   configured.add(db);
 }
 
-// Sample the public game-fact projection by row ID before filtering. This
-// bounds work even for a world-wide query or a source with no observations.
-const SAMPLE = `
-  WITH sample AS MATERIALIZED (
-    SELECT id, contributor_key, game_build, locale, activity, discipline, source_kind, source_id,
-      source_name, map_id, x, y, position_kind, zone, instance_id, difficulty_id
-    FROM game_loot_observations ORDER BY id DESC LIMIT ${SAMPLE_LIMIT}
-  ), world AS MATERIALIZED (
-    SELECT s.*, world_atlas_source(activity, discipline, source_kind, source_id, source_name, map_id, zone) AS source_key
-    FROM sample s WHERE instance_id IS NULL AND discipline IN (${DISCIPLINES.map((discipline) => `'${discipline}'`).join(', ')})
-  )
-`;
+// The disciplines a request can have results in.
+function requestedDisciplines(discipline, sourceKeys) {
+  if (discipline) return [discipline];
+  const fromSources = DISCIPLINES.filter((entry) => sourceKeys.some((key) => key.startsWith(`${entry}:`)));
+  return fromSources.length ? fromSources : DISCIPLINES;
+}
+
+const sampleLimit = (disciplines) => Math.floor(SAMPLE_LIMIT / disciplines.length);
+
+// The newest open-world observations of each discipline, read through
+// game_loot_observations_world_idx. This bounds the work of any request, and
+// keeps one busy discipline (creature loot, above all) or dungeon runs from
+// using up another's share. Disciplines are ours, never request text.
+//
+// A herb or vein reported without its name joins the named one with the same
+// object, as it does on the signed-in map.
+function sampleSql(disciplines) {
+  const newest = disciplines.map((discipline) => `SELECT * FROM (
+      SELECT id, contributor_key, game_build, locale, activity, discipline, source_kind, source_id,
+        source_name, map_id, x, y, position_kind, zone, difficulty_id
+      FROM game_loot_observations WHERE discipline = '${discipline}' AND instance_id IS NULL
+      ORDER BY id DESC LIMIT ${sampleLimit(disciplines)}
+    )`);
+  return `
+    WITH sample AS MATERIALIZED (${newest.join(" UNION ALL ")}),
+    object_names AS MATERIALIZED (
+      SELECT source_kind AS kind, source_id AS objectId, locale AS nameLocale, MAX(source_name) AS objectName
+      FROM sample WHERE source_kind IN ('herb-node', 'ore-vein') AND source_id > 0 AND source_name <> ''
+      GROUP BY source_kind, source_id, locale
+    ), named AS (
+      SELECT id, contributor_key, game_build, locale, activity, discipline, source_kind, source_id,
+        COALESCE(NULLIF(source_name, ''), objectName, '') AS source_name, map_id, x, y, position_kind, zone, difficulty_id
+      FROM sample LEFT JOIN object_names
+        ON source_name = '' AND kind = source_kind AND objectId = source_id AND nameLocale = locale
+    ), world AS MATERIALIZED (
+      SELECT named.*, world_atlas_source(activity, discipline, source_kind, source_id, source_name, map_id, zone) AS source_key
+      FROM named
+    )
+  `;
+}
 
 const NAMES = `
   SELECT source_key, MAX(source_name) AS name
   FROM (
     SELECT source_key, source_name FROM scoped WHERE source_name <> ''
-    GROUP BY source_key, source_name HAVING COUNT(DISTINCT contributor_key) >= ${MIN_CONTRIBUTORS}
+    GROUP BY source_key, source_name HAVING ${publishableSql("scoped")}
   ) GROUP BY source_key
 `;
 
@@ -98,33 +144,52 @@ function readMap({ discipline, source, item, q }) {
       ))`);
       params.push(q, q);
     }
-    const scoped = `${SAMPLE}, scoped AS MATERIALIZED (SELECT * FROM world WHERE ${clauses.join(" AND ")})`;
-    const rows = db.prepare(`${scoped}, names AS (${NAMES}), sources AS (
+    const disciplines = requestedDisciplines(discipline, source);
+    const scoped = `${sampleSql(disciplines)}, scoped AS MATERIALIZED (SELECT * FROM world WHERE ${clauses.join(" AND ")})`;
+    // Sources and their cells come from one statement, so the sample is read
+    // once. Every discipline's busiest sources come first, then their next
+    // ones, so the many creatures never crowd out herbs and veins. Likewise
+    // every source's busiest cells, so a common resource never uses up a rare
+    // one's.
+    const rows = db.prepare(`${scoped}, names AS (${NAMES}), publishable AS (
       SELECT source_key, MAX(discipline) AS discipline, MAX(source_id) AS sourceId, COUNT(*) AS observations
-      FROM scoped GROUP BY source_key HAVING COUNT(DISTINCT contributor_key) >= ${MIN_CONTRIBUTORS}
-      ORDER BY observations DESC, source_key LIMIT ${SOURCE_LIMIT + 1}
-    )
-      SELECT s.source_key AS sourceKey, s.discipline, s.sourceId, s.observations, names.name
-      FROM sources s LEFT JOIN names ON names.source_key = s.source_key
-      ORDER BY s.observations DESC, s.source_key
-    `).all(...params);
-    const sources = rows.slice(0, SOURCE_LIMIT).map(({ sourceId, ...row }) => ({
-      ...row, name: gameText(row.name) || (row.discipline === "loot" ? `Creature ${sourceId}` : "Unknown resource"), zones: 0, icon: null,
-    }));
-    const points = sources.length ? db.prepare(`${scoped}
-      SELECT source_key AS sourceKey, map_id AS mapId, position_kind,
+      FROM scoped GROUP BY source_key HAVING ${publishableSql("scoped")}
+    ), ranked AS (
+      SELECT *, ROW_NUMBER() OVER (PARTITION BY discipline ORDER BY observations DESC, source_key) AS disciplineRank FROM publishable
+    ), sources AS MATERIALIZED (
+      SELECT *, ROW_NUMBER() OVER (ORDER BY disciplineRank, observations DESC, source_key) AS position
+      FROM ranked ORDER BY position LIMIT ${SOURCE_LIMIT + 1}
+    ), cells AS (
+      SELECT source_key, map_id, position_kind, difficulty_id,
         MIN(${GRID - 1}, CAST(x * ${GRID} AS INTEGER)) AS cellX,
         MIN(${GRID - 1}, CAST(y * ${GRID} AS INTEGER)) AS cellY, zone, COUNT(*) AS observations
-      FROM scoped WHERE source_key IN (${sources.map(() => "?").join(",")})
+      FROM scoped WHERE source_key IN (SELECT source_key FROM sources WHERE position <= ${SOURCE_LIMIT})
         AND map_id > 0 AND x BETWEEN 0 AND 1 AND y BETWEEN 0 AND 1
       GROUP BY source_key, map_id, position_kind, difficulty_id, cellX, cellY, zone
-      HAVING COUNT(DISTINCT contributor_key) >= ${MIN_CONTRIBUTORS}
-      ORDER BY observations DESC, mapId, sourceKey, cellX, cellY, position_kind, difficulty_id, zone LIMIT ${POINT_LIMIT + 1}
-    `).all(...params, ...sources.map(({ sourceKey }) => sourceKey)) : [];
+      HAVING ${publishableSql("scoped")}
+    ), ranked_cells AS (
+      SELECT *, ROW_NUMBER() OVER (PARTITION BY source_key
+        ORDER BY observations DESC, map_id, cellX, cellY, position_kind, difficulty_id, zone) AS sourceRank FROM cells
+    ), points AS (
+      SELECT * FROM ranked_cells ORDER BY sourceRank, observations DESC, source_key LIMIT ${POINT_LIMIT + 1}
+    )
+      SELECT 'source' AS kind, position, sources.source_key AS sourceKey, observations, discipline, sourceId, name,
+        NULL AS mapId, NULL AS cellX, NULL AS cellY, NULL AS zone
+      FROM sources LEFT JOIN names ON names.source_key = sources.source_key
+      UNION ALL
+      SELECT 'point', ROW_NUMBER() OVER (ORDER BY sourceRank, observations DESC, source_key), source_key, observations, NULL, NULL, NULL, map_id, cellX, cellY, zone FROM points
+    `).all(...params);
+    const sourceRows = rows.filter((row) => row.kind === "source");
+    const pointRows = rows.filter((row) => row.kind === "point");
+    const points = pointRows.filter((row) => row.position <= POINT_LIMIT);
+    const sources = sourceRows.filter((row) => row.position <= SOURCE_LIMIT).map(({ sourceKey, discipline: sourceDiscipline, observations, sourceId, name }) => ({
+      sourceKey, discipline: sourceDiscipline, observations,
+      name: gameText(name) || (sourceDiscipline === "loot" ? `Creature ${sourceId}` : "Unknown resource"), zones: 0, icon: null,
+    })).sort((left, right) => right.observations - left.observations || (left.sourceKey < right.sourceKey ? -1 : 1));
     const zones = new Map();
     const sourceZones = new Map(sources.map((entry) => [entry.sourceKey, new Set()]));
     const publishedPoints = new Map();
-    for (const { sourceKey, mapId, cellX, cellY, zone, observations } of points.slice(0, POINT_LIMIT)) {
+    for (const { sourceKey, mapId, cellX, cellY, zone, observations } of points) {
       const zoneEntry = zones.get(mapId) || { mapId, zone: gameText(zone) || null, observations: 0, sources: new Set() };
       zoneEntry.observations += observations;
       zoneEntry.sources.add(sourceKey);
@@ -138,7 +203,7 @@ function readMap({ discipline, source, item, q }) {
     for (const entry of sources) entry.zones = sourceZones.get(entry.sourceKey).size;
     return {
       schemaVersion: 1, coordinateSystem: "ui_map_normalized", grid: 1 / GRID,
-      truncated: rows.length > SOURCE_LIMIT || points.length > POINT_LIMIT,
+      truncated: sourceRows.length > SOURCE_LIMIT || pointRows.length > POINT_LIMIT,
       zones: [...zones.values()].map((zone) => ({ ...zone, sources: zone.sources.size })),
       sources, points: [...publishedPoints.values()],
     };
@@ -148,14 +213,14 @@ function readMap({ discipline, source, item, q }) {
 function readSource({ key, map }) {
   return withGuildDatabase((db) => {
     connection(db);
-    const scoped = `${SAMPLE}, scoped AS MATERIALIZED (
+    const scoped = `${sampleSql(requestedDisciplines("", [key]))}, scoped AS MATERIALIZED (
       SELECT * FROM world WHERE source_key = ? AND (? IS NULL OR map_id = ?)
     )`;
     const params = [key, map, map];
     const summary = db.prepare(`${scoped}
       SELECT COUNT(*) AS observations, (SELECT name FROM (${NAMES})) AS name, MAX(source_id) AS sourceId,
         MAX(discipline) AS discipline, MAX(source_kind) AS kind FROM scoped
-      HAVING COUNT(DISTINCT contributor_key) >= ${MIN_CONTRIBUTORS}
+      HAVING ${publishableSql("scoped")}
     `).get(...params);
     if (!summary) return null;
     const rows = db.prepare(`${scoped}
@@ -163,7 +228,7 @@ function readSource({ key, map }) {
         MAX(i.icon_file_id) AS iconFileDataId, COUNT(*) AS drops, SUM(out.quantity) AS quantity
       FROM scoped JOIN game_loot_outputs out ON out.observation_id = scoped.id
       LEFT JOIN public_game_items i ON i.item_id = out.item_id AND i.game_build = scoped.game_build AND i.locale = scoped.locale
-      GROUP BY out.item_id HAVING COUNT(DISTINCT scoped.contributor_key) >= ${MIN_CONTRIBUTORS}
+      GROUP BY out.item_id HAVING ${publishableSql("scoped")}
       ORDER BY drops DESC, out.item_id LIMIT ${OUTPUT_LIMIT + 1}
     `).all(...params);
     const dropRatesAvailable = summary.discipline !== "loot";

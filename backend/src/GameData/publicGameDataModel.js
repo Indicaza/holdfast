@@ -1,5 +1,19 @@
 import { gameBuildKey } from "./gameDataCatalog.js";
 
+// Resources found at their own fixed spots. Where one is says nothing about
+// who found it, so one report is enough to publish its location. Creatures and
+// open water are recorded where the player stood: one player's reports would
+// trace their movements, so those need several contributors.
+export const FIXED_RESOURCE_KINDS = Object.freeze(["herb-node", "ore-vein", "fishing-pool"]);
+export const MIN_CONTRIBUTORS = 3;
+
+// The HAVING condition for publishing a group of game_loot_observations rows,
+// under the alias or table name `rows`. Each group must be of one source kind.
+export function publishableSql(rows) {
+  const fixedKinds = FIXED_RESOURCE_KINDS.map((kind) => `'${kind}'`).join(", ");
+  return `(MAX(${rows}.source_kind) IN (${fixedKinds}) OR COUNT(DISTINCT ${rows}.contributor_key) >= ${MIN_CONTRIBUTORS})`;
+}
+
 export function gameText(value, limit = 160) {
   if (typeof value !== "string") return "";
   if (/\|H(?!item:|spell:)/.test(value) || /(?:Player|Creature|GameObject)-\d|\b(?:crafted|created|made) by\b/i.test(value)) return "";

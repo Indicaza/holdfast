@@ -12,7 +12,7 @@ import { economicObservationMigration } from "../Economy/economicObservationMigr
 import { farmingSessionMigration } from "../Economy/farmingSessionMigration.js";
 import { dungeonRunMigration, dungeonRunV2Migration, dungeonTimerMigration } from "../Dungeon/dungeonRunMigration.js";
 import { marketBoundedStorageMigration, marketCatalogMigration, marketDepthMigration, marketItemLookupMigration, marketMigration, marketReliabilityMigration } from "../Market/marketMigration.js";
-import { publicGameDataMigration } from "../GameData/publicGameDataMigration.js";
+import { publicGameDataMigration, worldAtlasIndexMigration } from "../GameData/publicGameDataMigration.js";
 import { guildweaverTablesMigration } from "./guildweaverTablesMigration.js";
 import { guildDirectoryMigration } from "../Guild/Directory/guildDirectoryMigration.js";
 import { guildScopedOperationsMigration } from "./guildScopedOperationsMigration.js";
@@ -842,6 +842,7 @@ const migrations = [
   atlasEditorialMigration,
   // Versions 27-30, reserved for the archive lifecycle (src/Archive/migrations).
   ...archiveMigrations,
+  worldAtlasIndexMigration,
 ];
 
 function configureDatabase(db) {
