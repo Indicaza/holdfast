@@ -27,6 +27,8 @@ import {
   projectTelemetrySnapshotInDatabase,
 } from "./telemetryProjection.js";
 
+const MAX_PROFILE_PROFESSIONS = 6;
+
 function text(value, maxLength) {
   return String(value || "").trim().slice(0, maxLength);
 }
@@ -53,7 +55,7 @@ function professionNames(value) {
     if (!name || seen.has(name.toLowerCase())) continue;
     seen.add(name.toLowerCase());
     names.push(name);
-    if (names.length >= 6) break;
+    if (names.length >= MAX_PROFILE_PROFESSIONS) break;
   }
 
   return names;
@@ -66,8 +68,8 @@ function preferredCharacterId(snapshot) {
   const guid = text(snapshot?.guid, 96);
   if (guid) return guid;
 
-  const key = text(snapshot?.characterKey, 160);
-  if (key) return `guildweaver:${key}`;
+  const characterKey = text(snapshot?.characterKey, 160);
+  if (characterKey) return `guildweaver:${characterKey}`;
 
   return "";
 }
@@ -94,32 +96,32 @@ function parsePayload(value) {
   }
 }
 
-function projectionState(db, characterId) {
+function readProjectionState(db, characterId) {
   return db
     .prepare(`
-      SELECT t.latest_snapshot_id, t.last_seen_at, s.payload_json
-      FROM telemetry_characters t
-      LEFT JOIN character_snapshots s ON s.id = t.latest_snapshot_id
-      WHERE t.character_id = ?
+      SELECT projection.latest_snapshot_id, projection.last_seen_at, snapshots.payload_json
+      FROM telemetry_characters projection
+      LEFT JOIN character_snapshots snapshots ON snapshots.id = projection.latest_snapshot_id
+      WHERE projection.character_id = ?
       LIMIT 1
     `)
     .get(characterId);
 }
 
-function duplicateSnapshot(db, characterId, capturedAt, payload) {
+function findDuplicateSnapshot(db, characterId, capturedAt, payload) {
   return db
     .prepare(`
-      SELECT s.id, s.captured_at, i.received_at, i.bridge_revision
-      FROM character_snapshots s
-      LEFT JOIN character_snapshot_ingests i ON i.snapshot_id = s.id
-      WHERE s.character_id = ? AND s.captured_at = ? AND s.payload_json = ?
-      ORDER BY s.id DESC
+      SELECT snapshots.id, snapshots.captured_at, ingests.received_at, ingests.bridge_revision
+      FROM character_snapshots snapshots
+      LEFT JOIN character_snapshot_ingests ingests ON ingests.snapshot_id = snapshots.id
+      WHERE snapshots.character_id = ? AND snapshots.captured_at = ? AND snapshots.payload_json = ?
+      ORDER BY snapshots.id DESC
       LIMIT 1
     `)
     .get(characterId, capturedAt, JSON.stringify(payload ?? {}));
 }
 
-function storedDuplicate(duplicate, characterId, source, payload) {
+function snapshotFromDuplicate(duplicate, characterId, source, payload) {
   return {
     id: Number(duplicate.id),
     characterId,
@@ -198,7 +200,7 @@ export async function syncGuildweaverCharacter({
     const rawCharacterId = text(snapshot?.characterId, 200);
     const realm = text(snapshot?.realm ?? snapshot?.realmName, 120);
     const region = text(snapshot?.region, 32);
-    let existing = resolveGuildweaverCharacterIdentityInDatabase({
+    const existingCharacter = resolveGuildweaverCharacterIdentityInDatabase({
       db,
       memberId: normalizedMemberId,
       deviceId,
@@ -221,22 +223,30 @@ export async function syncGuildweaverCharacter({
         )
         .get(normalizedMemberId)?.sort_order || 0,
     );
-    const characterId = existing?.id || realmCharacterIdInDatabase(db, normalizedMemberId, preferredId, { realm, region });
+    const characterId = existingCharacter?.id || realmCharacterIdInDatabase(db, normalizedMemberId, preferredId, { realm, region });
     if (!characterId) {
       return { status: "invalid", character: null, snapshot: null };
     }
 
-    const isMain = existing ? Boolean(existing.is_main) : existingCount === 0;
-    const sortOrder = existing ? Number(existing.sort_order) : nextSortOrder;
-    const captured = snapshotCapturedAt(snapshot);
-    const currentProjection = existing ? projectionState(db, characterId) : null;
+    const isMain = existingCharacter ? Boolean(existingCharacter.is_main) : existingCount === 0;
+    const sortOrder = existingCharacter ? Number(existingCharacter.sort_order) : nextSortOrder;
+    const capturedAt = snapshotCapturedAt(snapshot);
+    const readModelUpdate = {
+      characterId,
+      memberId: normalizedMemberId,
+      rawCharacterId,
+      snapshot,
+      capturedAt,
+      receivedAt,
+    };
+    const currentProjection = existingCharacter ? readProjectionState(db, characterId) : null;
 
-    if (existing && currentProjection?.last_seen_at && isOlderSnapshot(captured, currentProjection.last_seen_at)) {
+    if (existingCharacter && currentProjection?.last_seen_at && isOlderSnapshot(capturedAt, currentProjection.last_seen_at)) {
       const staleSnapshot = recordCharacterSnapshotInDatabase({
         db,
         characterId,
         source,
-        capturedAt: captured,
+        capturedAt,
         receivedAt,
         deviceId,
         bridgeRevision,
@@ -255,7 +265,7 @@ export async function syncGuildweaverCharacter({
         region,
         observedAt: receivedAt,
       });
-      const changedSections = projectReadModel(db, { characterId, memberId: normalizedMemberId, rawCharacterId, snapshot, capturedAt: captured, receivedAt });
+      const changedSections = projectReadModel(db, readModelUpdate);
 
       return {
         status: "stale",
@@ -267,8 +277,8 @@ export async function syncGuildweaverCharacter({
     }
 
     const previousPayload = parsePayload(currentProjection?.payload_json);
-    const merged = mergeCharacterSnapshot(previousPayload, snapshot);
-    const materializedSnapshot = merged.snapshot;
+    const mergeResult = mergeCharacterSnapshot(previousPayload, snapshot);
+    const materializedSnapshot = mergeResult.snapshot;
     const names = characterNames(materializedSnapshot);
     const name = names.fullName || incomingName;
     const race = text(materializedSnapshot?.race?.name ?? materializedSnapshot?.race, 32);
@@ -320,26 +330,26 @@ export async function syncGuildweaverCharacter({
       observedAt: receivedAt,
     });
 
-    const now = new Date().toISOString();
+    const updatedAt = new Date().toISOString();
     db.prepare(`
       UPDATE members
       SET profile_updated_at = ?, updated_at = ?
       WHERE id = ?
-    `).run(now, now, normalizedMemberId);
+    `).run(updatedAt, updatedAt, normalizedMemberId);
 
-    const duplicate = duplicateSnapshot(db, characterId, captured, materializedSnapshot);
+    const duplicate = findDuplicateSnapshot(db, characterId, capturedAt, materializedSnapshot);
     let storedSnapshot;
-    let status = existing ? "updated" : "created";
+    let status = existingCharacter ? "updated" : "created";
 
     if (duplicate) {
-      storedSnapshot = storedDuplicate(duplicate, characterId, source, materializedSnapshot);
+      storedSnapshot = snapshotFromDuplicate(duplicate, characterId, source, materializedSnapshot);
       status = "unchanged";
     } else {
       storedSnapshot = recordCharacterSnapshotInDatabase({
         db,
         characterId,
         source,
-        capturedAt: captured,
+        capturedAt,
         receivedAt,
         deviceId,
         bridgeRevision,
@@ -360,7 +370,7 @@ export async function syncGuildweaverCharacter({
       source: "telemetry",
       observedAt: storedSnapshot.capturedAt,
     });
-    const changedSections = projectReadModel(db, { characterId, memberId: normalizedMemberId, rawCharacterId, snapshot, capturedAt: captured, receivedAt });
+    const changedSections = projectReadModel(db, readModelUpdate);
 
     return {
       status,
@@ -377,13 +387,17 @@ export async function syncGuildweaverCharacter({
         isMain,
       },
       snapshot: storedSnapshot,
-      preservedSections: merged.preservedSections,
+      preservedSections: mergeResult.preservedSections,
       changedSections,
     };
   });
 
   if (result.character?.id) {
-    publishCharacterChanged({ characterId: result.character.id, memberId: normalizedMemberId, sections: result.changedSections || [] });
+    publishCharacterChanged({
+      characterId: result.character.id,
+      memberId: normalizedMemberId,
+      sections: result.changedSections || [],
+    });
   }
   if (result.status === "created" || result.status === "updated") {
     publishPlayerChanged(normalizedMemberId);

@@ -16,33 +16,33 @@ export function readGuildweaverCharacterAliasInDatabase({
   deviceId = "",
   rawCharacterId = "",
 }) {
-  const raw = text(rawCharacterId, 200);
-  if (!raw) return null;
+  const normalizedRawCharacterId = text(rawCharacterId, 200);
+  if (!normalizedRawCharacterId) return null;
 
-  const member = text(memberId, 160);
-  const device = text(deviceId, 160);
-  const exact = db
+  const normalizedMemberId = text(memberId, 160);
+  const normalizedDeviceId = text(deviceId, 160);
+  const deviceAlias = db
     .prepare(`
-      SELECT a.character_id
-      FROM guildweaver_character_aliases a
-      JOIN characters c ON c.id = a.character_id AND c.member_id = a.member_id
-      WHERE a.member_id = ? AND a.device_id = ? AND a.raw_character_id = ?
+      SELECT aliases.character_id
+      FROM guildweaver_character_aliases aliases
+      JOIN characters ON characters.id = aliases.character_id AND characters.member_id = aliases.member_id
+      WHERE aliases.member_id = ? AND aliases.device_id = ? AND aliases.raw_character_id = ?
       LIMIT 1
     `)
-    .get(member, device, raw);
-  if (exact?.character_id) return exact.character_id;
+    .get(normalizedMemberId, normalizedDeviceId, normalizedRawCharacterId);
+  if (deviceAlias?.character_id) return deviceAlias.character_id;
 
   const uniqueAcrossDevices = db
     .prepare(`
-      SELECT a.character_id, COUNT(DISTINCT a.character_id) AS targets
-      FROM guildweaver_character_aliases a
-      JOIN characters c ON c.id = a.character_id AND c.member_id = a.member_id
-      WHERE a.member_id = ? AND a.raw_character_id = ?
-      GROUP BY a.raw_character_id
-      HAVING COUNT(DISTINCT a.character_id) = 1
+      SELECT aliases.character_id, COUNT(DISTINCT aliases.character_id) AS targets
+      FROM guildweaver_character_aliases aliases
+      JOIN characters ON characters.id = aliases.character_id AND characters.member_id = aliases.member_id
+      WHERE aliases.member_id = ? AND aliases.raw_character_id = ?
+      GROUP BY aliases.raw_character_id
+      HAVING COUNT(DISTINCT aliases.character_id) = 1
       LIMIT 1
     `)
-    .get(member, raw);
+    .get(normalizedMemberId, normalizedRawCharacterId);
 
   return uniqueAcrossDevices?.character_id || null;
 }
@@ -59,14 +59,14 @@ function characterByStableIdentity(db, { memberId, characterName, realm, region 
   const normalizedRegion = text(region, 32);
   return db
     .prepare(`
-      SELECT c.id, c.is_main, c.sort_order
-      FROM characters c
-      JOIN telemetry_characters t ON t.character_id = c.id
-      WHERE c.member_id = ?
-        AND c.name = ? COLLATE NOCASE
-        AND LOWER(TRIM(COALESCE(t.realm, ''))) = LOWER(?)
-        AND (? = '' OR TRIM(COALESCE(t.region, '')) = '' OR LOWER(t.region) = LOWER(?))
-      ORDER BY c.sort_order, c.id
+      SELECT characters.id, characters.is_main, characters.sort_order
+      FROM characters
+      JOIN telemetry_characters projection ON projection.character_id = characters.id
+      WHERE characters.member_id = ?
+        AND characters.name = ? COLLATE NOCASE
+        AND LOWER(TRIM(COALESCE(projection.realm, ''))) = LOWER(?)
+        AND (? = '' OR TRIM(COALESCE(projection.region, '')) = '' OR LOWER(projection.region) = LOWER(?))
+      ORDER BY characters.sort_order, characters.id
       LIMIT 1
     `)
     .get(
@@ -101,10 +101,10 @@ export function characterRealmConflictInDatabase(db, characterId, { realm = "", 
 export function ownedCharacterIdInDatabase(db, memberId, preferredId) {
   const id = text(preferredId, 200);
   if (!id) return "";
-  const member = text(memberId, 160);
+  const normalizedMemberId = text(memberId, 160);
   const existing = db.prepare("SELECT member_id FROM characters WHERE id = ?").get(id);
-  if (!existing || existing.member_id === member) return id;
-  return `${id}@${member}`.slice(0, 400);
+  if (!existing || existing.member_id === normalizedMemberId) return id;
+  return `${id}@${normalizedMemberId}`.slice(0, 400);
 }
 
 // The same, on a realm: when the id is already this account's character on
@@ -113,8 +113,8 @@ export function ownedCharacterIdInDatabase(db, memberId, preferredId) {
 export function realmCharacterIdInDatabase(db, memberId, preferredId, { realm = "", region = "" } = {}) {
   const id = ownedCharacterIdInDatabase(db, memberId, preferredId);
   if (!id || !characterRealmConflictInDatabase(db, id, { realm, region })) return id;
-  const server = `${text(region, 32)}:${text(realm, 120)}`.toLowerCase();
-  return `${id}~${server}`.slice(0, 400);
+  const realmIdentity = `${text(region, 32)}:${text(realm, 120)}`.toLowerCase();
+  return `${id}~${realmIdentity}`.slice(0, 400);
 }
 
 // Forever's November 20 hotfix removes realm names. Only the explicit
@@ -128,13 +128,13 @@ function characterByRegionalFullName(db, { memberId, characterName, region, firs
   const last = text(lastName, 40);
   if (!first || !last || !normalizedRegion || name.toLowerCase() !== `${first} ${last}`.toLowerCase()) return null;
   const rows = db.prepare(`
-      SELECT c.id, c.is_main, c.sort_order
-      FROM characters c
-      JOIN telemetry_characters t ON t.character_id = c.id
-      WHERE c.member_id = ?
-        AND c.name = ? COLLATE NOCASE
-        AND LOWER(TRIM(COALESCE(t.region, ''))) = LOWER(?)
-      ORDER BY c.sort_order, c.id
+      SELECT characters.id, characters.is_main, characters.sort_order
+      FROM characters
+      JOIN telemetry_characters projection ON projection.character_id = characters.id
+      WHERE characters.member_id = ?
+        AND characters.name = ? COLLATE NOCASE
+        AND LOWER(TRIM(COALESCE(projection.region, ''))) = LOWER(?)
+      ORDER BY characters.sort_order, characters.id
       LIMIT 2
   `).all(text(memberId, 160), name, normalizedRegion);
   return rows.length === 1 ? rows[0] : null;
@@ -153,43 +153,42 @@ export function resolveGuildweaverCharacterIdentityInDatabase({
   firstName = "",
   lastName = "",
 }) {
-
-  const aliased = readGuildweaverCharacterAliasInDatabase({
+  const aliasedCharacterId = readGuildweaverCharacterAliasInDatabase({
     db,
     memberId,
     deviceId,
     rawCharacterId,
   });
   // An alias never carries a character to another realm.
-  if (aliased && !characterRealmConflictInDatabase(db, aliased, { realm, region })) {
+  if (aliasedCharacterId && !characterRealmConflictInDatabase(db, aliasedCharacterId, { realm, region })) {
     return db
       .prepare("SELECT id, is_main, sort_order FROM characters WHERE id = ? AND member_id = ? LIMIT 1")
-      .get(aliased, text(memberId, 160));
+      .get(aliasedCharacterId, text(memberId, 160));
   }
 
   // A local anonymous character ID belongs to an installation. The stable
   // cross-device identity is the member + realm + full character name. Prefer
   // an existing stable identity before accepting a second machine's local ID.
-  const stable = characterByStableIdentity(db, {
+  const stableMatch = characterByStableIdentity(db, {
     memberId,
     characterName,
     realm,
     region,
   });
-  if (stable) return stable;
+  if (stableMatch) return stableMatch;
 
   if (realmUnavailable && !text(realm, 120)) {
-    const regional = characterByRegionalFullName(db, { memberId, characterName, region, firstName, lastName });
-    if (regional) return regional;
+    const regionalMatch = characterByRegionalFullName(db, { memberId, characterName, region, firstName, lastName });
+    if (regionalMatch) return regionalMatch;
   }
 
   // Keep GUID/legacy/direct IDs working for characters that predate the alias
   // ledger or whose name/realm is temporarily unavailable.
-  const preferred = realmCharacterIdInDatabase(db, memberId, preferredCharacterId, { realm, region });
-  if (preferred) {
+  const availableCharacterId = realmCharacterIdInDatabase(db, memberId, preferredCharacterId, { realm, region });
+  if (availableCharacterId) {
     return db
       .prepare("SELECT id, is_main, sort_order FROM characters WHERE id = ? AND member_id = ? LIMIT 1")
-      .get(preferred, text(memberId, 160));
+      .get(availableCharacterId, text(memberId, 160));
   }
 
   return null;
@@ -207,12 +206,12 @@ export function recordGuildweaverCharacterAliasInDatabase({
   region = "",
   observedAt = new Date().toISOString(),
 }) {
-  const raw = text(rawCharacterId, 200);
-  if (!raw || !characterId) return false;
+  const normalizedRawCharacterId = text(rawCharacterId, 200);
+  if (!normalizedRawCharacterId || !characterId) return false;
 
-  const member = text(memberId, 160);
-  const device = text(deviceId, 160);
-  const canonical = text(characterId, 200);
+  const normalizedMemberId = text(memberId, 160);
+  const normalizedDeviceId = text(deviceId, 160);
+  const canonicalCharacterId = text(characterId, 200);
 
   db.prepare(`
     INSERT INTO guildweaver_character_aliases (
@@ -230,11 +229,11 @@ export function recordGuildweaverCharacterAliasInDatabase({
       region = excluded.region,
       last_seen_at = excluded.last_seen_at
   `).run(
-    member,
-    device,
+    normalizedMemberId,
+    normalizedDeviceId,
     text(installationId, 200),
-    raw,
-    canonical,
+    normalizedRawCharacterId,
+    canonicalCharacterId,
     text(characterName, 96),
     text(realm, 120),
     text(region, 32),
@@ -242,14 +241,14 @@ export function recordGuildweaverCharacterAliasInDatabase({
     String(observedAt),
   );
 
-  // Repair already-ingested debug telemetry as soon as we learn the alias.
-  // The immutable envelope still contains the original raw character ID.
+  // Link records stored before this alias was known. Their envelopes keep the
+  // original raw character ID.
   if (tableExists(db, "guildweaver_telemetry_records")) {
     db.prepare(`
       UPDATE guildweaver_telemetry_records
       SET character_id = ?
       WHERE member_id = ? AND device_id = ? AND character_id = ?
-    `).run(canonical, member, device, raw);
+    `).run(canonicalCharacterId, normalizedMemberId, normalizedDeviceId, normalizedRawCharacterId);
   }
 
   return true;
