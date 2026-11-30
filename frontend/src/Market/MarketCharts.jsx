@@ -62,7 +62,7 @@ const PRICE_LINES = [
 
 // Price history over supply, sharing one time axis and one crosshair.
 // Values are observed asking prices per unit; gaps stay gaps.
-export function MarketCharts({ history, range, onRange, compact = false, status = 'ready' }) {
+export function MarketCharts({ history, range, onRange, bounded = false, onRetry, compact = false, status = 'ready' }) {
   const all = useMemo(() => history?.series || [], [history])
   const [sourceIndex, setSourceIndex] = useState(0)
   useEffect(() => { setSourceIndex(0) }, [history?.itemKey, history?.marketKey])
@@ -147,7 +147,7 @@ export function MarketCharts({ history, range, onRange, compact = false, status 
   const header = (
     <div className="gw-mc__bar">
       <div className="gw-seg gw-seg--xs" role="group" aria-label="Time range">
-        {RANGES.map((entry) => (
+        {RANGES.filter((entry) => !bounded || entry.id !== 'all').map((entry) => (
           <button type="button" key={entry.id} className={range === entry.id ? 'is-active' : ''} aria-pressed={range === entry.id} onClick={() => onRange?.(entry.id)}>{entry.label}</button>
         ))}
       </div>
@@ -175,11 +175,13 @@ export function MarketCharts({ history, range, onRange, compact = false, status 
     return <figure className="gw-mc" aria-busy="true">{header}<div className="gw-mc__empty" style={{ height: priceHeight + supplyHeight }}>Loading history…</div></figure>
   }
   if (!points.length) {
+    const unavailable = status === 'error' || status === 'missing'
     return (
       <figure className="gw-mc">
         {header}
         <div className="gw-mc__empty" style={{ height: compact ? 90 : 160 }}>
-          No complete observations in this range{range !== 'all' ? '. Try a longer range.' : '.'}
+          {unavailable ? <>Price history is unavailable. {onRetry ? <button type="button" className="gw-btn gw-btn--xs" onClick={onRetry}>Retry</button> : null}</>
+            : <>No complete observations in this range{range !== 'all' && (!bounded || range !== '1y') ? '. Try a longer range.' : '.'}</>}
         </div>
       </figure>
     )

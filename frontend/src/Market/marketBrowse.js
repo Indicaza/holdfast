@@ -132,7 +132,7 @@ export function openInspector(windows, item, viewport) {
   const id = inspectorId(item)
   const existing = windows.find((win) => win.id === id)
   if (existing) {
-    const opened = windows.map((win) => (win.id === id ? { ...win, collapsed: false, ...(item.tab ? { tab: item.tab } : {}) } : win))
+    const opened = windows.map((win) => (win.id === id ? { ...win, collapsed: false, ...(item.tab ? { tab: item.tab } : {}), ...(item.range ? { range: item.range } : {}) } : win))
     return { windows: raiseInspector(opened, id), id, existed: true }
   }
   let next = windows
@@ -142,7 +142,7 @@ export function openInspector(windows, item, viewport) {
   }
   const placed = cascadePosition(next.length, viewport)
   const win = { id, itemId: Number(item.itemId), itemKey: item.itemKey || '', name: item.name || '', qualityId: item.qualityId ?? null,
-    ...placed, z: topZ(next) + 1, collapsed: false, pinned: false, tab: item.tab || 'overview' }
+    ...placed, z: topZ(next) + 1, collapsed: false, pinned: false, tab: item.tab || 'overview', ...(item.range ? { range: item.range } : {}) }
   return { windows: [...next, win], id, existed: false }
 }
 

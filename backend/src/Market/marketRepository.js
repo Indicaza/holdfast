@@ -827,10 +827,17 @@ function marketFromRow(row, now) {
     changedAgeSeconds: (row.last_changed_at ?? row.last_snapshot_at) ? Math.max(0, now - (row.last_changed_at ?? row.last_snapshot_at)) : null };
 }
 
-export function readMarkets({ now = nowSeconds() } = {}) {
+const OWN_MARKET = "COALESCE(s.origin_market_key, s.market_key) = s.market_key";
+
+export function readMarkets({ now = nowSeconds(), publicOnly = false } = {}) {
   return withGuildDatabase((db) => {
-    const markets = db.prepare(`SELECT m.*, (SELECT COUNT(*) FROM market_summaries s WHERE s.market_key = m.market_key AND s.quantity > 0) AS items
-      FROM market_markets m ORDER BY m.region, m.kind, m.name, m.market_key`).all();
+    const markets = db.prepare(`SELECT m.*, (SELECT COUNT(*) FROM market_summaries s WHERE s.market_key = m.market_key AND s.quantity > 0 ${publicOnly ? `AND ${OWN_MARKET}` : ""}) AS items
+      FROM market_markets m ORDER BY m.region, m.kind, m.name, m.market_key ${publicOnly ? "LIMIT 100" : ""}`).all();
+    if (publicOnly) {
+      const failing = db.prepare("SELECT 1 FROM market_provider_endpoints WHERE market_key = ? AND consecutive_failures > 0 LIMIT 1");
+      return { markets: markets.map((row) => ({ ...marketFromRow(row, now), items: Number(row.items),
+        provider: failing.get(row.market_key) ? { failing: true } : null })) };
+    }
     const endpoints = db.prepare("SELECT * FROM market_provider_endpoints").all();
     const byMarket = new Map();
     for (const row of endpoints) {
@@ -868,17 +875,18 @@ function integerOrNull(value, max = 1000) {
 // The category tree of a market with listing counts, cached until the
 // market changes. Every category is in the tree, listed or not.
 const categoryCaches = new WeakMap();
-function marketCategories(db, market) {
+function marketCategories(db, market, publicOnly) {
   if (!categoryCaches.has(db)) categoryCaches.set(db, new Map());
   const categoryCache = categoryCaches.get(db);
   const version = `${market.last_changed_at}:${market.last_checked_at}:${market.linked_market_key}`;
-  const cached = categoryCache.get(market.market_key);
+  const cacheKey = publicOnly ? `public:${market.market_key}` : market.market_key;
+  const cached = categoryCache.get(cacheKey);
   if (cached && cached.version === version && Date.now() - cached.at < 600_000) return cached.value;
   const counts = db.prepare(`SELECT m.item_class_id AS classId, m.item_subclass_id AS subclassId, m.inventory_type AS inventoryType, COUNT(*) AS items
     FROM market_summaries s JOIN market_item_meta m ON m.item_id = s.item_id WHERE s.market_key = ? AND s.quantity > 0 AND m.item_class_id IS NOT NULL
-    GROUP BY m.item_class_id, m.item_subclass_id, m.inventory_type`).all(market.market_key);
+    ${publicOnly ? `AND ${OWN_MARKET}` : ""} GROUP BY m.item_class_id, m.item_subclass_id, m.inventory_type`).all(market.market_key);
   const value = categoryTree(counts);
-  categoryCache.set(market.market_key, { version, at: Date.now(), value });
+  categoryCache.set(cacheKey, { version, at: Date.now(), value });
   if (categoryCache.size > 200) categoryCache.delete(categoryCache.keys().next().value);
   return value;
 }
@@ -887,15 +895,20 @@ function marketCategories(db, market) {
 // was last visible (a Blizzard house download with both of its endpoints,
 // or an in-game full scan). An item missing from a recent complete view is
 // confirmed as not listed; otherwise its absence proves nothing.
-function marketCoverageInDatabase(db, marketKey, now) {
-  const markets = marketGroupInDatabase(db, marketKey);
-  const scopes = new Map(db.prepare(`SELECT scope_key, MAX(confirmed_at) AS at FROM market_snapshots WHERE market_key IN (${markets.map(() => "?").join(",")})
-    AND coverage = 'full' GROUP BY scope_key`).all(...markets).map((row) => [row.scope_key, row.at]));
+function marketCoverageInDatabase(db, marketKey, now, publicOnly = false) {
+  const markets = publicOnly ? [marketKey] : marketGroupInDatabase(db, marketKey);
+  const scopeRows = publicOnly
+    ? db.prepare(`SELECT scope_key, MAX(confirmed_at) AS at FROM market_snapshots
+      WHERE market_key = ? AND observed_at >= ? AND coverage = 'full'
+      AND scope_key IN ('full', 'api:auctions', 'api:commodities') GROUP BY scope_key`).all(marketKey, now - SNAPSHOT_RETENTION_SECONDS)
+    : db.prepare(`SELECT scope_key, MAX(confirmed_at) AS at FROM market_snapshots WHERE market_key IN (${markets.map(() => "?").join(",")})
+    AND coverage = 'full' GROUP BY scope_key`).all(...markets);
+  const scopes = new Map(scopeRows.map((row) => [row.scope_key, row.at]));
   const api = scopes.has("api:auctions") && scopes.has("api:commodities") ? Math.min(scopes.get("api:auctions"), scopes.get("api:commodities")) : null;
   const fullAt = Math.max(api || 0, scopes.get("full") || 0) || null;
   const complete = Boolean(fullAt && now - fullAt <= STALE_SECONDS);
   return { fullAt, complete, ageSeconds: fullAt ? Math.max(0, now - fullAt) : null,
-    note: complete ? null : fullAt ? "The last complete view of this auction house is over a day old." : "This market has never been seen complete: only individual searches." };
+    note: complete ? null : fullAt ? "The last complete view of this auction house is over a day old." : publicOnly ? "No recent complete view is available for this auction house." : "This market has never been seen complete: only individual searches." };
 }
 
 // Filters on item facts, as SQL over market_item_meta `m`.
@@ -944,9 +957,9 @@ const BELOW_MARKET = `s.reference_days >= ${MIN_REFERENCE_DAYS_FILTER} AND s.ref
 // of the house did not have it) or "unknown" (the market has not been seen
 // completely, so it may be listed). `listed` hides those rows.
 export function searchMarket({ marketKey, q = "", category = "", subcategory = "", slot = "", quality = "", rarity = "", minLevel = "", maxLevel = "", minItemLevel = "", maxItemLevel = "",
-  belowMarket = false, includeEmpty = false, listedOnly = false, sort = "", direction = "", page = 1, pageSize = 50, now = nowSeconds() }) {
+  belowMarket = false, includeEmpty = false, listedOnly = false, sort = "", direction = "", page = 1, pageSize = 50, now = nowSeconds(), publicOnly = false }) {
   // Game data that arrived since the last batch is indexed first (bounded).
-  if (text(q, 100)) catchUpCatalog(now);
+  if (!publicOnly && text(q, 100)) catchUpCatalog(now);
   return withGuildDatabase((db) => {
     const market = db.prepare("SELECT * FROM market_markets WHERE market_key = ?").get(text(marketKey, 160));
     if (!market) return null;
@@ -970,6 +983,7 @@ export function searchMarket({ marketKey, q = "", category = "", subcategory = "
     let unlistedPage = [];
     if (mode === "browse") {
       const clauses = ["s.market_key = ?"];
+      if (publicOnly) clauses.push(OWN_MARKET);
       const params = [market.market_key];
       if (!includeEmpty) clauses.push("s.quantity > 0");
       if (filters.clauses.length) { clauses.push(`s.item_id IN (SELECT m.item_id FROM market_item_meta m WHERE ${filters.clauses.join(" AND ")})`); params.push(...filters.params); }
@@ -1000,7 +1014,7 @@ export function searchMarket({ marketKey, q = "", category = "", subcategory = "
       const variantParams = tokens.map((token) => likePattern(token));
       // "+s.quantity": join by (item_id, market_key), never by scanning the
       // market's (market_key, quantity) index once per matching item.
-      const listedWhere = `+s.quantity > 0${below ? ` AND ${BELOW_MARKET}` : ""}`;
+      const listedWhere = `+s.quantity > 0${publicOnly ? ` AND ${OWN_MARKET}` : ""}${below ? ` AND ${BELOW_MARKET}` : ""}`;
       const rowsSql = `WITH hits AS (SELECT m.item_id, ${rank} AS rank FROM market_item_meta m WHERE ${hitWhere}),
         found AS (
           SELECT h.item_id, h.rank, s.rowid AS sid FROM hits h
@@ -1036,11 +1050,11 @@ export function searchMarket({ marketKey, q = "", category = "", subcategory = "
     const summaries = new Map(sids.length ? db.prepare(`SELECT s.rowid AS sid, s.*, v.name AS variant_name FROM market_summaries s
       LEFT JOIN market_variant_names v ON v.item_key = s.item_key WHERE s.rowid IN (${sids.map(() => "?").join(",")})`).all(...sids).map((row) => [row.sid, row]) : []);
     const item = metaFor(db, shown.map((row) => row.item_id));
-    const coverage = marketCoverageInDatabase(db, market.market_key, now);
+    const coverage = marketCoverageInDatabase(db, market.market_key, now, publicOnly);
     const unlistedIds = [...new Set(shown.filter((row) => row.sid === null || row.sid === undefined).map((row) => row.item_id))];
     // Items a complete view saw with nothing listed.
-    const noneListed = new Map(unlistedIds.length ? db.prepare(`SELECT item_id, MAX(COALESCE(confirmed_at, observed_at)) AS at FROM market_summaries
-      WHERE market_key = ? AND item_id IN (${unlistedIds.map(() => "?").join(",")}) AND quantity = 0 GROUP BY item_id`)
+    const noneListed = new Map(unlistedIds.length ? db.prepare(`SELECT item_id, MAX(COALESCE(confirmed_at, observed_at)) AS at FROM market_summaries s
+      WHERE market_key = ? AND item_id IN (${unlistedIds.map(() => "?").join(",")}) AND quantity = 0 ${publicOnly ? `AND ${OWN_MARKET}` : ""} GROUP BY item_id`)
       .all(market.market_key, ...unlistedIds).map((row) => [row.item_id, row.at]) : []);
     const tooltips = tooltipsInDatabase(db, shown.map((row) => row.item_id));
     const withTooltip = (id) => {
@@ -1065,7 +1079,7 @@ export function searchMarket({ marketKey, q = "", category = "", subcategory = "
       // The game's extra column for the category: required level for
       // Weapons, Armor and Consumables.
       detailColumn: ["weapons", "armor", "consumables"].includes(filters.category?.key) ? "level" : null,
-      categories: marketCategories(db, market), results: page_.map(describe),
+      categories: marketCategories(db, market, publicOnly), results: page_.map(describe),
       unlisted: { total: Number(unlistedTotal), items: unlistedPage.map(describe) },
     };
   });
@@ -1087,9 +1101,10 @@ function catchUpCatalog(now) {
 // range), then names containing every word (stops at the first matches).
 // Prices only from the selected market, and only the base item's own:
 // variants are counted, never priced here.
-export function suggestItems({ q = "", marketKey = "", limit = 8, now = nowSeconds() }) {
-  catchUpCatalog(now);
+export function suggestItems({ q = "", marketKey = "", limit = 8, now = nowSeconds(), publicOnly = false }) {
+  if (!publicOnly) catchUpCatalog(now);
   return withGuildDatabase((db) => {
+    if (publicOnly && !marketExists(db, marketKey)) return null;
     const query = text(q, 60);
     const size = Math.min(20, Math.max(1, Number(limit) || 8));
     const byId = /^\s*#?\d+\s*$/.test(query) ? positiveInteger(query.replace(/\D/g, "")) : null;
@@ -1113,8 +1128,8 @@ export function suggestItems({ q = "", marketKey = "", limit = 8, now = nowSecon
     const market = text(marketKey, 160);
     const listed = new Map();
     if (market && rows.length) {
-      for (const row of db.prepare(`SELECT item_id, item_key, min_unit_buyout, quantity FROM market_summaries WHERE market_key = ?
-        AND item_id IN (${rows.map(() => "?").join(",")}) AND quantity > 0`).all(market, ...rows.map((row) => row.item_id))) {
+      for (const row of db.prepare(`SELECT item_id, item_key, min_unit_buyout, quantity FROM market_summaries s WHERE market_key = ?
+        AND item_id IN (${rows.map(() => "?").join(",")}) AND quantity > 0 ${publicOnly ? `AND ${OWN_MARKET}` : ""}`).all(market, ...rows.map((row) => row.item_id))) {
         if (!listed.has(row.item_id)) listed.set(row.item_id, { base: null, variants: 0 });
         if (row.item_key === `i:${row.item_id}`) listed.get(row.item_id).base = row;
         else listed.get(row.item_id).variants += 1;
@@ -1201,32 +1216,47 @@ function itemDefinitionInDatabase(db, id) {
 
 // One item in one market: every variant's summary, the evidence behind the
 // selected variant, and the item in other markets.
-export function readItemMarket({ itemId, itemKey = "", marketKey = "", now = nowSeconds() }) {
+function marketExists(db, marketKey) {
+  return Boolean(db.prepare("SELECT 1 FROM market_markets WHERE market_key = ?").get(marketKey));
+}
+
+export function readItemMarket({ itemId, itemKey = "", marketKey = "", now = nowSeconds(), publicOnly = false }) {
   const id = positiveInteger(itemId);
   if (!id) return null;
   return withGuildDatabase((db) => {
-    ensureItemMetaInDatabase(db, [{ itemId: id }], now);
+    if (publicOnly && !marketExists(db, marketKey)) return null;
+    if (!publicOnly) ensureItemMetaInDatabase(db, [{ itemId: id }], now);
     const item = metaFor(db, [id])(id);
-    const summaries = db.prepare(`SELECT s.*, m.name AS market_name, m.region, m.kind, v.name AS variant_name FROM market_summaries s
+    const summaries = publicOnly
+      ? db.prepare(`SELECT s.*, v.name AS variant_name FROM market_summaries s
+        LEFT JOIN market_variant_names v ON v.item_key = s.item_key
+        WHERE s.item_id = ? AND s.market_key = ? AND ${OWN_MARKET}
+        ORDER BY (s.item_key = ?) DESC, (s.item_key = ?) DESC, s.quantity DESC, s.item_key LIMIT 100`)
+        .all(id, marketKey, itemKey, `i:${id}`)
+      : db.prepare(`SELECT s.*, m.name AS market_name, m.region, m.kind, v.name AS variant_name FROM market_summaries s
       JOIN market_markets m ON m.market_key = s.market_key LEFT JOIN market_variant_names v ON v.item_key = s.item_key
       WHERE s.item_id = ? ORDER BY s.market_key, s.item_key`).all(id);
     const selected = text(marketKey, 160) || summaries.find((row) => row.quantity > 0)?.market_key || summaries[0]?.market_key || "";
     const here = summaries.filter((row) => row.market_key === selected);
     const requestedKey = text(itemKey, 120);
-    const focus = here.find((row) => row.item_key === requestedKey) || here.find((row) => row.item_key === `i:${id}`) || [...here].sort((a, b) => b.quantity - a.quantity)[0] || null;
-    const markets = selected ? marketGroupInDatabase(db, selected) : [];
+    const requestedVariant = here.find((row) => row.item_key === requestedKey);
+    const focus = publicOnly && requestedKey ? requestedVariant
+      : requestedVariant || here.find((row) => row.item_key === `i:${id}`) || [...here].sort((a, b) => b.quantity - a.quantity)[0] || null;
+    const markets = publicOnly ? [selected] : selected ? marketGroupInDatabase(db, selected) : [];
     // The current observation of each market of the house and each source.
-    const evidence = focus ? db.prepare(`SELECT o.*, sn.coverage, sn.confirmed_at FROM market_observations o LEFT JOIN market_snapshots sn ON sn.id = o.snapshot_id
+    const evidence = focus && !publicOnly ? db.prepare(`SELECT o.*, sn.coverage, sn.confirmed_at FROM market_observations o LEFT JOIN market_snapshots sn ON sn.id = o.snapshot_id
       WHERE o.item_key = ? AND o.market_key IN (${markets.map(() => "?").join(",")}) ORDER BY COALESCE(sn.confirmed_at, o.observed_at) DESC LIMIT 20`).all(focus.item_key, ...markets) : [];
     const ladder = focus ? ladderInDatabase(db, focus, markets, now) : null;
     const marketRow = selected ? db.prepare("SELECT * FROM market_markets WHERE market_key = ?").get(selected) : null;
     // Listed here, confirmed none listed, or not known: the same rule as Search.
-    const coverage = marketRow ? marketCoverageInDatabase(db, selected, now) : null;
+    const coverage = marketRow ? marketCoverageInDatabase(db, selected, now, publicOnly) : null;
+    const definition = itemDefinitionInDatabase(db, id);
+    if (publicOnly && !here.length && !item.nameKnown && !definition.described) return null;
     const listedHere = here.some((row) => row.quantity > 0);
     const seenNone = here.filter((row) => row.quantity === 0).reduce((at, row) => Math.max(at, row.confirmed_at ?? row.observed_at), 0);
     const noneAt = Math.max(seenNone, coverage?.complete ? coverage.fullAt : 0) || null;
     return {
-      item: { ...item, ...itemDefinitionInDatabase(db, id) },
+      item: { ...item, ...definition },
       marketKey: selected || null,
       // The server chose the market only when none was asked for (the item
       // catalog page); the page says which market it shows.
@@ -1235,9 +1265,9 @@ export function readItemMarket({ itemId, itemKey = "", marketKey = "", now = now
       listingObservedAt: listedHere ? null : noneAt,
       listingAgeSeconds: !listedHere && noneAt ? Math.max(0, now - noneAt) : null,
       coverage,
-      itemKey: focus?.item_key || `i:${id}`,
+      itemKey: focus?.item_key || (publicOnly && requestedKey) || `i:${id}`,
       variants: here.map((row) => ({ ...summaryFromRow(row, now), label: row.item_key === `i:${id}` ? "Base item" : variantLabel(row.item_key, row.variant_name) })),
-      markets: summaries.map((row) => ({ marketKey: row.market_key, marketName: row.market_name, region: row.region, kind: row.kind, ...summaryFromRow(row, now) })),
+      markets: publicOnly ? [] : summaries.map((row) => ({ marketKey: row.market_key, marketName: row.market_name, region: row.region, kind: row.kind, ...summaryFromRow(row, now) })),
       ladder,
       evidence: evidence.map(evidenceFromRow),
       basis: "Listing prices people asked for, not completed sales.",
@@ -1245,26 +1275,28 @@ export function readItemMarket({ itemId, itemKey = "", marketKey = "", now = now
   });
 }
 
-function resolveItemKey(db, { itemId, itemKey, marketKey }) {
+function resolveItemKey(db, { itemId, itemKey, marketKey, publicOnly }) {
   const id = positiveInteger(itemId);
   if (!id) return null;
   const requested = text(itemKey, 120);
   if (requested && itemIdFromKey(requested) === id) return requested;
   const base = `i:${id}`;
-  if (db.prepare("SELECT 1 FROM market_summaries WHERE market_key = ? AND item_key = ?").get(marketKey, base)) return base;
+  const scope = publicOnly ? `AND ${OWN_MARKET}` : "";
+  if (db.prepare(`SELECT 1 FROM market_summaries s WHERE market_key = ? AND item_key = ? ${scope}`).get(marketKey, base)) return base;
   // An item only ever seen as variants: the most listed one, never merged.
-  return db.prepare("SELECT item_key FROM market_summaries WHERE market_key = ? AND item_id = ? ORDER BY quantity DESC LIMIT 1").get(marketKey, id)?.item_key || base;
+  return db.prepare(`SELECT item_key FROM market_summaries s WHERE market_key = ? AND item_id = ? ${scope} ORDER BY quantity DESC LIMIT 1`).get(marketKey, id)?.item_key || base;
 }
 
 // History for one item variant in a market (and its linked markets), at
 // the resolution the range needs.
-export function readItemSeries({ itemId, itemKey = "", marketKey, range = "7d", now = nowSeconds() }) {
+export function readItemSeries({ itemId, itemKey = "", marketKey, range = "7d", now = nowSeconds(), publicOnly = false }) {
   const id = positiveInteger(itemId);
   if (!id || !text(marketKey, 160)) return null;
   return withGuildDatabase((db) => {
-    const key = resolveItemKey(db, { itemId: id, itemKey, marketKey: text(marketKey, 160) });
-    const markets = marketGroupInDatabase(db, text(marketKey, 160));
-    const series = readSeriesInDatabase(db, { marketKeys: markets, itemKey: key, range, now });
+    if (publicOnly && !marketExists(db, marketKey)) return null;
+    const key = resolveItemKey(db, { itemId: id, itemKey, marketKey: text(marketKey, 160), publicOnly });
+    const markets = publicOnly ? [marketKey] : marketGroupInDatabase(db, text(marketKey, 160));
+    const series = readSeriesInDatabase(db, { marketKeys: markets, itemKey: key, range, now, publicOnly });
     return { itemId: id, itemKey: key, marketKey: text(marketKey, 160), ...series,
       basis: "Observed asking prices per unit and listed quantity. Hours or days without an observation are gaps. Disappearing listings are not sales." };
   });

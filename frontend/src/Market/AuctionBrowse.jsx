@@ -1,11 +1,12 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
+import { usePublicData } from '../Api/publicData.js'
 import { AuctionItem, FavoriteStar } from './AuctionParts.jsx'
 import { goAuction } from './auctionNavigation.js'
 import { Coins, Freshness, ListingState } from './MarketComponents.jsx'
 import { nextSort, pickCategory, rowId } from './marketBrowse.js'
 import { RARITIES, rarityList, rarityValue, readRecentSearches, rememberSearch } from './marketFormat.js'
-import { marketWrite, useMarketResource, useSuggestions } from './useMarket.js'
+import { marketWrite, useMarketApi, useMarketResource, useSuggestions } from './useMarket.js'
 
 // The Buy tab: WoW Forever's browse view. Search bar on top, the category
 // list on the left, the results list (Price, Name, Available) on the right.
@@ -32,14 +33,14 @@ function rowVariant(row) {
 
 // What a search depends on: nothing else in the URL refetches it. Searches
 // show what is on the house, as in the game.
-function searchUrl(state, home) {
+function searchUrl(state, home, api, publicData) {
   if (!state.market) return ''
-  const params = new URLSearchParams({ market: state.market, page: String(home ? 1 : state.page), pageSize: home ? '10' : '50', listed: '1' })
+  const params = new URLSearchParams({ market: state.market, page: String(home ? 1 : state.page), pageSize: home ? '10' : '50', listed: publicData && !state.listed ? '0' : '1' })
   if (!home) {
     for (const key of ['q', 'category', 'sub', 'slot', 'rarity', 'minLevel', 'maxLevel', 'sort']) if (state[key]) params.set(key, state[key])
     if (state.sort) params.set('dir', state.dir)
   }
-  return `/api/market/search?${params}`
+  return `${api}/search?${params}`
 }
 
 // Nothing searched, no category, no filter: the favorites.
@@ -58,19 +59,20 @@ function favoriteRow(entry) {
 // The name box: suggestions as you type (their own small request), recent
 // searches; Enter or Search searches what is typed.
 function NameField({ value, onChange, inputRef, marketKey, onPick, onSubmit }) {
+  const publicData = usePublicData()
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(-1)
   const blurTimer = useRef(0)
   useEffect(() => () => clearTimeout(blurTimer.current), [])
   const suggestions = useSuggestions(open ? value : '', marketKey)
-  const [recent, setRecent] = useState(() => readRecentSearches())
+  const [recent, setRecent] = useState(() => publicData ? [] : readRecentSearches())
   const showRecent = open && !value.trim() && recent.length > 0
   const options = showRecent ? recent.map((entry) => ({ recent: true, name: entry })) : suggestions
   function choose(entry) {
     setOpen(false)
     setActive(-1)
     if (entry.recent) { onChange(entry.name); onSubmit(entry.name); return }
-    setRecent(rememberSearch(entry.name))
+    if (!publicData) setRecent(rememberSearch(entry.name))
     onPick(entry)
   }
   return (
@@ -87,7 +89,7 @@ function NameField({ value, onChange, inputRef, marketKey, onPick, onSubmit }) {
           else if (event.key === 'ArrowUp') { event.preventDefault(); setActive((index) => Math.max(-1, index - 1)) }
           else if (event.key === 'Enter') {
             if (open && options[active]) { event.preventDefault(); choose(options[active]) }
-            else { setOpen(false); setRecent(rememberSearch(value)) }
+            else { setOpen(false); if (!publicData) setRecent(rememberSearch(value)) }
           } else if (event.key === 'Escape') {
             event.preventDefault()
             if (open) setOpen(false); else event.currentTarget.blur()
@@ -106,7 +108,7 @@ function NameField({ value, onChange, inputRef, marketKey, onPick, onSubmit }) {
                   <AuctionItem item={entry} size={20} />
                   <span className="ah-suggest__meta">
                     {entry.priced ? <><Coins value={entry.minUnitBuyout} compact /> · {entry.quantity?.toLocaleString('en-US')}</>
-                      : entry.listed ? `${entry.variants} version${entry.variants === 1 ? '' : 's'}` : 'none on this AH'}
+                      : entry.listed ? `${entry.variants} version${entry.variants === 1 ? '' : 's'}` : publicData ? 'no price recorded' : 'none on this AH'}
                   </span>
                 </>
               )}
@@ -182,7 +184,7 @@ function FilterMenu({ state, server, levels, setLevels }) {
 
 // AuctionHouseSearchBarTemplate: favorites, the search box, Filter, Search.
 // Search (or Enter) searches the selected category with the text.
-function SearchBar({ state, server, inputRef, onPick, home, picked, onFavorites, hasFavorites }) {
+function SearchBar({ state, server, inputRef, onPick, home, picked, onFavorites, hasFavorites, publicData }) {
   const [value, setValue] = useState(state.q)
   const [levels, setLevels] = useState({ minLevel: state.minLevel, maxLevel: state.maxLevel })
   useEffect(() => { setValue(state.q) }, [state.q])
@@ -190,10 +192,10 @@ function SearchBar({ state, server, inputRef, onPick, home, picked, onFavorites,
   const search = (q = value) => goAuction({ ...state, ...levels, q: q.trim(), category: picked[0] || '', sub: picked[1] || '', slot: picked[2] || '', page: 1, sel: '' }, server)
   return (
     <form className="ah-search" role="search" aria-label="Search the auction house" onSubmit={(event) => { event.preventDefault(); search() }}>
-      <button type="button" className={`ah-fav-button${home ? ' is-on' : ''}${hasFavorites ? '' : ' is-empty'}`} title="Favorites" aria-label="Show favorites" aria-pressed={home}
+      {!publicData ? <button type="button" className={`ah-fav-button${home ? ' is-on' : ''}${hasFavorites ? '' : ' is-empty'}`} title="Favorites" aria-label="Show favorites" aria-pressed={home}
         onClick={() => { setValue(''); onFavorites(); goAuction({ market: state.market, tab: 'browse' }, server) }}>
         <img src="/auction-art/favorite.webp" alt="" width="40" height="36" />
-      </button>
+      </button> : null}
       <NameField value={value} onChange={setValue} inputRef={inputRef} marketKey={state.market} onSubmit={search}
         onPick={(entry) => { setValue(entry.name); onPick(entry) }} />
       <span className="ah-spacer" />
@@ -233,7 +235,7 @@ const CategoryList = memo(function CategoryList({ categories, picked, onPick }) 
   )
 })
 
-function Cell({ column, row }) {
+function Cell({ column, row, onInspect }) {
   const listed = row.listing === 'listed'
   switch (column.id) {
     case 'price':
@@ -241,11 +243,8 @@ function Cell({ column, row }) {
       if (row.listing === 'variants') return <span className="ah-listing ah-listing--none">{row.variants} versions</span>
       return <ListingState listing={row.listing} observedAt={row.observedAt} note={row.listingNote} ageSeconds={row.ageSeconds} />
     case 'name':
-      return (
-        <>
-          <AuctionItem item={rowItem(row)} variantName={rowVariant(row)} size={28} />
-        </>
-      )
+      return <AuctionItem item={rowItem(row)} variantName={rowVariant(row)} size={28} className={onInspect ? 'ah-result-item' : ''}
+        onClick={onInspect ? (event) => { event.stopPropagation(); onInspect(row) } : undefined} />
     case 'level': return row.item.requiredLevel || ''
     case 'quantity': return listed ? row.quantity.toLocaleString('en-US') : '—'
     default: return null
@@ -273,8 +272,10 @@ function NothingListed({ state, data, onInspect }) {
 }
 
 export default function AuctionBrowse({ state, server, active, inputRef, favorites, favoriteRows, favoritesStatus, onFavoritesChange, onInspect }) {
-  const home = isHome(state)
-  const url = searchUrl(state, home)
+  const publicData = usePublicData()
+  const api = useMarketApi()
+  const home = !publicData && isHome(state)
+  const url = searchUrl(state, home, api, publicData)
   // At home the request is small: its category counts fill the list.
   const search = useMarketResource(url)
   const data = search.data
@@ -287,7 +288,7 @@ export default function AuctionBrowse({ state, server, active, inputRef, favorit
   const selected = rows.find((row) => rowId(row) === sel) || null
   const total = home ? rows.length : data?.total || 0
   const pageSize = data?.pageSize || 50
-  const pages = home ? 1 : Math.max(1, Math.ceil(total / pageSize))
+  const pages = home ? 1 : Math.min(data?.pageLimit ?? Infinity, Math.max(1, Math.ceil(total / pageSize)))
   const status = home ? favoritesStatus : search.status
   const detail = !home && data?.detailColumn === 'level'
   const columns = COLUMNS.filter((column) => !column.detail || detail)
@@ -330,7 +331,7 @@ export default function AuctionBrowse({ state, server, active, inputRef, favorit
       if (event.key === 'ArrowDown' || event.key === 'j') move(1)
       else if (event.key === 'ArrowUp' || event.key === 'k') move(-1)
       else if (event.key === 'Enter' && selected && !event.target.closest?.('button, a')) inspect(selected)
-      else if (event.key === 'f' && selected) {
+      else if (!publicData && event.key === 'f' && selected) {
         const itemId = selected.item.itemId
         marketWrite(`/api/market/favorites/${itemId}`, { method: favorites.has(itemId) ? 'DELETE' : 'PUT' }).then(onFavoritesChange)
       } else if (event.key === '[' && !home && state.page > 1) goAuction({ ...state, page: state.page - 1, sel: '' }, server)
@@ -347,7 +348,7 @@ export default function AuctionBrowse({ state, server, active, inputRef, favorit
   const where = data?.filters?.category?.labels?.join(' › ')
   return (
     <div className="ah-buy" hidden={!active}>
-      <SearchBar state={state} server={server} inputRef={inputRef} home={home} picked={picked} onFavorites={clearPicked} hasFavorites={favoriteRows.length > 0} onPick={(entry) => {
+      <SearchBar state={state} server={server} inputRef={inputRef} home={home} picked={picked} onFavorites={clearPicked} hasFavorites={favoriteRows.length > 0} publicData={publicData} onPick={(entry) => {
         goAuction({ ...state, q: entry.name, page: 1, sel: '' }, server)
         onInspect({ itemId: entry.itemId, itemKey: '', name: entry.name, qualityId: entry.qualityId })
       }} />
@@ -357,12 +358,12 @@ export default function AuctionBrowse({ state, server, active, inputRef, favorit
           {home ? 'Favorites' : state.q ? <>Results for “{state.q}”{where ? <small>in {where}</small> : null}</> : where || 'Results'}
         </div>
         {status === 'loading' ? <div className="ah-loading" aria-label="Searching">Searching</div> : null}
-        {status === 'error' ? <div className="ah-empty">The auction house could not be searched. <button type="button" className="ah-button" onClick={search.reload}>Retry</button></div> : null}
+        {status === 'error' || status === 'missing' ? <div className="ah-empty">The auction house could not be searched. <button type="button" className="ah-button" onClick={search.reload}>Retry</button></div> : null}
         {home && status !== 'loading' && !rows.length ? (
           <div className="ah-empty">No favorites yet.<p>Search for an item or pick a category, then click the star to keep an item here with its price on this auction house.</p></div>
         ) : null}
         {!home && data && !rows.length && status !== 'loading' ? (state.q ? <NothingListed state={state} data={data} onInspect={inspect} />
-          : <div className="ah-empty">Nothing is listed here in this category.</div>) : null}
+          : <div className="ah-empty">{state.category ? 'No listings were recorded here in this category.' : 'No listings were recorded for this house. Search by item name or ID to check its history.'}</div>) : null}
         {rows.length ? (
           <div className="ah-table-wrap" ref={scrollRef}>
             <table ref={tableRef} className="ah-table" aria-rowcount={total + 1} aria-label="Auction items">
@@ -380,7 +381,7 @@ export default function AuctionBrowse({ state, server, active, inputRef, favorit
                       </th>
                     )
                   })}
-                  <th scope="col" className="ah-col-fav"><span className="ah-head"><span className="gw-sr">Favorite</span></span></th>
+                  {!publicData ? <th scope="col" className="ah-col-fav"><span className="ah-head"><span className="gw-sr">Favorite</span></span></th> : null}
                 </tr>
               </thead>
               <tbody>
@@ -390,9 +391,9 @@ export default function AuctionBrowse({ state, server, active, inputRef, favorit
                   return (
                     <tr key={id} data-row={id} aria-rowindex={from + index + 1} aria-selected={isSelected}
                       className={`${isSelected ? 'is-selected' : ''}${row.listing !== 'listed' ? ' is-unlisted' : ''}`}
-                      onClick={() => { if (!isSelected) select(row) }} onDoubleClick={() => inspect(row)}>
-                      {columns.map((column) => <td key={column.id} className={`ah-col-${column.detail ? 'detail' : column.id}`}><Cell column={column} row={row} /></td>)}
-                      <td className="ah-col-fav"><FavoriteStar itemId={row.item.itemId} favorite={favorites.has(row.item.itemId)} onChange={onFavoritesChange} /></td>
+                      onClick={() => { if (!isSelected) select(row) }} onDoubleClick={publicData ? undefined : () => inspect(row)}>
+                      {columns.map((column) => <td key={column.id} className={`ah-col-${column.detail ? 'detail' : column.id}`}><Cell column={column} row={row} onInspect={publicData ? inspect : undefined} /></td>)}
+                      {!publicData ? <td className="ah-col-fav"><FavoriteStar itemId={row.item.itemId} favorite={favorites.has(row.item.itemId)} onChange={onFavoritesChange} /></td> : null}
                     </tr>
                   )
                 })}
@@ -402,7 +403,7 @@ export default function AuctionBrowse({ state, server, active, inputRef, favorit
         ) : null}
         {!home && total ? (
           <footer className="ah-list__foot">
-            <span aria-live="polite">{from}–{to} of {total.toLocaleString('en-US')}</span>
+            <span aria-live="polite">{rows.length ? `${from}–${to} of ${total.toLocaleString('en-US')}` : 'No results on this page'}{data?.pageLimit && state.page === data.pageLimit && total > pages * pageSize ? ' · Narrow your search for more results' : ''}</span>
             <span className="ah-spacer" />
             <nav className="ah-pager" aria-label="Pages">
               <button type="button" className="ah-button" style={{ minWidth: 0 }} disabled={state.page <= 1} onClick={() => goAuction({ ...state, page: state.page - 1, sel: '' }, server)} aria-label="Previous page">◀</button>
@@ -425,7 +426,7 @@ export default function AuctionBrowse({ state, server, active, inputRef, favorit
               <span className="ah-spacer" />
               <button type="button" className="ah-button" onClick={() => inspect(selected)} title="Open (Enter or double-click)">Open</button>
             </>
-          ) : <span>Click an item to select it, double-click to open it. Buying happens in the game.</span>}
+          ) : <span>{publicData ? 'Open an item by name to check its prices and history. Prices are observed asking prices.' : 'Click an item to select it, double-click to open it. Buying happens in the game.'}</span>}
         </div>
       </section>
     </div>

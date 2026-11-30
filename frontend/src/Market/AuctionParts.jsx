@@ -8,17 +8,18 @@ import { marketWrite } from './useMarket.js'
 // An item as the auction house lists it: the icon in its quality border and
 // the name in its quality color, one hover area for both (no flicker between
 // them), with the game's tooltip. Keyboard focus shows the same tooltip.
-export function AuctionItem({ item, size = 28, variantName = '', showName = true, className = '', tooltip = true }) {
+export function AuctionItem({ item, size = 28, variantName = '', showName = true, className = '', tooltip = true, onClick }) {
   if (!item) return null
   const quality = Number.isFinite(Number(item.qualityId)) ? Number(item.qualityId) : 1
   const name = variantName || item.name || `Item ${item.itemId}`
+  const Element = onClick ? 'button' : 'span'
   const label = (
-    <span className={`ah-item ah-item--q${quality}${className ? ` ${className}` : ''}`} tabIndex={tooltip ? 0 : -1} style={{ '--ah-icon': `${size}px` }}>
+    <Element {...(onClick ? { type: 'button', onClick } : { tabIndex: tooltip ? 0 : -1 })} className={`ah-item ah-item--q${quality}${className ? ` ${className}` : ''}`} style={{ '--ah-icon': `${size}px` }}>
       <span className="ah-item__icon" aria-hidden="true">
         <WowIcon src={item.mediaUrl} iconFileId={item.iconFileDataId} itemId={item.itemId} label={name} quality={quality} size={size} />
       </span>
       {showName ? <span className="ah-item__name">{name}</span> : null}
-    </span>
+    </Element>
   )
   return tooltip ? <GameTooltipHover item={tooltipItem(item, { variantName })}>{label}</GameTooltipHover> : label
 }

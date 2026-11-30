@@ -18,10 +18,10 @@ export function viewport() {
 
 // The open item windows, kept for the browser session. Several at once;
 // opening an item that is already open focuses its window instead.
-export function useInspectors() {
-  const [windows, setWindows] = useState(() => readInspectors(viewport()))
+export function useInspectors({ persistent = true } = {}) {
+  const [windows, setWindows] = useState(() => persistent ? readInspectors(viewport()) : [])
   const [focus, setFocus] = useState(null)
-  useEffect(() => { storeInspectors(windows) }, [windows])
+  useEffect(() => { if (persistent) storeInspectors(windows) }, [windows, persistent])
   useEffect(() => {
     let frame = 0
     const onResize = () => {
