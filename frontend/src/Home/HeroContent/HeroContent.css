@@ -131,17 +131,8 @@
   width: 2.75rem;
   height: 2.75rem;
   padding: 0;
-  border: 1px solid rgba(196, 166, 103, 0.35);
-  background: rgba(3, 8, 15, 0.55);
-  color: var(--color-text-strong);
   font: inherit;
   cursor: pointer;
-  transition: background var(--duration-fast) var(--ease-standard);
-}
-
-.hero-content__playback button:hover,
-.hero-content__playback button:focus-visible {
-  background: rgba(196, 166, 103, 0.22);
 }
 
 .hero-content__playback button:disabled {

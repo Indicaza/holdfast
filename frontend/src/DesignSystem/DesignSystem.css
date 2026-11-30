@@ -13,7 +13,6 @@
 /* Button */
 
 .ds-button {
-  --interactive-radius: var(--control-radius);
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -21,8 +20,6 @@
   gap: var(--space-2);
   min-height: var(--control-height-md);
   padding: 0 var(--space-6);
-  border: 1px solid transparent;
-  color: var(--color-text-strong);
   font-size: var(--control-font-size);
   font-weight: var(--font-weight-semibold);
   letter-spacing: 0.01em;
@@ -35,37 +32,15 @@
 .ds-button--lg { min-height: var(--control-height-lg); padding-inline: var(--space-8); font-size: var(--control-font-size-lg); }
 .ds-button--block { display: flex; width: 100%; }
 
-.ds-button--primary {
-  border-color: var(--button-primary-border);
-  background: var(--button-primary);
-  color: var(--button-primary-text);
-}
-
-.ds-button--secondary {
-  border-color: var(--button-secondary-border);
-  background: var(--button-secondary);
-}
-
+/* Other variants' surface: theme/buttons.css. */
 .ds-button--ghost {
+  border: 1px solid transparent;
   padding-inline: var(--space-3);
   background: transparent;
   color: var(--color-accent-bright);
 }
 
-.ds-button--danger {
-  border-color: var(--color-danger-border);
-  background: var(--color-danger-soft);
-  color: var(--color-danger);
-}
-
 @media (hover: hover) {
-  .ds-button--primary:not(:disabled):not([aria-disabled="true"]):hover { background: var(--button-primary-hover); }
-
-  .ds-button--secondary:not(:disabled):not([aria-disabled="true"]):hover {
-    border-color: var(--button-secondary-border-hover);
-    background: var(--button-secondary-hover);
-  }
-
   .ds-button--ghost:not(:disabled):not([aria-disabled="true"]):hover { background: rgba(196, 166, 103, 0.1); }
 }
 
@@ -78,7 +53,6 @@
 .ds-button[aria-disabled="true"] {
   opacity: 0.5;
   cursor: not-allowed;
-  box-shadow: none;
 }
 
 .ds-button--loading { cursor: progress; }

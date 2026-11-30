@@ -1,0 +1,226 @@
+/* Sculpted buttons: soft rubber stretched over a physical key. One surface
+   for the navbar, the site's action buttons, the shared Button and the app's
+   gw-btn; a variant changes only the --key-* colors. The in-game tools (ah-*)
+   keep the game's own art. Components set layout only.
+
+   The surface never moves the pointer off the button:
+   - Hover only grows it, from the center (no lift), so it always covers the
+     area it had at rest. `scale` does not affect layout.
+   - Pressing makes it smaller, so from the first hover ::before reaches just
+     past the grown edge. The pointer stays on the button through a press and
+     release there. It is small enough to stay clear of a neighbor. */
+
+/* Text buttons share their size and type. */
+:where(
+  .hero-content__primary,
+  .hero-content__secondary,
+  .founding-mission__action,
+  .founding-callout__action,
+  .public-join-callout__action,
+  .join-action,
+  .guildweaver-download__primary,
+  .guildweaver-download__secondary,
+  .guildweaver-connect-button,
+  .quests-page__command-actions button,
+  .quests-page__empty-create,
+  .member-profile__action,
+  .navbar__sign-in-button,
+  .navbar__link
+) {
+  display: inline-flex;
+  min-height: var(--control-height-sm);
+  align-items: center;
+  justify-content: center;
+  padding: 0 var(--space-5);
+  font-family: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.01em;
+  line-height: 1.2;
+  text-align: center;
+}
+
+:where(
+  .hero-content__primary,
+  .hero-content__secondary,
+  .hero-content__playback button,
+  .founding-mission__action,
+  .founding-callout__action,
+  .public-join-callout__action,
+  .join-action,
+  .guildweaver-download__primary,
+  .guildweaver-download__secondary,
+  .guildweaver-connect-button,
+  .quests-page__command-actions button,
+  .quests-page__empty-create,
+  .member-profile__action,
+  .modal__close,
+  .navbar__sign-in-button,
+  .navbar__link,
+  .navbar__menu-button,
+  .navbar__account-button,
+  .ds-button:not(.ds-button--ghost),
+  .gw-btn:not(.gw-btn--ghost),
+  .gw-icon-btn:not(.gw-icon-btn--quiet),
+  .gw-search-trigger
+) {
+  /* Midnight rubber: the default, secondary and icon buttons. */
+  --interactive-radius: var(--radius-pill);
+  --key: #1d2a3e;
+  --key-hover: #293a54;
+  --key-pressed: #162132;
+  --key-edge: rgba(150, 174, 210, 0.26);
+  --key-ink: #eef0f3;
+  --key-light: rgba(214, 228, 255, 0.28);
+  --key-shade: rgba(2, 6, 14, 0.55);
+  --key-glow: rgba(128, 164, 224, 0.26);
+  /* Latched: the current page, or a switch that is on. */
+  --key-on: #4b3c1b;
+  --key-on-edge: #dcbf79;
+  --key-on-ink: #ffe9b0;
+
+  position: relative;
+  border: 1px solid var(--key-edge);
+  background-color: var(--key);
+  background-image:
+    radial-gradient(120% 70% at 50% -8%, rgba(255, 255, 255, 0.24), transparent 70%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.07), transparent 46%, rgba(0, 0, 0, 0.2));
+  background-origin: border-box;
+  /* Every state has these six layers in this order, so they can animate:
+     top highlight, lower bevel, pressed-in shade, contact, depth, bloom. */
+  box-shadow:
+    inset 0 1px 1px var(--key-light),
+    inset 0 -3px 5px var(--key-shade),
+    inset 0 0 0 transparent,
+    0 1px 2px rgba(0, 0, 0, 0.5),
+    0 5px 11px -3px rgba(0, 0, 0, 0.6),
+    0 0 0 transparent;
+  color: var(--key-ink);
+  transition-property: background-color, border-color, box-shadow, color, filter, opacity, scale;
+  transition-duration: 170ms;
+
+  &:where(:hover, :focus-visible) {
+    background-color: var(--key-hover);
+    box-shadow:
+      inset 0 2px 2px var(--key-light),
+      inset 0 -3px 5px var(--key-shade),
+      inset 0 0 0 transparent,
+      0 2px 3px rgba(0, 0, 0, 0.45),
+      0 9px 18px -4px rgba(0, 0, 0, 0.7),
+      0 0 18px 1px var(--key-glow);
+  }
+
+  &:where([aria-current="page"], [aria-current="true"], [aria-pressed="true"], .navbar__menu-button[aria-expanded="true"], .navbar__account-button[aria-expanded="true"]) {
+    border-color: var(--key-on-edge);
+    background-color: var(--key-on);
+    box-shadow:
+      inset 0 1px 1px rgba(255, 233, 176, 0.2),
+      inset 0 -1px 2px rgba(255, 220, 140, 0.16),
+      inset 0 3px 7px rgba(0, 0, 0, 0.42),
+      0 0 0 2px rgba(220, 191, 121, 0.2),
+      0 3px 8px -3px rgba(0, 0, 0, 0.6),
+      0 0 16px 1px rgba(228, 190, 104, 0.34);
+    color: var(--key-on-ink);
+  }
+
+  &:where(:active) {
+    background-color: var(--key-pressed);
+    box-shadow:
+      inset 0 1px 1px transparent,
+      inset 0 -1px 2px var(--key-light),
+      inset 0 4px 9px rgba(0, 0, 0, 0.5),
+      0 1px 1px rgba(0, 0, 0, 0.4),
+      0 1px 3px -1px rgba(0, 0, 0, 0.5),
+      0 0 10px var(--key-glow);
+    transition-duration: 150ms;
+  }
+
+  &:where(:hover, :active)::before {
+    position: absolute;
+    inset: calc(-2.2% - 2px);
+    border-radius: inherit;
+    content: "";
+  }
+
+  &:where(:disabled, [aria-disabled="true"]) {
+    background-color: var(--key);
+    box-shadow: inset 0 1px 1px var(--key-light);
+  }
+}
+
+/* Polished gold rubber: the one primary action. */
+:where(
+  .hero-content__primary,
+  .founding-mission__action,
+  .founding-callout__action,
+  .public-join-callout__action,
+  .join-action--primary,
+  .guildweaver-download__primary,
+  .guildweaver-connect-button,
+  .quests-page__command-actions .quests-page__create,
+  .quests-page__empty-create,
+  .member-profile__action--primary,
+  .navbar__sign-in-button,
+  .ds-button--primary,
+  .gw-btn--primary
+) {
+  --key: #d3b061;
+  --key-hover: #e3c277;
+  --key-pressed: #bd9a4e;
+  --key-edge: #f0d798;
+  --key-ink: #171105;
+  --key-light: rgba(255, 250, 226, 0.8);
+  --key-shade: rgba(92, 58, 8, 0.5);
+  --key-glow: rgba(232, 196, 112, 0.42);
+  --key-on: #e8c97f;
+  --key-on-edge: #fff0c2;
+  --key-on-ink: #171105;
+}
+
+:where(.ds-button--danger) {
+  --key: #43201f;
+  --key-hover: #592927;
+  --key-pressed: #351918;
+  --key-edge: var(--color-danger-border);
+  --key-ink: #ffc2b6;
+  --key-light: rgba(255, 196, 184, 0.26);
+  --key-glow: rgba(229, 72, 54, 0.28);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :where(
+    .hero-content__primary,
+    .hero-content__secondary,
+    .hero-content__playback button,
+    .founding-mission__action,
+    .founding-callout__action,
+    .public-join-callout__action,
+    .join-action,
+    .guildweaver-download__primary,
+    .guildweaver-download__secondary,
+    .guildweaver-connect-button,
+    .quests-page__command-actions button,
+    .quests-page__empty-create,
+    .member-profile__action,
+    .modal__close,
+    .navbar__sign-in-button,
+    .navbar__link,
+    .navbar__menu-button,
+    .navbar__account-button,
+    .ds-button:not(.ds-button--ghost),
+    .gw-btn:not(.gw-btn--ghost),
+    .gw-icon-btn:not(.gw-icon-btn--quiet),
+    .gw-search-trigger
+  ):where(:not(:disabled, [aria-disabled="true"])) {
+    /* Full-width buttons grow less: the same share of them is more pixels. */
+    --key-grow: 1.03;
+
+    @media (hover: hover) and (pointer: fine) {
+      &:where(:hover) { scale: var(--key-grow); }
+    }
+
+    &:where(:active) { scale: 0.99; }
+  }
+
+  :where(.ds-button--block) { --key-grow: 1.01; }
+}

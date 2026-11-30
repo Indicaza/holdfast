@@ -14,28 +14,57 @@ test('public shell renders core pages', async ({ page }) => {
   await expect(page.locator('body')).toContainText(/Ranks|Rep/i)
 })
 
-test('navbar hitboxes stay still at the edge and between guild pages', async ({ page }) => {
+test('navbar buttons grow in place, keep the pointer at their edge and stay put between guild pages', async ({ page }) => {
   await page.goto('/holdfast')
   const navbar = page.locator('.navbar')
   const nav = navbar.getByRole('navigation', { name: 'Primary navigation' })
   const charter = nav.getByRole('link', { name: 'Charter' })
+  const ranks = nav.getByRole('link', { name: 'Ranks' })
   const signIn = navbar.getByRole('button', { name: 'Sign in', exact: true })
   await expect(signIn).toBeVisible()
   await navbar.evaluate((element) => { element.dataset.navigationProbe = 'retained' })
+  const settle = (control) => control.evaluate((element) => Promise.allSettled(element.getAnimations().map((animation) => animation.finished)))
 
   for (const control of [charter, signIn]) {
-    const bounds = await control.boundingBox()
-    for (const [x, y] of [[bounds.x + 2, bounds.y + bounds.height / 2], [bounds.x + bounds.width - 6, bounds.y + bounds.height - 6]]) {
+    const rest = await control.boundingBox()
+    const neighbor = await ranks.boundingBox()
+    const center = [rest.x + rest.width / 2, rest.y + rest.height / 2]
+    // Counts clicks without following them, and every time the pointer falls off.
+    await control.evaluate((element) => {
+      element.probe = { clicks: 0, leaves: 0, stop: new AbortController() }
+      const options = { signal: element.probe.stop.signal }
+      element.addEventListener('click', (event) => { event.preventDefault(); event.stopPropagation(); element.probe.clicks += 1 }, options)
+      element.addEventListener('pointerleave', () => { element.probe.leaves += 1 }, options)
+    })
+
+    await page.mouse.move(...center, { steps: 4 })
+    await expect.poll(() => control.evaluate((element) => element.matches(':hover'))).toBe(true)
+    await settle(control)
+    const grown = await control.boundingBox()
+    // It grows evenly on every side, so it always covers where it was.
+    expect(grown.width).toBeGreaterThan(rest.width)
+    expect(grown.x).toBeLessThan(rest.x)
+    expect(grown.y).toBeLessThan(rest.y)
+    expect(grown.x + grown.width).toBeGreaterThan(rest.x + rest.width)
+    expect(grown.y + grown.height).toBeGreaterThan(rest.y + rest.height)
+    expect(await ranks.boundingBox()).toEqual(neighbor)
+
+    const edges = [[grown.x + 0.25, center[1]], [grown.x + grown.width - 0.25, center[1]], [center[0], grown.y + 0.25], [center[0], grown.y + grown.height - 0.25]]
+    for (const [x, y] of edges) {
       await page.mouse.move(x, y, { steps: 4 })
-      await expect.poll(() => control.evaluate((element) => element.matches(':hover'))).toBe(true)
-      await control.evaluate((element) => Promise.allSettled(element.getAnimations().map((animation) => animation.finished)))
-      expect(await control.boundingBox()).toEqual(bounds)
       await page.mouse.down()
-      await control.evaluate((element) => Promise.allSettled(element.getAnimations().map((animation) => animation.finished)))
-      expect(await control.boundingBox()).toEqual(bounds)
-      await page.mouse.move(0, 0)
+      await settle(control)
+      expect(await control.evaluate((element) => element.matches(':hover') && element.matches(':active'))).toBe(true)
+      expect((await control.boundingBox()).width).toBeLessThan(rest.width)
       await page.mouse.up()
+      await settle(control)
+      expect(await control.evaluate((element) => element.matches(':hover'))).toBe(true)
+      await page.mouse.move(...center)
     }
+    expect(await control.evaluate(({ probe }) => { probe.stop.abort(); return [probe.clicks, probe.leaves] })).toEqual([edges.length, 0])
+    await page.mouse.move(0, 400)
+    await settle(control)
+    expect(await control.boundingBox()).toEqual(rest)
   }
 
   const before = await signIn.boundingBox()
