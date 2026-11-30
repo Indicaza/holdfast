@@ -25,9 +25,14 @@ test('signed out, the workspace opens on the Dungeon Atlas, requests no private 
   await expect(page).toHaveURL(/\/dashboard\/characters\?character=someone$/)
   await expect(heading(page)).toHaveText('Characters')
   await expect(page.getByRole('link', { name: 'Back to site' })).toHaveAttribute('href', '/')
+  await expect(page.locator('main').getByRole('button', { name: 'Sign in with Discord' })).toBeVisible()
+  const marketsResponse = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === '/api/game-data/v1/auction-house/markets' && response.request().method() === 'GET')
   await rail(page).getByRole('link', { name: /^Auction House/ }).click()
   await expect(heading(page)).toHaveText('Auction House')
-  await expect(page.locator('main').getByRole('button', { name: 'Sign in with Discord' })).toBeVisible()
+  expect((await marketsResponse).status()).toBe(200)
+  await expect(page.getByRole('heading', { name: 'Browse Auctions' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Sign in with Discord' })).toBeVisible()
   for (const route of ['/api/player/overview', '/api/player/characters', '/api/player/devices', '/api/player/farming']) {
     expect((await request.get(route)).status(), route).toBe(401)
   }
