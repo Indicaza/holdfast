@@ -22,6 +22,12 @@ export function ensureCharacterSnapshotObservabilitySchema(db) {
   `);
 }
 
+const SELECT_SNAPSHOTS = `
+  SELECT snapshots.*, ingests.device_id, ingests.bridge_revision, ingests.received_at
+  FROM character_snapshots snapshots
+  LEFT JOIN character_snapshot_ingests ingests ON ingests.snapshot_id = snapshots.id
+`;
+
 function parsePayload(value) {
   try {
     return JSON.parse(value || "{}");
@@ -103,14 +109,7 @@ export function recordCharacterSnapshotInDatabase({
 
   return snapshotFromRow(
     db
-      .prepare(
-        `
-          SELECT s.*, i.device_id, i.bridge_revision, i.received_at
-          FROM character_snapshots s
-          LEFT JOIN character_snapshot_ingests i ON i.snapshot_id = s.id
-          WHERE s.id = ?
-        `,
-      )
+      .prepare(`${SELECT_SNAPSHOTS} WHERE snapshots.id = ?`)
       .get(snapshotId),
   );
 }
@@ -143,16 +142,12 @@ export async function readLatestCharacterSnapshot(characterId) {
     ensureCharacterSnapshotObservabilitySchema(db);
     return snapshotFromRow(
       db
-        .prepare(
-          `
-            SELECT s.*, i.device_id, i.bridge_revision, i.received_at
-            FROM character_snapshots s
-            LEFT JOIN character_snapshot_ingests i ON i.snapshot_id = s.id
-            WHERE s.character_id = ?
-            ORDER BY s.captured_at DESC, s.id DESC
-            LIMIT 1
-          `,
-        )
+        .prepare(`
+          ${SELECT_SNAPSHOTS}
+          WHERE snapshots.character_id = ?
+          ORDER BY snapshots.captured_at DESC, snapshots.id DESC
+          LIMIT 1
+        `)
         .get(String(characterId)),
     );
   });

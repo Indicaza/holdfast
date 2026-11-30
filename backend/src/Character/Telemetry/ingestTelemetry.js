@@ -36,7 +36,7 @@ export function ingestTelemetry({
 }
 
 function storeTelemetry({ deviceId, memberId, incoming, domainValidation, receivedAt }) {
-  const result = recordTelemetry({
+  const recordResult = recordTelemetry({
     deviceId,
     memberId,
     idempotencyKey: incoming.idempotencyKey,
@@ -47,81 +47,87 @@ function storeTelemetry({ deviceId, memberId, incoming, domainValidation, receiv
     receivedAt,
   });
 
-  if (result.status === "invalid") {
+  if (recordResult.status === "invalid") {
     return { status: "invalid", error: "invalid_telemetry_record" };
   }
 
-  if (result.status === "conflict" || result.replacementDeviceReceipt) return result;
+  if (recordResult.status === "conflict" || recordResult.replacementDeviceReceipt) return recordResult;
 
-  const persistedEnvelope = result.record?.envelope || incoming.envelope;
+  const persistedEnvelope = recordResult.record?.envelope || incoming.envelope;
+  const eventType = String(persistedEnvelope?.eventType || incoming.eventType);
+  const handlerName = domainValidation.handler?.eventType || "opaque";
   const rawCharacterId = String(persistedEnvelope?.characterId || "").trim();
   let canonicalCharacterId = associateTelemetryRecordCharacter({
-    recordId: result.record?.id,
+    recordId: recordResult.record?.id,
     memberId,
     deviceId,
     rawCharacterId,
   });
   let changedSections = [];
 
-  if (incoming.kind === "state" && result.record) {
+  if (incoming.kind === "state" && recordResult.record) {
     const persistedRecord = {
       ...incoming,
       envelope: persistedEnvelope,
-      eventType: String(persistedEnvelope.eventType || incoming.eventType),
+      eventType,
     };
     const canonicalPayload = canonicalTelemetryPayload(persistedRecord);
-    const latest = storeLatestTelemetryState({
+    const latestState = storeLatestTelemetryState({
       memberId,
       deviceId,
       rawCharacterId,
       canonicalCharacterId,
-      eventType: persistedRecord.eventType,
-      handlerName: domainValidation.handler?.eventType || "opaque",
+      eventType,
+      handlerName,
       streamKey: incoming.streamKey,
       revision: incoming.revision,
       envelopeSchemaVersion: persistedEnvelope.schemaVersion,
       payloadSchemaVersion: incoming.payloadSchemaVersion,
       capturedAt: persistedEnvelope.capturedAt,
       receivedAt,
-      recordId: result.record.id,
+      recordId: recordResult.record.id,
       envelope: persistedEnvelope,
       payload: canonicalPayload,
     });
 
-    if (latest?.recordId === result.record.id) {
-      withGuildDatabase((db) => projectPublicGameDataInDatabase(db, { eventType: persistedRecord.eventType, envelope: persistedEnvelope, payload: canonicalPayload }));
+    if (latestState?.recordId === recordResult.record.id) {
+      withGuildDatabase((db) => projectPublicGameDataInDatabase(db, {
+        eventType,
+        envelope: persistedEnvelope,
+        payload: canonicalPayload,
+      }));
     }
 
     // The character read model the website renders from (ReadModel/).
     ensureCharacterReadModelCurrent();
-    const projected = withGuildDatabase((db) => projectTelemetryStateInDatabase(db, {
+    const readModelResult = withGuildDatabase((db) => projectTelemetryStateInDatabase(db, {
       memberId,
       deviceId,
       rawCharacterId,
-      eventType: persistedRecord.eventType,
+      eventType,
       payload: canonicalPayload,
       capturedAt: persistedEnvelope.capturedAt,
       receivedAt,
-      recordId: result.record.id,
+      recordId: recordResult.record.id,
       revision: incoming.revision,
       installationId: persistedEnvelope.installationId || "",
     }));
-    canonicalCharacterId = canonicalCharacterId || projected.characterId;
-    changedSections = projected.changed;
+    canonicalCharacterId = canonicalCharacterId || readModelResult.characterId;
+    changedSections = readModelResult.changed;
   }
 
   // Events a handler analyses (economic observations) are recorded by that
   // handler; the transport stays unaware of what they mean.
   let recordedEvent = null;
-  if (incoming.kind === "event" && result.record && domainValidation.handler?.recordEvent) {
+  if (incoming.kind === "event" && recordResult.record && domainValidation.handler?.recordEvent) {
     recordedEvent = withGuildDatabase((db) => domainValidation.handler.recordEvent(db, {
-      eventType: String(persistedEnvelope.eventType || incoming.eventType),
+      eventType,
       envelope: persistedEnvelope,
       memberId,
       deviceId,
       rawCharacterId,
       canonicalCharacterId: canonicalCharacterId || "",
-      recordId: result.record.id,
+      recordId: recordResult.record.id,
       streamKey: incoming.streamKey,
       receivedAt,
     }));
@@ -137,13 +143,13 @@ function storeTelemetry({ deviceId, memberId, incoming, domainValidation, receiv
   pruneRawTelemetryHistory({ deviceId, streamKey: incoming.streamKey });
 
   return {
-    status: result.status,
-    record: result.record,
-    receiptKey: result.receiptKey,
+    status: recordResult.status,
+    record: recordResult.record,
+    receiptKey: recordResult.receiptKey,
     canonicalCharacterId,
     rawCharacterId,
     changedSections,
     recordedEvent,
-    handlerName: domainValidation.handler?.eventType || "opaque",
+    handlerName,
   };
 }

@@ -6,29 +6,31 @@ const RAW_RECORDS_GLOBAL = 5000;
 // Recipe books make some states close to a megabyte, so a stream's raw history
 // is also capped by size. The newest record is always kept.
 const RAW_BYTES_PER_STREAM = 2 * 1024 * 1024;
+// Numeric capture times below this are Unix seconds; the rest are milliseconds.
+const FIRST_MILLISECOND_TIMESTAMP = 100_000_000_000;
 
-function text(value, maxLength = 240) {
+function boundedText(value, maxLength = 240) {
   return String(value ?? "").trim().slice(0, maxLength);
 }
 
-function capturedAt(value) {
+function normalizeCapturedAt(value) {
   if (typeof value === "number" && Number.isFinite(value)) {
-    const millis = value < 100000000000 ? value * 1000 : value;
-    const date = new Date(millis);
+    const milliseconds = value < FIRST_MILLISECOND_TIMESTAMP ? value * 1000 : value;
+    const date = new Date(milliseconds);
     if (!Number.isNaN(date.getTime())) return date.toISOString();
   }
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? new Date(0).toISOString() : date.toISOString();
 }
 
-function stateKey({ memberId, deviceId, rawCharacterId, eventType, streamKey }) {
+function buildStateKey({ memberId, deviceId, rawCharacterId, eventType, streamKey }) {
   if (rawCharacterId) {
-    return `character:${text(memberId, 160)}:${text(rawCharacterId, 200)}:${text(eventType, 120)}`;
+    return `character:${boundedText(memberId, 160)}:${boundedText(rawCharacterId, 200)}:${boundedText(eventType, 120)}`;
   }
-  return `stream:${text(deviceId, 160)}:${text(streamKey, 240)}`;
+  return `stream:${boundedText(deviceId, 160)}:${boundedText(streamKey, 240)}`;
 }
 
-function rowToState(row) {
+function stateFromRow(row) {
   if (!row) return null;
   return {
     stateKey: row.state_key,
@@ -52,22 +54,6 @@ function rowToState(row) {
   };
 }
 
-export function telemetryStreamAlreadyProcessed({ deviceId, streamKey, revision, idempotencyKey }) {
-  return withGuildDatabase((db) => {
-    const row = db.prepare(`
-      SELECT revision, idempotency_key
-      FROM guildweaver_telemetry_stream_heads
-      WHERE device_id = ? AND stream_key = ?
-      LIMIT 1
-    `).get(text(deviceId, 160), text(streamKey, 240));
-
-    if (!row) return false;
-    const currentRevision = Number(row.revision) || 0;
-    if (currentRevision > Number(revision)) return true;
-    return currentRevision === Number(revision) && row.idempotency_key === text(idempotencyKey, 240);
-  });
-}
-
 export function advanceTelemetryStreamHead({
   deviceId,
   streamKey,
@@ -86,10 +72,10 @@ export function advanceTelemetryStreamHead({
         updated_at = excluded.updated_at
       WHERE excluded.revision >= guildweaver_telemetry_stream_heads.revision
     `).run(
-      text(deviceId, 160),
-      text(streamKey, 240),
+      boundedText(deviceId, 160),
+      boundedText(streamKey, 240),
       Number(revision),
-      text(idempotencyKey, 240),
+      boundedText(idempotencyKey, 240),
       receivedAt,
     );
   });
@@ -106,15 +92,15 @@ export function storeLatestTelemetryState({
   revision,
   envelopeSchemaVersion,
   payloadSchemaVersion,
-  capturedAt: captured,
+  capturedAt,
   receivedAt,
   recordId,
   envelope,
   payload,
 }) {
   return withGuildDatabase((db) => {
-    const key = stateKey({ memberId, deviceId, rawCharacterId, eventType, streamKey });
-    const normalizedCapturedAt = capturedAt(captured);
+    const stateKey = buildStateKey({ memberId, deviceId, rawCharacterId, eventType, streamKey });
+    const normalizedCapturedAt = normalizeCapturedAt(capturedAt);
 
     db.prepare(`
       INSERT INTO guildweaver_telemetry_latest_state (
@@ -141,14 +127,14 @@ export function storeLatestTelemetryState({
           excluded.received_at >= guildweaver_telemetry_latest_state.received_at
         )
     `).run(
-      key,
-      text(memberId, 160),
-      text(deviceId, 160),
-      text(rawCharacterId, 200),
-      text(canonicalCharacterId, 200),
-      text(eventType, 120),
-      text(handlerName || "opaque", 120),
-      text(streamKey, 240),
+      stateKey,
+      boundedText(memberId, 160),
+      boundedText(deviceId, 160),
+      boundedText(rawCharacterId, 200),
+      boundedText(canonicalCharacterId, 200),
+      boundedText(eventType, 120),
+      boundedText(handlerName || "opaque", 120),
+      boundedText(streamKey, 240),
       Number(revision),
       Number(envelopeSchemaVersion) || 0,
       Number(payloadSchemaVersion) || 1,
@@ -160,8 +146,8 @@ export function storeLatestTelemetryState({
       encodeTelemetryJson(payload ?? {}),
     );
 
-    return rowToState(
-      db.prepare("SELECT * FROM guildweaver_telemetry_latest_state WHERE state_key = ? LIMIT 1").get(key),
+    return stateFromRow(
+      db.prepare("SELECT * FROM guildweaver_telemetry_latest_state WHERE state_key = ? LIMIT 1").get(stateKey),
     );
   });
 }
@@ -172,15 +158,15 @@ export function readLatestTelemetryState({ memberId = "", characterId = "", even
     const params = [];
     if (memberId) {
       clauses.push("member_id = ?");
-      params.push(text(memberId, 160));
+      params.push(boundedText(memberId, 160));
     }
     if (characterId) {
       clauses.push("(raw_character_id = ? OR canonical_character_id = ?)");
-      params.push(text(characterId, 200), text(characterId, 200));
+      params.push(boundedText(characterId, 200), boundedText(characterId, 200));
     }
     if (eventType) {
       clauses.push("event_type = ?");
-      params.push(text(eventType, 120));
+      params.push(boundedText(eventType, 120));
     }
 
     const rows = db.prepare(`
@@ -188,7 +174,7 @@ export function readLatestTelemetryState({ memberId = "", characterId = "", even
       ${clauses.length ? `WHERE ${clauses.join(" AND ")}` : ""}
       ORDER BY received_at DESC, event_type ASC
     `).all(...params);
-    return rows.map(rowToState);
+    return rows.map(stateFromRow);
   });
 }
 
@@ -203,10 +189,10 @@ export function pruneRawTelemetryHistory({ deviceId, streamKey }) {
         LIMIT ?
       )
     `).run(
-      text(deviceId, 160),
-      text(streamKey, 240),
-      text(deviceId, 160),
-      text(streamKey, 240),
+      boundedText(deviceId, 160),
+      boundedText(streamKey, 240),
+      boundedText(deviceId, 160),
+      boundedText(streamKey, 240),
       RAW_RECORDS_PER_STREAM,
     );
 
@@ -224,7 +210,7 @@ export function pruneRawTelemetryHistory({ deviceId, streamKey }) {
         )
         WHERE position > 1 AND retained_bytes > ?
       )
-    `).run(text(deviceId, 160), text(streamKey, 240), RAW_BYTES_PER_STREAM);
+    `).run(boundedText(deviceId, 160), boundedText(streamKey, 240), RAW_BYTES_PER_STREAM);
 
     db.prepare(`
       DELETE FROM guildweaver_telemetry_records

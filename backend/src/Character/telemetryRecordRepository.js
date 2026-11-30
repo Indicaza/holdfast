@@ -16,6 +16,9 @@ const FORBIDDEN_KEYS = new Set([
   "privatemessages",
 ]);
 
+const MAX_SANITIZE_DEPTH = 32;
+// Numeric capture times below this are Unix seconds; the rest are milliseconds.
+const FIRST_MILLISECOND_TIMESTAMP = 100_000_000_000;
 const PLAYER_GUID_PATTERN = /Player-\d+-[A-F0-9]+/gi;
 
 function normalizedKey(value) {
@@ -23,41 +26,41 @@ function normalizedKey(value) {
 }
 
 export function sanitizeTelemetryValue(value, depth = 0) {
-  if (depth > 32) return null;
+  if (depth > MAX_SANITIZE_DEPTH) return null;
   if (typeof value === "string") return value.replace(PLAYER_GUID_PATTERN, "Player-REDACTED");
   if (Array.isArray(value)) {
     return value.map((entry) => sanitizeTelemetryValue(entry, depth + 1));
   }
   if (!value || typeof value !== "object") return value;
 
-  const clean = {};
+  const sanitized = {};
   for (const [key, entry] of Object.entries(value)) {
     if (FORBIDDEN_KEYS.has(normalizedKey(key))) continue;
-    clean[key] = sanitizeTelemetryValue(entry, depth + 1);
+    sanitized[key] = sanitizeTelemetryValue(entry, depth + 1);
   }
-  return clean;
+  return sanitized;
 }
 
-function integer(value, fallback, min, max) {
+function boundedInteger(value, fallback, minimum, maximum) {
   const parsed = Number(value);
   if (!Number.isInteger(parsed)) return fallback;
-  return Math.min(max, Math.max(min, parsed));
+  return Math.min(maximum, Math.max(minimum, parsed));
 }
 
-function text(value, maxLength = 256) {
+function boundedText(value, maxLength = 256) {
   return String(value ?? "").trim().slice(0, maxLength);
 }
 
-function isoDate(value) {
+function isoDateOrEmpty(value) {
   if (!value) return "";
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? "" : date.toISOString();
 }
 
-function capturedAt(value) {
+function normalizeCapturedAt(value) {
   if (typeof value === "number" && Number.isFinite(value)) {
-    const millis = value < 100000000000 ? value * 1000 : value;
-    const date = new Date(millis);
+    const milliseconds = value < FIRST_MILLISECOND_TIMESTAMP ? value * 1000 : value;
+    const date = new Date(milliseconds);
     if (!Number.isNaN(date.getTime())) return date.toISOString();
   }
   const date = new Date(value);
@@ -65,10 +68,9 @@ function capturedAt(value) {
 }
 
 export function telemetryDomain(eventType) {
-  const normalized = text(eventType, 120).toLowerCase();
+  const normalized = boundedText(eventType, 120).toLowerCase();
   return (
-    normalized
-      .replace(/_(snapshot|observation|completed|learned|entered|killed|definition)$/, "") ||
+    normalized.replace(/_(snapshot|observation|completed|learned|entered|killed|definition)$/, "") ||
     "unknown"
   );
 }
@@ -80,12 +82,12 @@ function payloadFromRow(row) {
     : {};
 }
 
-function rowSummary(row) {
+function summaryFromRow(row) {
   const payload = payloadFromRow(row);
-  const characterName = text(row.character_name || payload.name, 96);
-  const memberName = text(row.member_name, 96);
-  const className = text(row.class_name || payload.class?.name || payload.class, 48);
-  const spec = text(row.spec || payload.specialization?.name || payload.spec?.name || payload.spec, 64);
+  const characterName = boundedText(row.character_name || payload.name, 96);
+  const memberName = boundedText(row.member_name, 96);
+  const className = boundedText(row.class_name || payload.class?.name || payload.class, 48);
+  const spec = boundedText(row.spec || payload.specialization?.name || payload.spec?.name || payload.spec, 64);
 
   return {
     id: Number(row.id),
@@ -111,30 +113,30 @@ function rowSummary(row) {
   };
 }
 
-function rowDetail(row) {
+function detailFromRow(row) {
   if (!row) return null;
   const envelope = parseTelemetryJson(row.envelope_json);
   return {
-    ...rowSummary(row),
+    ...summaryFromRow(row),
     envelope,
     payload: envelope?.payload && typeof envelope.payload === "object" ? envelope.payload : {},
   };
 }
 
-function telemetrySelect() {
+function selectTelemetryRecords() {
   return `
     SELECT
-      r.*,
-      m.display_name AS member_name,
-      COALESCE(c_direct.name, c_anonymous.name, '') AS character_name,
-      COALESCE(c_direct.class_name, c_anonymous.class_name, '') AS class_name,
-      COALESCE(c_direct.spec, c_anonymous.spec, '') AS spec
-    FROM guildweaver_telemetry_records r
-    LEFT JOIN members m ON m.id = r.member_id
-    LEFT JOIN characters c_direct
-      ON c_direct.id = r.character_id AND c_direct.member_id = r.member_id
-    LEFT JOIN characters c_anonymous
-      ON c_anonymous.id = ('guildweaver-id:' || r.character_id) AND c_anonymous.member_id = r.member_id
+      records.*,
+      members.display_name AS member_name,
+      COALESCE(direct_character.name, anonymous_character.name, '') AS character_name,
+      COALESCE(direct_character.class_name, anonymous_character.class_name, '') AS class_name,
+      COALESCE(direct_character.spec, anonymous_character.spec, '') AS spec
+    FROM guildweaver_telemetry_records records
+    LEFT JOIN members ON members.id = records.member_id
+    LEFT JOIN characters direct_character
+      ON direct_character.id = records.character_id AND direct_character.member_id = records.member_id
+    LEFT JOIN characters anonymous_character
+      ON anonymous_character.id = ('guildweaver-id:' || records.character_id) AND anonymous_character.member_id = records.member_id
   `;
 }
 
@@ -150,29 +152,36 @@ export function recordTelemetry({
 }) {
   return withGuildDatabase((db) => {
     const sanitizedEnvelope = sanitizeTelemetryValue(envelope);
-    const eventType = text(sanitizedEnvelope?.eventType, 120);
+    const eventType = boundedText(sanitizedEnvelope?.eventType, 120);
     const normalizedKind = kind === "event" ? "event" : "state";
-    const normalizedRevision = integer(revision, 0, 1, Number.MAX_SAFE_INTEGER);
-    const normalizedStreamKey = text(streamKey, 240);
-    const normalizedIdempotencyKey = text(idempotencyKey, 240);
+    const normalizedRevision = boundedInteger(revision, 0, 1, Number.MAX_SAFE_INTEGER);
+    const normalizedStreamKey = boundedText(streamKey, 240);
+    const normalizedIdempotencyKey = boundedText(idempotencyKey, 240);
 
     if (!eventType || !normalizedStreamKey || !normalizedRevision || !normalizedIdempotencyKey) {
       return { status: "invalid" };
     }
 
-    const existing = db.prepare("SELECT * FROM guildweaver_telemetry_records WHERE idempotency_key = ?").get(normalizedIdempotencyKey);
-    if (existing) {
-      if (existing.member_id !== text(memberId, 160)
-          || existing.stream_key !== normalizedStreamKey || existing.revision !== normalizedRevision
-          || existing.kind !== normalizedKind || existing.event_type !== eventType) {
+    const existingRecord = db.prepare("SELECT * FROM guildweaver_telemetry_records WHERE idempotency_key = ?").get(normalizedIdempotencyKey);
+    if (existingRecord) {
+      const hasDifferentIdentity =
+        existingRecord.member_id !== boundedText(memberId, 160) ||
+        existingRecord.stream_key !== normalizedStreamKey ||
+        existingRecord.revision !== normalizedRevision ||
+        existingRecord.kind !== normalizedKind ||
+        existingRecord.event_type !== eventType;
+      if (hasDifferentIdentity) {
         return { status: "conflict", error: "telemetry_receipt_identity_conflict" };
       }
-      const record = rowDetail(existing);
-      if (existing.device_id !== text(deviceId, 160)) {
-        const original = record?.envelope;
-        if (!original || text(original.installationId, 200) !== text(sanitizedEnvelope.installationId, 200)
-            || text(original.characterId, 200) !== text(sanitizedEnvelope.characterId, 200)
-            || !isDeepStrictEqual(original.payload, sanitizedEnvelope.payload)) {
+      const record = detailFromRow(existingRecord);
+      if (existingRecord.device_id !== boundedText(deviceId, 160)) {
+        const originalEnvelope = record?.envelope;
+        const hasDifferentContent =
+          !originalEnvelope ||
+          boundedText(originalEnvelope.installationId, 200) !== boundedText(sanitizedEnvelope.installationId, 200) ||
+          boundedText(originalEnvelope.characterId, 200) !== boundedText(sanitizedEnvelope.characterId, 200) ||
+          !isDeepStrictEqual(originalEnvelope.payload, sanitizedEnvelope.payload);
+        if (hasDifferentContent) {
           return { status: "conflict", error: "telemetry_receipt_identity_conflict" };
         }
         return { status: "duplicate", record, receiptKey: normalizedIdempotencyKey, replacementDeviceReceipt: true };
@@ -185,15 +194,15 @@ export function recordTelemetry({
     // new content. The idempotency key covers the content, so a different key
     // at a taken revision is that reset: newer content replaces the old row
     // instead of being dropped as a duplicate.
-    const reused = db.prepare(`
+    const recordAtSameRevision = db.prepare(`
       SELECT id, captured_at FROM guildweaver_telemetry_records
       WHERE device_id = ? AND stream_key = ? AND revision = ? AND idempotency_key <> ?
-    `).get(text(deviceId, 160), normalizedStreamKey, normalizedRevision, normalizedIdempotencyKey);
-    if (reused) {
-      if (capturedAt(sanitizedEnvelope?.capturedAt) < reused.captured_at) {
+    `).get(boundedText(deviceId, 160), normalizedStreamKey, normalizedRevision, normalizedIdempotencyKey);
+    if (recordAtSameRevision) {
+      if (normalizeCapturedAt(sanitizedEnvelope?.capturedAt) < recordAtSameRevision.captured_at) {
         return { status: "conflict", error: "telemetry_revision_conflict" };
       }
-      db.prepare("DELETE FROM guildweaver_telemetry_records WHERE id = ?").run(reused.id);
+      db.prepare("DELETE FROM guildweaver_telemetry_records WHERE id = ?").run(recordAtSameRevision.id);
     }
 
     const result = db.prepare(`
@@ -203,19 +212,19 @@ export function recordTelemetry({
         captured_at, received_at, idempotency_key, envelope_json
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
-      text(deviceId, 160),
-      text(memberId, 160),
+      boundedText(deviceId, 160),
+      boundedText(memberId, 160),
       normalizedStreamKey,
       normalizedKind,
       normalizedRevision,
       eventType,
       telemetryDomain(eventType),
-      integer(sanitizedEnvelope?.schemaVersion, 0, 0, 100000) || 0,
-      text(sanitizedEnvelope?.characterId, 200),
-      text(sanitizedEnvelope?.installationId, 200),
-      text(sanitizedEnvelope?.realm, 120),
-      text(sanitizedEnvelope?.region, 32),
-      capturedAt(sanitizedEnvelope?.capturedAt),
+      boundedInteger(sanitizedEnvelope?.schemaVersion, 0, 0, 100000) || 0,
+      boundedText(sanitizedEnvelope?.characterId, 200),
+      boundedText(sanitizedEnvelope?.installationId, 200),
+      boundedText(sanitizedEnvelope?.realm, 120),
+      boundedText(sanitizedEnvelope?.region, 32),
+      normalizeCapturedAt(sanitizedEnvelope?.capturedAt),
       receivedAt,
       normalizedIdempotencyKey,
       encodeTelemetryJson(sanitizedEnvelope),
@@ -224,7 +233,7 @@ export function recordTelemetry({
     if (result.changes && eventType === "talent_tree_definition") {
       applyTalentDefinitionInDatabase(db, {
         payload: sanitizedEnvelope.payload,
-        capturedAt: capturedAt(sanitizedEnvelope?.capturedAt),
+        capturedAt: normalizeCapturedAt(sanitizedEnvelope?.capturedAt),
         receivedAt,
       });
     }
@@ -232,20 +241,20 @@ export function recordTelemetry({
     const row = db.prepare(`
       SELECT * FROM guildweaver_telemetry_records
       WHERE idempotency_key = ? AND device_id = ? AND member_id = ?
-    `).get(normalizedIdempotencyKey, text(deviceId, 160), text(memberId, 160));
+    `).get(normalizedIdempotencyKey, boundedText(deviceId, 160), boundedText(memberId, 160));
 
     if (!row) throw new Error("Telemetry insert did not persist the expected record");
 
     return {
       status: result.changes ? "created" : "duplicate",
-      record: rowDetail(row),
+      record: detailFromRow(row),
       receiptKey: normalizedIdempotencyKey,
     };
   });
 }
 
-function listFilters({
-  q = "",
+function buildHistoryFilter({
+  q: searchText = "",
   domain = "",
   kind = "",
   eventType = "",
@@ -258,60 +267,60 @@ function listFilters({
   const params = [];
 
   if (domain) {
-    clauses.push("r.domain = ?");
-    params.push(text(domain, 120).toLowerCase());
+    clauses.push("records.domain = ?");
+    params.push(boundedText(domain, 120).toLowerCase());
   }
   if (kind === "state" || kind === "event") {
-    clauses.push("r.kind = ?");
+    clauses.push("records.kind = ?");
     params.push(kind);
   }
   if (eventType) {
-    clauses.push("r.event_type = ?");
-    params.push(text(eventType, 120));
+    clauses.push("records.event_type = ?");
+    params.push(boundedText(eventType, 120));
   }
   if (characterId) {
-    clauses.push("r.character_id = ?");
-    params.push(text(characterId, 200));
+    clauses.push("records.character_id = ?");
+    params.push(boundedText(characterId, 200));
   }
 
-  const characterQuery = text(character, 120).toLowerCase();
+  const characterQuery = boundedText(character, 120).toLowerCase();
   if (characterQuery) {
-    const like = `%${characterQuery}%`;
+    const containsPattern = `%${characterQuery}%`;
     clauses.push(`(
-      LOWER(r.character_id) LIKE ? OR
-      LOWER(COALESCE(c_direct.name, c_anonymous.name, '')) LIKE ? OR
-      LOWER(COALESCE(m.display_name, '')) LIKE ? OR
-      LOWER(r.envelope_json) LIKE ?
+      LOWER(records.character_id) LIKE ? OR
+      LOWER(COALESCE(direct_character.name, anonymous_character.name, '')) LIKE ? OR
+      LOWER(COALESCE(members.display_name, '')) LIKE ? OR
+      LOWER(records.envelope_json) LIKE ?
     )`);
-    params.push(like, like, like, like);
+    params.push(containsPattern, containsPattern, containsPattern, containsPattern);
   }
 
-  const payloadQuery = text(payloadType, 120).toLowerCase();
+  const payloadQuery = boundedText(payloadType, 120).toLowerCase();
   if (payloadQuery) {
-    const like = `%${payloadQuery}%`;
+    const containsPattern = `%${payloadQuery}%`;
     clauses.push(`(
-      LOWER(r.event_type) LIKE ? OR
-      LOWER(r.domain) LIKE ? OR
-      LOWER(r.stream_key) LIKE ?
+      LOWER(records.event_type) LIKE ? OR
+      LOWER(records.domain) LIKE ? OR
+      LOWER(records.stream_key) LIKE ?
     )`);
-    params.push(like, like, like);
+    params.push(containsPattern, containsPattern, containsPattern);
   }
 
-  const sinceDate = isoDate(since);
+  const sinceDate = isoDateOrEmpty(since);
   if (sinceDate) {
-    clauses.push("r.received_at >= ?");
+    clauses.push("records.received_at >= ?");
     params.push(sinceDate);
   }
 
-  const query = text(q, 200).toLowerCase();
+  const query = boundedText(searchText, 200).toLowerCase();
   if (query) {
-    const like = `%${query}%`;
+    const containsPattern = `%${query}%`;
     clauses.push(`(
-      LOWER(r.stream_key) LIKE ? OR LOWER(r.event_type) LIKE ? OR LOWER(r.domain) LIKE ? OR
-      LOWER(r.character_id) LIKE ? OR LOWER(r.device_id) LIKE ? OR LOWER(r.realm) LIKE ? OR
-      LOWER(r.envelope_json) LIKE ?
+      LOWER(records.stream_key) LIKE ? OR LOWER(records.event_type) LIKE ? OR LOWER(records.domain) LIKE ? OR
+      LOWER(records.character_id) LIKE ? OR LOWER(records.device_id) LIKE ? OR LOWER(records.realm) LIKE ? OR
+      LOWER(records.envelope_json) LIKE ?
     )`);
-    params.push(like, like, like, like, like, like, like);
+    params.push(containsPattern, containsPattern, containsPattern, containsPattern, containsPattern, containsPattern, containsPattern);
   }
 
   return { sql: clauses.length ? `WHERE ${clauses.join(" AND ")}` : "", params };
@@ -319,18 +328,18 @@ function listFilters({
 
 export function readTelemetryHistory(options = {}) {
   return withGuildDatabase((db) => {
-    const limit = integer(options.limit, 40, 1, 100);
-    const offset = integer(options.offset, 0, 0, 1000000);
-    const where = listFilters(options);
+    const limit = boundedInteger(options.limit, 40, 1, 100);
+    const offset = boundedInteger(options.offset, 0, 0, 1000000);
+    const where = buildHistoryFilter(options);
     const rows = db.prepare(`
-      ${telemetrySelect()}
+      ${selectTelemetryRecords()}
       ${where.sql}
-      ORDER BY r.received_at DESC, r.id DESC
+      ORDER BY records.received_at DESC, records.id DESC
       LIMIT ? OFFSET ?
     `).all(...where.params, limit + 1, offset);
     const hasMore = rows.length > limit;
     return {
-      records: (hasMore ? rows.slice(0, limit) : rows).map(rowSummary),
+      records: (hasMore ? rows.slice(0, limit) : rows).map(summaryFromRow),
       pagination: { limit, offset, hasMore },
     };
   });
@@ -338,31 +347,31 @@ export function readTelemetryHistory(options = {}) {
 
 export function readTelemetryRecord(id) {
   return withGuildDatabase((db) => {
-    return rowDetail(
-      db.prepare(`${telemetrySelect()} WHERE r.id = ? LIMIT 1`).get(Number(id)),
+    return detailFromRow(
+      db.prepare(`${selectTelemetryRecords()} WHERE records.id = ? LIMIT 1`).get(Number(id)),
     );
   });
 }
 
 export function readTelemetryCharacters(options = {}) {
   return withGuildDatabase((db) => {
-    const limit = integer(options.limit, 12, 1, 30);
-    const query = text(options.q, 120).toLowerCase();
+    const limit = boundedInteger(options.limit, 12, 1, 30);
+    const query = boundedText(options.q, 120).toLowerCase();
     const rows = db.prepare(`
-      ${telemetrySelect()}
+      ${selectTelemetryRecords()}
       INNER JOIN (
         SELECT character_id, MAX(id) AS latest_id
         FROM guildweaver_telemetry_records
         WHERE character_id <> ''
         GROUP BY character_id
-      ) latest ON latest.latest_id = r.id
-      ORDER BY r.received_at DESC, r.id DESC
+      ) latest ON latest.latest_id = records.id
+      ORDER BY records.received_at DESC, records.id DESC
       LIMIT 1000
     `).all();
 
     const characters = rows
       .map((row) => {
-        const summary = rowSummary(row);
+        const summary = summaryFromRow(row);
         return {
           characterId: summary.characterId,
           characterName: summary.characterName || summary.characterId,
@@ -392,7 +401,7 @@ export function readTelemetryCharacters(options = {}) {
 
 export function readTelemetrySummary() {
   return withGuildDatabase((db) => {
-    const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
     const totals = db.prepare(`
       SELECT
         COUNT(*) AS records,
@@ -402,7 +411,7 @@ export function readTelemetrySummary() {
         SUM(CASE WHEN received_at >= ? THEN 1 ELSE 0 END) AS last_24h,
         MAX(received_at) AS last_received_at
       FROM guildweaver_telemetry_records
-    `).get(dayAgo);
+    `).get(oneDayAgo);
     const domains = db.prepare(`
       SELECT domain, kind, COUNT(*) AS count, MAX(received_at) AS last_received_at
       FROM guildweaver_telemetry_records
