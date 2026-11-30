@@ -332,7 +332,10 @@
 }
 
 @media (max-width: 52rem) {
-  .guildweaver-steps,
+  .guildweaver-steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .guildweaver-steps li {
     grid-template-columns: auto minmax(0, 1fr);
     align-items: start;

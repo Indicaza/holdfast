@@ -111,4 +111,9 @@ test('mobile public shell does not overflow horizontally', async ({ page }) => {
   )
 
   expect(overflow).toBeLessThanOrEqual(2)
+
+  await page.setViewportSize({ width: 320, height: 844 })
+  await page.goto('/guildweaver')
+  await expect(page.getByRole('heading', { name: 'Install and connect Guildweaver' })).toBeVisible()
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1)
 })
