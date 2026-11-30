@@ -48,6 +48,9 @@
   font-size: 1.4rem;
 }
 
+.modal__panel--armory .modal__close::before,
+.modal__panel--armory .modal__close::after { display: none; }
+
 .modal__panel--armory .modal__close:hover,
 .modal__panel--armory .modal__close:focus-visible {
   border-color: var(--armory-line);

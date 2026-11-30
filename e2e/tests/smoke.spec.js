@@ -14,7 +14,7 @@ test('public shell renders core pages', async ({ page }) => {
   await expect(page.locator('body')).toContainText(/Ranks|Rep/i)
 })
 
-test('navbar buttons grow in place, keep the pointer at their edge and stay put between guild pages', async ({ page }) => {
+test('navbar hitboxes stay still while their keys swell and sink, and between guild pages', async ({ page }) => {
   await page.goto('/holdfast')
   const navbar = page.locator('.navbar')
   const nav = navbar.getByRole('navigation', { name: 'Primary navigation' })
@@ -23,9 +23,16 @@ test('navbar buttons grow in place, keep the pointer at their edge and stay put 
   const signIn = navbar.getByRole('button', { name: 'Sign in', exact: true })
   await expect(signIn).toBeVisible()
   await navbar.evaluate((element) => { element.dataset.navigationProbe = 'retained' })
-  const settle = (control) => control.evaluate((element) => Promise.allSettled(element.getAnimations().map((animation) => animation.finished)))
+  const settle = (control) => control.evaluate((element) => Promise.allSettled(element.getAnimations({ subtree: true }).map((animation) => animation.finished)))
 
   for (const control of [charter, signIn]) {
+    // The raised key, and how much of the pressed-in well shows over it.
+    const key = () => control.evaluate((element) => {
+      const raised = getComputedStyle(element, '::before')
+      const well = getComputedStyle(element, '::after')
+      const scale = Number(raised.scale)
+      return { scale, width: parseFloat(raised.width) * scale, height: parseFloat(raised.height) * scale, well: Number(well.opacity), pointer: [raised.pointerEvents, well.pointerEvents] }
+    })
     const rest = await control.boundingBox()
     const neighbor = await ranks.boundingBox()
     const center = [rest.x + rest.width / 2, rest.y + rest.height / 2]
@@ -40,22 +47,25 @@ test('navbar buttons grow in place, keep the pointer at their edge and stay put 
     await page.mouse.move(...center, { steps: 4 })
     await expect.poll(() => control.evaluate((element) => element.matches(':hover'))).toBe(true)
     await settle(control)
-    const grown = await control.boundingBox()
-    // It grows evenly on every side, so it always covers where it was.
-    expect(grown.width).toBeGreaterThan(rest.width)
-    expect(grown.x).toBeLessThan(rest.x)
-    expect(grown.y).toBeLessThan(rest.y)
-    expect(grown.x + grown.width).toBeGreaterThan(rest.x + rest.width)
-    expect(grown.y + grown.height).toBeGreaterThan(rest.y + rest.height)
+    const hovered = await key()
+    expect(hovered).toMatchObject({ well: 0, pointer: ['none', 'none'] })
+    expect(hovered.scale).toBeGreaterThan(1)
+    // The swollen key still fits inside the hitbox, so it never reaches a neighbor.
+    expect(hovered.width).toBeLessThanOrEqual(rest.width)
+    expect(hovered.height).toBeLessThanOrEqual(rest.height)
+    expect(await control.boundingBox()).toEqual(rest)
     expect(await ranks.boundingBox()).toEqual(neighbor)
 
-    const edges = [[grown.x + 0.25, center[1]], [grown.x + grown.width - 0.25, center[1]], [center[0], grown.y + 0.25], [center[0], grown.y + grown.height - 0.25]]
+    const edges = [[rest.x + 0.25, center[1]], [rest.x + rest.width - 0.25, center[1]], [center[0], rest.y + 0.25], [center[0], rest.y + rest.height - 0.25]]
     for (const [x, y] of edges) {
       await page.mouse.move(x, y, { steps: 4 })
       await page.mouse.down()
       await settle(control)
       expect(await control.evaluate((element) => element.matches(':hover') && element.matches(':active'))).toBe(true)
-      expect((await control.boundingBox()).width).toBeLessThan(rest.width)
+      const pressed = await key()
+      expect(pressed.well).toBe(1)
+      expect(pressed.scale).toBeLessThan(1)
+      expect(await control.boundingBox()).toEqual(rest)
       await page.mouse.up()
       await settle(control)
       expect(await control.evaluate((element) => element.matches(':hover'))).toBe(true)
@@ -64,6 +74,7 @@ test('navbar buttons grow in place, keep the pointer at their edge and stay put 
     expect(await control.evaluate(({ probe }) => { probe.stop.abort(); return [probe.clicks, probe.leaves] })).toEqual([edges.length, 0])
     await page.mouse.move(0, 400)
     await settle(control)
+    expect(await key()).toMatchObject({ scale: 1, well: 0 })
     expect(await control.boundingBox()).toEqual(rest)
   }
 

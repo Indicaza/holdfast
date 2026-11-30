@@ -6,11 +6,11 @@
   min-height: var(--nav-height);
   border-bottom: var(--border-subtle);
   background:
-    linear-gradient(180deg, rgba(14, 27, 44, 0.26), transparent 72%),
-    rgba(3, 8, 15, 0.96);
+    linear-gradient(180deg, rgba(160, 198, 250, 0.035), transparent 60%, rgba(2, 8, 20, 0.1)),
+    var(--rubber);
   box-shadow:
     0 0.75rem 2rem rgba(0, 0, 0, 0.2),
-    inset 0 -1px 0 rgba(196, 166, 103, 0.035);
+    inset 0 1px 0 var(--rubber-light);
   backdrop-filter: blur(18px) saturate(1.12);
 }
 
@@ -134,7 +134,8 @@
 .navbar__links {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  /* Room for each key's shadow. */
+  gap: clamp(var(--space-2), 1vw, var(--space-4));
 }
 
 /* Surface and states of every navbar button: theme/buttons.css. */
@@ -179,7 +180,8 @@
   display: grid;
   width: var(--control-height-sm);
   height: var(--control-height-sm);
-  padding: 0;
+  /* The key's rim, around the avatar. */
+  padding: 4px;
   place-items: center;
   cursor: pointer;
 }
@@ -189,39 +191,6 @@
   height: 100%;
   border-radius: inherit;
   object-fit: cover;
-}
-
-/* Beside the Guildweaver button, signing in is the quieter action. */
-.navbar--holdfast .navbar__sign-in-button:not(.navbar__button-guildweaver) {
-  --key: #1d2a3e;
-  --key-hover: #293a54;
-  --key-pressed: #162132;
-  --key-edge: rgba(220, 191, 121, 0.4);
-  --key-ink: #eef0f3;
-  --key-light: rgba(214, 228, 255, 0.28);
-  --key-shade: rgba(2, 6, 14, 0.55);
-  --key-glow: rgba(128, 164, 224, 0.26);
-}
-
-/* The way into Guildweaver is always lit; inside it, it also latches. */
-.navbar__button-guildweaver:not([aria-current], :hover, :focus-visible, :active) {
-  box-shadow:
-    inset 0 1px 1px var(--key-light),
-    inset 0 -3px 5px var(--key-shade),
-    inset 0 0 0 transparent,
-    0 1px 2px rgba(0, 0, 0, 0.5),
-    0 5px 11px -3px rgba(0, 0, 0, 0.6),
-    0 0 12px rgba(232, 196, 112, 0.22);
-}
-
-.navbar__button-guildweaver[aria-current]:not(:active) {
-  box-shadow:
-    inset 0 1px 1px transparent,
-    inset 0 -1px 2px rgba(255, 250, 226, 0.6),
-    inset 0 3px 6px rgba(92, 58, 8, 0.5),
-    0 0 0 3px rgba(240, 212, 142, 0.34),
-    0 3px 8px -3px rgba(0, 0, 0, 0.6),
-    0 0 22px 2px rgba(232, 196, 112, 0.5);
 }
 
 /* The brand sits in the corner, above the app's sidebar. */
@@ -433,9 +402,7 @@
   padding: var(--space-3);
   border: var(--border-accent);
   border-radius: var(--radius-lg);
-  background:
-    linear-gradient(145deg, rgba(29, 69, 111, 0.08), transparent 42%),
-    var(--color-surface-strong);
+  background: var(--rubber);
   box-shadow: var(--shadow-panel);
   opacity: 0;
   visibility: hidden;
@@ -458,7 +425,7 @@
   padding: var(--space-3) var(--space-4);
   overflow-wrap: anywhere;
   border: 1px solid transparent;
-  background: rgba(7, 17, 31, 0.36);
+  background: transparent;
   color: var(--color-text);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
@@ -468,19 +435,15 @@
 
 .navbar__mobile-link:hover,
 .navbar__mobile-link:focus-visible {
-  border-color: rgba(196, 166, 103, 0.24);
-  background:
-    linear-gradient(90deg, rgba(196, 166, 103, 0.09), transparent),
-    rgba(29, 69, 111, 0.1);
+  background: var(--rubber-lit);
   color: var(--color-text-strong);
 }
 
 .navbar__mobile-link[aria-current="page"] {
-  border-color: rgba(196, 166, 103, 0.42);
-  background:
-    linear-gradient(90deg, rgba(196, 166, 103, 0.14), transparent),
-    rgba(29, 69, 111, 0.12);
-  box-shadow: inset 2px 0 0 var(--color-accent-bright);
+  background: var(--rubber-well);
+  box-shadow:
+    inset 3px 4px 7px var(--rubber-cast),
+    inset -2px -2px 5px var(--rubber-light);
   color: var(--color-accent-bright);
 }
 
