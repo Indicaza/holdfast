@@ -16,6 +16,7 @@ import { attachSession, setSession } from "./Auth/session.js";
 import { createCharacterRouter } from "./Character/characterRouter.js";
 import { createGuildweaverAdminRouter } from "./Character/guildweaverAdminRouter.js";
 import { createIntelligenceRouter } from "./Character/intelligenceRouter.js";
+import { createPublicAtlasRouter } from "./Atlas/publicAtlas.js";
 import { createFarmingRouter } from "./Economy/farmingRouter.js";
 import { guildFeaturesEnabled, guildFeaturesMode, requireGuildFeatures } from "./Features/guildFeatures.js";
 import { createBlizzardGameDataProvider } from "./GameData/blizzardGameDataProvider.js";
@@ -228,7 +229,13 @@ export function createApp({ discordAuthOptions, developmentAuthOptions, publicGa
     }),
     createDiscordAuthRouter(discordAuthOptions),
   );
-  app.use("/api/game-data/v1", createRateLimiter({ name: "public-game-data", windowMs: 60000, max: 120 }), createPublicGameDataRouter({ ...(developmentAuthEnabled(developmentEnv) ? { iconMediaResolver: createDevelopmentIconMediaResolver() } : {}), ...publicGameDataOptions }));
+  // One dungeon shows more icons than a minute's worth of data requests, so
+  // icons (redirects to known images) have their own limit.
+  const publicDataLimit = createRateLimiter({ name: "public-game-data", windowMs: 60000, max: 120 });
+  const publicIconLimit = createRateLimiter({ name: "public-game-icons", windowMs: 60000, max: 600 });
+  app.use("/api/game-data/v1", (req, res, next) => (req.path.startsWith("/icons/") ? publicIconLimit : publicDataLimit)(req, res, next));
+  app.use("/api/game-data/v1/dungeons", createPublicAtlasRouter());
+  app.use("/api/game-data/v1", createPublicGameDataRouter({ ...(developmentAuthEnabled(developmentEnv) ? { iconMediaResolver: createDevelopmentIconMediaResolver() } : {}), ...publicGameDataOptions }));
   app.use("/api/notifications", createNotificationRouter());
   // What the site offers right now. Public, for the production monitor and
   // tooling; the browser reads the same switch from index.html.

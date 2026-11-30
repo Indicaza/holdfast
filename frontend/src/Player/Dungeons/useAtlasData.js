@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 
 import { apiJson } from '../../Api/apiClient.js'
+import { usePublicData } from '../../Api/publicData.js'
 import { loadResource, peekResource } from '../../Api/resourceCache.js'
 import { runAuthenticatedMutation } from '../../Auth/authenticatedMutation.js'
 import { signInReturnTo } from '../../Auth/returnTo.js'
@@ -10,6 +11,13 @@ import { playerApiUrl } from '../playerModel.js'
 import { listWithAtlasDungeons } from './atlasModel.js'
 
 const TOPICS = ['player']
+
+// The dungeon list, or one dungeon: public for a guest, else the player's
+// own (with what Guildweaver measured). Both answer in the same shape.
+function dungeonsUrl(publicData, id = '') {
+  const base = publicData ? '/api/game-data/v1/dungeons' : '/api/player/loot/dungeons'
+  return id ? `${base}/${encodeURIComponent(id)}` : base
+}
 
 // Development only: ?atlasFixtures=1 merges fixture atlas data into the
 // real responses so the explorer can be built before the backend sends
@@ -36,7 +44,7 @@ export function useAtlasFixtures() {
 
 // The dungeon list, with fixture atlases merged in dev fixture mode.
 export function useDungeonList() {
-  const resource = useLiveResource('/api/player/loot/dungeons', { topics: TOPICS })
+  const resource = useLiveResource(dungeonsUrl(usePublicData()), { topics: TOPICS })
   const fixtures = useAtlasFixtures()
   const dungeons = useMemo(() => {
     const real = listWithAtlasDungeons(resource.data)
@@ -55,7 +63,8 @@ export function useDungeonList() {
 
 // instanceId: the game's instance ID, a dungeon key or a wing key.
 export function useDungeonDetail(instanceId) {
-  const resource = useLiveResource(instanceId ? `/api/player/loot/dungeons/${encodeURIComponent(instanceId)}` : '', { topics: TOPICS, enabled: Boolean(instanceId) })
+  const publicData = usePublicData()
+  const resource = useLiveResource(instanceId ? dungeonsUrl(publicData, instanceId) : '', { topics: TOPICS, enabled: Boolean(instanceId) })
   const fixtures = useAtlasFixtures()
   const fixture = fixtures?.FIXTURE_DETAILS?.[instanceId] || null
   const data = useMemo(() => {
@@ -72,6 +81,7 @@ export function useDungeonDetail(instanceId) {
 // instanceId → detail; dungeons still loading or failed are absent.
 export function useDungeonDetails(instanceIds = []) {
   const key = instanceIds.join(',')
+  const publicData = usePublicData()
   const fixtures = useAtlasFixtures()
   const [loaded, setLoaded] = useState(() => new Map())
   useEffect(() => {
@@ -80,14 +90,14 @@ export function useDungeonDetails(instanceIds = []) {
     // Instance IDs and wing keys (a wing key has no comma).
     const ids = key.split(',').map((id) => (/^\d+$/.test(id) ? Number(id) : id))
     Promise.all(ids.map((id) => {
-      const url = `/api/player/loot/dungeons/${encodeURIComponent(id)}`
+      const url = dungeonsUrl(publicData, id)
       const cached = peekResource(url)?.payload
       return (cached !== undefined ? Promise.resolve(cached) : loadResource(url, TOPICS)).then((data) => [id, data], () => [id, null])
     })).then((entries) => {
       if (active) setLoaded(new Map(entries.filter(([, data]) => data)))
     })
     return () => { active = false }
-  }, [key])
+  }, [key, publicData])
   return useMemo(() => {
     if (!fixtures) return loaded
     const merged = new Map(loaded)
@@ -101,7 +111,8 @@ export function useDungeonDetails(instanceIds = []) {
 
 // The player's own runs, narrowed to a dungeon (by name) and character.
 export function useDungeonRuns({ server = '', dungeon = '', character = '', enabled = true } = {}) {
-  const url = enabled ? playerApiUrl('dungeon-runs', server, { dungeon, character }) : ''
+  const publicData = usePublicData()
+  const url = enabled && !publicData ? playerApiUrl('dungeon-runs', server, { dungeon, character }) : ''
   return useLiveResource(url, { topics: TOPICS, enabled: Boolean(url) })
 }
 
@@ -109,13 +120,15 @@ export function useDungeonRuns({ server = '', dungeon = '', character = '', enab
 // quest state the add-on last synced. A new upload publishes the player
 // topic, which refreshes it.
 export function useDungeonReadiness(instanceId, characterId) {
-  const url = instanceId && characterId
+  const publicData = usePublicData()
+  const url = instanceId && characterId && !publicData
     ? `/api/player/loot/dungeons/${encodeURIComponent(instanceId)}/readiness?character=${encodeURIComponent(characterId)}` : ''
   return useLiveResource(url, { topics: TOPICS, enabled: Boolean(url) })
 }
 
 export function useWishlist(characterId) {
-  return useLiveResource(characterId ? `/api/player/wishlists/${encodeURIComponent(characterId)}` : '', { topics: TOPICS, enabled: Boolean(characterId) })
+  const own = usePublicData() ? '' : characterId
+  return useLiveResource(own ? `/api/player/wishlists/${encodeURIComponent(own)}` : '', { topics: TOPICS, enabled: Boolean(own) })
 }
 
 // The existing wishlist mutations (PUT / PATCH / DELETE), with the same
@@ -133,7 +146,8 @@ export function useWishlistMutation() {
 // for a dungeon or wing, from the quest state the add-on last synced. A new
 // upload publishes the player topic, which refreshes it in place.
 export function useDungeonPlan(instanceId, characterId) {
-  const url = instanceId && characterId
+  const publicData = usePublicData()
+  const url = instanceId && characterId && !publicData
     ? `/api/player/loot/dungeons/${encodeURIComponent(instanceId)}/plan?character=${encodeURIComponent(characterId)}` : ''
   return useLiveResource(url, { topics: TOPICS, enabled: Boolean(url) })
 }

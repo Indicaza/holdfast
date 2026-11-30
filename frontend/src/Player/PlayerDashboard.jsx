@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { signInReturnTo } from '../Auth/returnTo.js'
 import { useSession } from '../Auth/sessionContext.js'
+import { PublicDataContext } from '../Api/publicData.js'
 import AccountPage from '../Account/Account.jsx'
 import '../Account/Account.css'
 import { Button } from '../DesignSystem/index.js'
@@ -17,6 +18,7 @@ import PageLoading from '../PageLoading/PageLoading.jsx'
 import PageShell from '../PageShell/PageShell.jsx'
 import { accountMenuLinks, siteHomeLink } from '../navigation.js'
 import CommandPalette from './CommandPalette.jsx'
+import GuestPrompt from './GuestPrompt.jsx'
 import PlayerCharacters from './PlayerCharacters.jsx'
 import PlayerAuctions from '../Market/PlayerAuctions.jsx'
 import { journalFillsPage } from './Dungeons/atlasModel.js'
@@ -45,7 +47,7 @@ import {
   storedServer,
   withServer,
 } from './playerModel.js'
-import { EmptyState, Icon, SkeletonRows, Tip } from './ui.jsx'
+import { Icon, SkeletonRows, Tip } from './ui.jsx'
 import './Player.css'
 import './PlayerApp.css'
 
@@ -75,23 +77,12 @@ function GuestAccount({ session }) {
   )
 }
 
-// A guest's section. Every section reads APIs that need a session, so for a
-// guest this renders in place of the section, which never mounts or fetches.
-function GuestSection({ view, session }) {
-  return (
-    <EmptyState
-      title={view.id === GUEST_SECTION ? 'Dungeon Atlas' : view.label}
-      icon={view.icon}
-      action={(
-        <div className="player-signed-out__actions">
-          <button type="button" className="gw-btn gw-btn--primary" onClick={() => session.signIn(signInReturnTo())}>Sign in with Discord</button>
-          <a className="gw-btn" href="/download">Download Guildweaver</a>
-        </div>
-      )}
-    >
-      {view.description}. Sign in to open it. Discord only identifies you: it never adds you to a server or a guild.
-    </EmptyState>
-  )
+// A guest's section: the tool itself once it reads public data
+// (Api/publicData.js). Any other reads APIs that need a session, so it never
+// mounts: a way to sign in takes its place.
+function GuestSection({ view, queryString }) {
+  if (view.id === 'dungeons') return <PlayerDungeons server="" queryString={queryString} />
+  return <GuestPrompt title={view.label} icon={view.icon}>{view.description}. Sign in to open it.</GuestPrompt>
 }
 
 function ServerPicker({ servers, server, onChange }) {
@@ -282,8 +273,9 @@ export default function PlayerDashboard({ section = 'overview', queryString = ''
         mobileOpen={mobileOpen}
         onToggleCollapsed={toggleCollapsed}
         onToggleMobile={setMobileOpen}
+        fill={view.id === 'dungeons' && journalFillsPage(queryString)}
       >
-        <GuestSection view={view} session={session} />
+        <PublicDataContext.Provider value={true}><GuestSection view={view} queryString={queryString} /></PublicDataContext.Provider>
       </PlayerShell>
     )
   }

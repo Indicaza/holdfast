@@ -78,8 +78,8 @@ try {
       await api('/api/guild/members', 401)
     }
     await page.goto('/dashboard')
-    await page.getByRole('heading', { name: 'Dungeon Atlas', exact: true }).waitFor()
-    await page.locator('main').getByRole('button', { name: 'Sign in with Discord', exact: true }).waitFor()
+    await page.getByText(/\d+ of \d+ dungeons/).waitFor()
+    await page.locator('header').getByRole('button', { name: 'Sign in with Discord', exact: true }).waitFor()
   }
   assert.deepEqual(errors, [], 'Production browser errors')
   console.log(`Production smoke passed; release ${live.release || 'unreported'}, backups ${ready.offsiteBackup?.enabled ? 'verified' : 'disabled'}, storage ${ready.storage?.status || 'unreported'}.`)

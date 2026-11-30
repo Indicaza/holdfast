@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 
 import { apiJson } from '../Api/apiClient.js'
+import { usePublicData } from '../Api/publicData.js'
 import { runAuthenticatedMutation } from '../Auth/authenticatedMutation.js'
 import { signInReturnTo } from '../Auth/returnTo.js'
 import { useSession } from '../Auth/sessionContext.js'
@@ -36,6 +37,7 @@ import {
   xpSummary,
 } from './dungeonRunModel.js'
 import DungeonLoot from './DungeonLoot.jsx'
+import GuestPrompt from './GuestPrompt.jsx'
 import AtlasModalHost, { AtlasPageSwitch } from './Dungeons/AtlasModalHost.jsx'
 import { journalFillsPage, dungeonsView, exploreHref, withAtlasOpen } from './Dungeons/atlasModel.js'
 import DungeonExplore from './Dungeons/DungeonExplore.jsx'
@@ -545,10 +547,11 @@ function RunDetail({ runId, filters, server }) {
 // wishlist (?view=loot). An open run shows alone; an open dungeon
 // (?open=36) is a page of its own in place of the tab it was opened from.
 export default function PlayerDungeons({ server, queryString = '', characters = [] }) {
+  const guest = usePublicData()
   const query = useMemo(() => readLootQuery(queryString), [queryString])
   const view = dungeonsView(queryString)
   const runOpen = useMemo(() => Boolean(readDungeonQuery(queryString).runId), [queryString])
-  if (runOpen && view === 'runs') return <>{<DungeonRuns server={server} queryString={queryString} />}<AtlasModalHost server={server} queryString={queryString} characters={characters} /></>
+  if (runOpen && view === 'runs' && !guest) return <>{<DungeonRuns server={server} queryString={queryString} />}<AtlasModalHost server={server} queryString={queryString} characters={characters} /></>
   // An open dungeon is the whole workspace, with no page tabs above it.
   if (journalFillsPage(queryString)) return <AtlasPageSwitch server={server} queryString={queryString} characters={characters} />
   return (
@@ -560,8 +563,10 @@ export default function PlayerDungeons({ server, queryString = '', characters = 
       </nav>
       <AtlasPageSwitch server={server} queryString={queryString} characters={characters}>
         {view === 'explore' ? <DungeonExplore server={server} queryString={queryString} characters={characters} /> : null}
-        {view === 'loot' ? <DungeonLoot server={server} query={query} characters={characters} /> : null}
-        {view === 'runs' ? <DungeonRuns server={server} queryString={queryString} /> : null}
+        {guest && view === 'loot' ? <GuestPrompt title="Wishlist" icon="loot">Sign in to keep a gear wishlist for each character.</GuestPrompt> : null}
+        {guest && view === 'runs' ? <GuestPrompt title="My runs" icon="dungeon">Sign in to see your dungeon runs.</GuestPrompt> : null}
+        {!guest && view === 'loot' ? <DungeonLoot server={server} query={query} characters={characters} /> : null}
+        {!guest && view === 'runs' ? <DungeonRuns server={server} queryString={queryString} /> : null}
       </AtlasPageSwitch>
     </div>
   )
