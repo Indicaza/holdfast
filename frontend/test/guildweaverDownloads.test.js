@@ -14,6 +14,10 @@ test('Guildweaver detects broad operating-system families', () => {
   assert.equal(detectGuildweaverOs({ userAgentData: { platform: 'macOS' } }), 'macos')
   assert.equal(detectGuildweaverOs({ userAgent: 'Mozilla/5.0 (X11; Linux x86_64)' }), 'linux')
   assert.equal(detectGuildweaverOs({ userAgent: 'Something Unknown' }), 'unknown')
+  // Phones and tablets are never offered a desktop installer.
+  assert.equal(detectGuildweaverOs({ platform: 'Linux armv8l', userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8)' }), 'unknown')
+  assert.equal(detectGuildweaverOs({ platform: 'iPhone', userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)' }), 'unknown')
+  assert.equal(detectGuildweaverOs({ platform: 'MacIntel', maxTouchPoints: 5 }), 'unknown')
 })
 
 test('Windows and macOS resolve to one native installer each', () => {

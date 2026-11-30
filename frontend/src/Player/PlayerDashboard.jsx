@@ -241,7 +241,9 @@ export default function PlayerDashboard({ section = 'dungeons', aliasView = '', 
     navigate(withServer(`${window.location.pathname}${window.location.search}${window.location.hash}`, serverParamValue(next)), { preserveScroll: true })
   }
 
-  const views = useMemo(() => DASHBOARD_VIEWS.map((view) => ({ ...view, href: dashboardHref(view.id, urlServer) })), [urlServer])
+  // Guests see only what they can use. Links to personal pages still open.
+  const views = useMemo(() => DASHBOARD_VIEWS.filter((view) => !guest || view.group !== 'personal')
+    .map((view) => ({ ...view, href: dashboardHref(view.id, urlServer) })), [guest, urlServer])
   const characters = useMemo(() => overview.data?.characters || [], [overview.data])
 
   if (session.status === 'loading') return <PageLoading label="Checking your session…" />
@@ -253,6 +255,8 @@ export default function PlayerDashboard({ section = 'dungeons', aliasView = '', 
   const usesOverview = section === 'auctions' || section === 'dungeons' || section === 'map' || section === 'characters' || (section === 'sync' && activeTab === 'sync')
   const publicData = guest || (error && (isMap || ['auctions', 'dungeons'].includes(section)))
   const fill = (publicData || ready) && (isMap || section === 'auctions' || (section === 'dungeons' && journalFillsPage(queryString)))
+  // Guests reach downloads through About Guildweaver.
+  const guestDownload = guest && section === 'sync' && activeTab === 'sync'
   const home = siteHomeLink(guildFeaturesMode)
   const returnLink = {
     label: home.label === 'Holdfast' ? 'Back to Holdfast' : home.label,
@@ -270,12 +274,9 @@ export default function PlayerDashboard({ section = 'dungeons', aliasView = '', 
       {gathering ? 'Sign in to see your own gathering history.' : 'Sign in to see your characters, gear, and professions.'}
     </GuestPrompt>
   } else if (section === 'sync' && (guest || error)) {
-    content = <div className="gw-stack">
-      <InstallPanel />
-      {guest ? <GuestPrompt title="Connected computers" icon="guildweaver" showDownload={false}>Sign in to manage your devices and sync history.</GuestPrompt> : null}
-    </div>
+    content = <InstallPanel />
   } else if (ready || publicData) {
-    if (section === 'dungeons') content = <PlayerDungeons server={publicData ? '' : server} queryString={queryString} characters={publicData ? [] : characters} />
+    if (section === 'dungeons') content = <PlayerDungeons guest={guest} server={publicData ? '' : server} queryString={queryString} characters={publicData ? [] : characters} />
     else if (section === 'auctions') content = <PlayerAuctions server={server} queryString={queryString} characters={publicData ? [] : characters} />
     else if (isMap) {
       content = <PlayerMap queryString={queryString} openRequest={mapRequest} openLegacySource={publicData && requestedView === 'drops'} server={publicData ? '' : server} characters={publicData ? [] : characters} />
@@ -294,13 +295,12 @@ export default function PlayerDashboard({ section = 'dungeons', aliasView = '', 
     <>
       <PlayerShell
         views={views}
-        activeView={current.id}
-        title={current.label}
+        activeView={guestDownload ? 'about' : current.id}
+        title={guestDownload ? 'Download Guildweaver' : current.label}
         serverPicker={!guest && serverScoped ? <ServerPicker servers={servers} server={server} onChange={changeServer} /> : null}
         syncStatus={!guest ? <SyncStatus sync={overview.data?.sync} ready={ready} paused={paused} server={server} collapsed={collapsed} /> : null}
         account={guest ? <GuestAccount session={session} /> : <Account session={session} />}
         returnLink={returnLink}
-        guest={guest}
         collapsed={collapsed}
         mobileOpen={mobileOpen}
         onToggleCollapsed={toggleCollapsed}
@@ -308,7 +308,7 @@ export default function PlayerDashboard({ section = 'dungeons', aliasView = '', 
         onOpenSearch={guest ? undefined : openSearch}
         fill={fill}
       >
-        {visibleTabs ? <WorkspaceTabs tabs={visibleTabs} active={activeTab} server={urlServer} /> : null}
+        {!guest && visibleTabs?.length > 1 ? <WorkspaceTabs tabs={visibleTabs} active={activeTab} server={urlServer} /> : null}
         {usesOverview && !guest && overview.status === 'loading' ? <SkeletonRows rows={6} label="Loading your workspace" /> : null}
         {usesOverview && error ? (
           <div className="gw-callout gw-callout--warning" role="alert">

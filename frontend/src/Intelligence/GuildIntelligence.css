@@ -71,7 +71,6 @@
   background:
     linear-gradient(145deg, rgba(196, 166, 103, .075), rgba(255, 255, 255, .018)),
     rgba(6, 13, 23, .58);
-  transform: translateY(-2px);
 }
 
 .intel-paths strong {

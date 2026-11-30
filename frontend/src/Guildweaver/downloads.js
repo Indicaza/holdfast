@@ -56,6 +56,10 @@ export function detectGuildweaverOs(navigatorLike = {}) {
   const userAgent = navigatorLike.userAgent || ''
   const fingerprint = `${platform} ${userAgent}`.toLowerCase()
 
+  // Guildweaver runs beside WoW, so a phone or tablet has no download of its
+  // own. iPadOS reports itself as a Mac with a touchscreen.
+  if (/android|iphone|ipad|ipod/.test(fingerprint)) return 'unknown'
+  if (fingerprint.includes('mac') && navigatorLike.maxTouchPoints > 1) return 'unknown'
   if (fingerprint.includes('win')) return 'windows'
   if (fingerprint.includes('mac')) return 'macos'
   if (fingerprint.includes('linux') || fingerprint.includes('x11')) return 'linux'

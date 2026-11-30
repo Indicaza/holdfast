@@ -238,7 +238,6 @@
     linear-gradient(150deg, rgba(196, 166, 103, 0.07), transparent 45%),
     rgba(7, 17, 31, 0.68);
   outline: none;
-  transform: translateY(-2px);
 }
 
 .quests-page__card--featured {

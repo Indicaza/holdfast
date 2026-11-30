@@ -455,7 +455,7 @@ export function LootSection({ groups, items, character, atlas, lootProps, select
         ) : null}
       </div>
       {planner}
-      {!character ? <p className="gw-muted">{guest ? 'Sign in' : 'Choose a character'} to keep a wishlist.</p> : null}
+      {!character && !guest ? <p className="gw-muted">Choose a character to keep a wishlist.</p> : null}
       {!all.length ? <p className="gw-muted">No loot recorded here yet.</p> : !matching ? <p className="gw-muted">No loot matches.</p> : (
         <SourceGroups groups={groups} filter={filter} lootProps={lootProps} onSource={lootProps.onSource} activeSourceKey={selectedBossKey ? `boss:${selectedBossKey}` : ''} />
       )}
@@ -485,7 +485,7 @@ export function QuestsSection({ atlas, character, readiness, plan, lootProps }) 
       <EditorialNotes editorial={atlas.editorial} lists={['preparation']} />
       {character ? (
         <QuestPlan resource={plan} character={character} readiness={readiness} fallback={<QuestReadiness resource={readiness} character={character} />} />
-      ) : atlas.quests.length ? <p className="gw-muted">{guest ? 'Sign in to get a preparation checklist from your character\'s synced quests.' : 'Choose a character to get a preparation checklist from its synced quests.'}</p> : null}
+      ) : atlas.quests.length && !guest ? <p className="gw-muted">Choose a character to get a preparation checklist from its synced quests.</p> : null}
       {atlas.wing && atlas.quests.length ? <p className="gw-muted">These are the whole dungeon's quests: no source ties a quest to one wing.</p> : null}
       {character && atlas.quests.length ? (
         <details className="gw-atlas-rgroup" data-group="details">

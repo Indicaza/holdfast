@@ -4,7 +4,6 @@ import { useSession } from '../../Auth/sessionContext.js'
 import { guildFeaturesEnabled, hasGuildPageAccess, holdfastOnly } from '../../Features/guildFeatures.js'
 import { useGuild } from '../../Guild/guildContext.js'
 import { GuildCrest } from '../../Guilds/GuildCrest.jsx'
-import JoinLink from '../../Join/JoinLink.jsx'
 import { currentReturnTo } from '../../Join/joinDestination.js'
 import { subscribeLocation } from '../../Navigation/navigation.js'
 import NotificationBell from '../../Notifications/NotificationBell.jsx'
@@ -212,7 +211,6 @@ function Navbar({ variant = 'platform' }) {
   const inGuild = variant === 'guild'
   const holdfastSite = inGuild && holdfastOnly
   const holdfastMember = holdfastSite && hasGuildPageAccess(session)
-  const showJoin = holdfastSite && status === 'ready' && !holdfastMember
   const signInDestination = holdfastSite ? currentReturnTo() : signInReturnTo()
   const links = holdfastSite ? holdfastNavigationLinks(holdfastMember)
     : inGuild ? guildNavigationLinks(slug, authenticated) : primaryNavigationLinks(guildFeaturesEnabled)
@@ -248,7 +246,6 @@ function Navbar({ variant = 'platform' }) {
                 </a>
               )
             })}
-            {showJoin ? <JoinLink className="navbar__link">Join Holdfast</JoinLink> : null}
             {myGuild ? (
               <a className="navbar__link navbar__link--my-guild" href={myGuild.href}>
                 {myGuild.label} <span aria-hidden="true">→</span>
@@ -308,7 +305,6 @@ function Navbar({ variant = 'platform' }) {
               {link.label}
             </a>
           ))}
-          {showJoin ? <JoinLink className="navbar__mobile-link" onClick={() => setMenuOpen(false)}>Join Holdfast</JoinLink> : null}
           {myGuild ? (
             <a className="navbar__mobile-link" href={myGuild.href} onClick={() => setMenuOpen(false)}>{myGuild.label} →</a>
           ) : null}

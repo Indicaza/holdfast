@@ -19,6 +19,7 @@
 .catalog-panel { margin-top: 1.5rem; padding: clamp(1rem, 3vw, 2rem); border: 1px solid rgba(255,255,255,.13); border-radius: .6rem; background: rgba(0,0,0,.15); }
 .catalog-panel h2 { margin: 0 0 1rem; font-size: 1.4rem; }
 .catalog-caption, .catalog-api { font-size: .85rem; opacity: .8; }
+.catalog-market > .catalog-caption { margin-bottom: .75rem; }
 .catalog-item { display: flex; align-items: start; flex-wrap: wrap; gap: 1rem; }
 .catalog-item h2 { margin-bottom: .25rem; }
 .catalog-description { width: 100%; max-width: 45rem; }

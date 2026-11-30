@@ -6,7 +6,7 @@ export const DASHBOARD_VIEWS = Object.freeze([
   { id: 'map', group: 'explore', label: 'World Atlas', description: 'Explore gathering, maps and observed loot across Azeroth.', icon: 'map', path: '/map' },
   { id: 'items', group: 'explore', label: 'Item Catalog', description: 'Community-observed item sources, dungeon loot, and crafting uses.', icon: 'loot', path: '/items' },
   { id: 'auctions', group: 'explore', label: 'Auction House', description: 'Browse observed listings and price history by realm.', icon: 'auction', path: '/dashboard/auctions' },
-  { id: 'characters', group: 'personal', label: 'Characters', description: 'Your characters, gear, talents, bags and professions.', icon: 'characters', path: '/dashboard/characters', personal: true },
+  { id: 'characters', group: 'personal', label: 'Characters', description: 'Your characters, gear, talents, bags and professions.', icon: 'characters', path: '/dashboard/characters' },
   { id: 'sync', group: 'personal', label: 'Settings & Sync', description: 'Install Guildweaver, manage devices and review your account.', icon: 'guildweaver', path: '/dashboard/sync' },
   { id: 'about', group: 'about', label: 'About Guildweaver', description: 'Learn how the Guildweaver addon, bridge and backend work.', icon: 'info', path: '/guildweaver' },
 ])

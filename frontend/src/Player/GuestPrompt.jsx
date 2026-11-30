@@ -4,8 +4,10 @@ import { EmptyState } from './ui.jsx'
 
 // What a guest sees in place of something that needs an account. Signing in
 // returns to this page.
-export default function GuestPrompt({ title, icon, children, showDownload = true }) {
+// A signed-in player whose data failed to load sees the dashboard's own error.
+export default function GuestPrompt({ title, icon, children }) {
   const session = useSession()
+  if (session.authenticated) return null
   return (
     <EmptyState
       title={title}
@@ -13,7 +15,7 @@ export default function GuestPrompt({ title, icon, children, showDownload = true
       action={(
         <div className="player-signed-out__actions">
           <button type="button" className="gw-btn gw-btn--primary" onClick={() => session.signIn(signInReturnTo())}>Sign in with Discord</button>
-          {showDownload ? <a className="gw-btn" href="/dashboard/sync#install">Download Guildweaver</a> : null}
+          <a className="gw-btn" href="/guildweaver#install">Download Guildweaver</a>
         </div>
       )}
     >

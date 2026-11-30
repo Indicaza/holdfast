@@ -61,7 +61,6 @@
 .public-join-callout__action:focus-visible {
   background: transparent;
   color: var(--color-accent-bright);
-  transform: translateY(-1px);
 }
 
 @media (max-width: 48rem) {

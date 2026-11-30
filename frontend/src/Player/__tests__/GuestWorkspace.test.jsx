@@ -6,7 +6,6 @@ import { clearResources } from '../../Api/resourceCache.js'
 import { SessionContext } from '../../Auth/sessionContext.js'
 import { subscribeLocation } from '../../Navigation/navigation.js'
 import PlayerDashboard from '../PlayerDashboard.jsx'
-import { DASHBOARD_VIEWS } from '../playerModel.js'
 import { FIXTURE_DETAILS, FIXTURE_DUNGEON_LIST } from '../Dungeons/__fixtures__/atlas.js'
 
 const guest = { status: 'ready', authenticated: false, user: null, guild: null, hasPermission: () => false, signIn: vi.fn(), refresh: vi.fn() }
@@ -41,17 +40,28 @@ test.each([
   open(path, section, guest, aliasView)
   expect(screen.getByRole('navigation', { name: 'Dashboard workspaces' })).toBeTruthy()
   expect(screen.getByRole('heading', { name: title })).toBeTruthy()
+  expect(screen.queryByRole('navigation', { name: 'Workspace views' })).toBeNull()
   fireEvent.keyDown(document, { key: 'k', metaKey: true })
   fireEvent.keyDown(document, { key: '/' })
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(globalThis.fetch).not.toHaveBeenCalled()
 })
 
-test('guests see the same grouped destinations with an explicit personal sign-in cue', () => {
+test('guests see only the sections they can use', () => {
   open('/dashboard/characters', 'characters')
   const nav = screen.getByRole('navigation', { name: 'Dashboard workspaces' })
-  expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(DASHBOARD_VIEWS.map((view) => view.label))
-  expect(within(nav).getByRole('link', { name: 'Characters (sign-in required)' }).getAttribute('aria-current')).toBe('page')
+  expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Dungeon Atlas', 'World Atlas', 'Item Catalog', 'Auction House', 'About Guildweaver'])
+  expect(within(nav).queryByText('Personal')).toBeNull()
+})
+
+test('a guest can download Guildweaver from its old link, with nothing personal around it', () => {
+  open('/download', 'sync', guest, 'sync')
+  expect(screen.getByRole('heading', { level: 1, name: 'Download Guildweaver' })).toBeTruthy()
+  expect(screen.getByRole('link', { name: 'About Guildweaver' }).getAttribute('aria-current')).toBe('page')
+  expect(screen.getByRole('button', { name: 'Other platforms' })).toBeTruthy()
+  expect(screen.queryByText('Connected computers')).toBeNull()
+  expect(screen.getAllByRole('button', { name: /sign in/i })).toHaveLength(1)
+  expect(globalThis.fetch).not.toHaveBeenCalled()
 })
 
 const requests = () => globalThis.fetch.mock.calls.map(([url]) => new URL(String(url), 'http://localhost').pathname)
@@ -75,7 +85,9 @@ test('a guest browses dungeons, a dungeon and its quests through public data onl
   for (const section of ['journal', 'quests', 'runs']) {
     const view = open(`/dashboard/dungeons?view=explore&open=${id}&section=${section}&character=someone`, 'dungeons')
     expect(await screen.findByRole('navigation', { name: /sections$/ })).toBeTruthy()
-    if (section === 'runs') expect(await screen.findByRole('heading', { name: 'Your runs' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'My runs' })).toBeNull()
+    expect(screen.getByRole('button', { name: section === 'quests' ? 'Quests' : 'Journal' }).getAttribute('aria-current')).toBe('page')
+    expect(screen.queryByText(/wishlist|sign in to/i)).toBeNull()
     for (const image of view.container.querySelectorAll('img')) expect(image.getAttribute('src')).not.toMatch(/^.*\/api\/(intelligence|player)/)
     view.unmount()
   }
@@ -86,6 +98,7 @@ test('a guest browses dungeons, a dungeon and its quests through public data onl
 test.each([['runs', 'My runs'], ['loot', 'Wishlist']])('a guest on the %s view is asked to sign in, and nothing is requested', async (view, title) => {
   open(`/dashboard/dungeons?view=${view}&run=1`, 'dungeons')
   expect(screen.getByRole('heading', { name: title })).toBeTruthy()
+  expect(screen.queryByRole('navigation', { name: 'Dungeon views' })).toBeNull()
   await new Promise((resolve) => { setTimeout(resolve, 100) })
   expect(globalThis.fetch).not.toHaveBeenCalled()
 })
@@ -112,6 +125,8 @@ test('a signed-in player still loads personal workspace context', async () => {
   expect(String(globalThis.fetch.mock.calls[0][0])).toContain('/api/player/overview')
   expect(window.location.pathname).toBe('/dashboard/dungeons')
   expect(screen.getByRole('button', { name: /^Search/ })).toBeTruthy()
+  expect(screen.getByRole('navigation', { name: 'Dashboard workspaces' }).textContent).toContain('Personal')
+  expect(screen.getByRole('link', { name: 'Settings & Sync' })).toBeTruthy()
 })
 
 const marketApi = '/api/game-data/v1/auction-house'
