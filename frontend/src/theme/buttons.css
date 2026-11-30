@@ -61,6 +61,7 @@
   .navbar__link,
   .navbar__menu-button,
   .navbar__account-button,
+  .navbar__account-item,
   .ds-button:not(.ds-button--ghost),
   .gw-btn:not(.gw-btn--ghost),
   .gw-icon-btn:not(.gw-icon-btn--quiet),

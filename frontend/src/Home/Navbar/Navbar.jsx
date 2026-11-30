@@ -52,6 +52,20 @@ export function PlatformBrand() {
   )
 }
 
+const MENU_ICONS = {
+  profile: <><rect x="3.5" y="5" width="17" height="14" rx="2" /><circle cx="9" cy="10.5" r="2" /><path d="M5.8 16c.4-1.7 1.6-2.5 3.2-2.5s2.8.8 3.2 2.5" /><path d="M15 10h3" /><path d="M15 14h3" /></>,
+  characters: <><circle cx="9" cy="8.5" r="3" /><path d="M3 19c.5-3.4 2.8-5 6-5s5.5 1.6 6 5" /><path d="M15.5 5.8a3 3 0 0 1 0 5.4" /><path d="M17.5 14.5c2 .6 3.2 2.1 3.5 4.5" /></>,
+  settings: <><path d="M4 7h8" /><path d="M16 7h4" /><circle cx="14" cy="7" r="2" /><path d="M4 17h4" /><path d="M12 17h8" /><circle cx="10" cy="17" r="2" /></>,
+  account: <><path d="m12 3.5 7 2.5v5.5c0 4.3-2.8 7.5-7 9-4.2-1.5-7-4.7-7-9V6Z" /><path d="m9 12 2.2 2.2 4-4.2" /></>,
+  guild: <><path d="M6 3.5h12V20l-6-3.5L6 20Z" /><path d="M9.5 8.5h5" /></>,
+  console: <><rect x="3.5" y="5" width="17" height="14" rx="2" /><path d="m7.5 9.5 2.5 2.5-2.5 2.5" /><path d="M12.5 15h4" /></>,
+  signOut: <><path d="M13 4.5H5.5v15H13" /><path d="M10 12h10" /><path d="m16.5 8.5 3.5 3.5-3.5 3.5" /></>,
+}
+
+function MenuIcon({ name }) {
+  return <svg className="navbar__account-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">{MENU_ICONS[name]}</svg>
+}
+
 function initials(name) {
   return String(name || '?').trim().slice(0, 1).toUpperCase() || '?'
 }
@@ -81,7 +95,7 @@ function useDismiss(open, setOpen, { containerRef, buttonRef }) {
 }
 
 // The signed-in player's avatar and menu (a menu button: arrow keys, Home and
-// End move between items; Escape and Tab close it).
+// End move between items in reading order; Escape and Tab close it).
 export function AccountMenu({ user, links, pathname, onSignOut }) {
   const [open, setOpen] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
@@ -120,7 +134,9 @@ export function AccountMenu({ user, links, pathname, onSignOut }) {
   function handleMenuKeyDown(event) {
     const list = items()
     const index = list.indexOf(document.activeElement)
-    const move = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: list.length - 1 }[event.key]
+    const next = index + 1
+    const previous = index - 1
+    const move = { ArrowDown: next, ArrowRight: next, ArrowUp: previous, ArrowLeft: previous, Home: 0, End: list.length - 1 }[event.key]
     if (move !== undefined) {
       event.preventDefault()
       list[(move + list.length) % list.length]?.focus()
@@ -142,6 +158,12 @@ export function AccountMenu({ user, links, pathname, onSignOut }) {
     }
   }
 
+  const avatar = user?.avatarUrl ? (
+    <img src={user.avatarUrl} alt="" width="40" height="40" decoding="async" />
+  ) : (
+    <span className="navbar__account-initial" aria-hidden="true">{initials(name)}</span>
+  )
+
   return (
     <div className="navbar__account" ref={containerRef}>
       <button
@@ -155,11 +177,7 @@ export function AccountMenu({ user, links, pathname, onSignOut }) {
         onClick={() => (open ? setOpen(false) : openMenu(false))}
         onKeyDown={handleButtonKeyDown}
       >
-        {user?.avatarUrl ? (
-          <img src={user.avatarUrl} alt="" width="36" height="36" decoding="async" />
-        ) : (
-          <span className="navbar__account-initial" aria-hidden="true">{initials(name)}</span>
-        )}
+        {avatar}
       </button>
 
       <div
@@ -171,24 +189,37 @@ export function AccountMenu({ user, links, pathname, onSignOut }) {
         onKeyDown={handleMenuKeyDown}
       >
         <div className="navbar__account-identity" role="presentation">
-          <strong>{name}</strong>
-          {user?.username ? <span>@{user.username}</span> : null}
+          <span className="navbar__account-portrait">{avatar}</span>
+          <span className="navbar__account-name">
+            <strong>{name}</strong>
+            {user?.username ? <small>@{user.username}</small> : null}
+          </span>
         </div>
 
         <div className="navbar__account-links" role="presentation">
           {links.map((link) => (
             <a
               key={link.href}
+              className="navbar__account-item"
               role="menuitem"
               tabIndex={-1}
               href={link.href}
               aria-current={isActiveLink(pathname, link) ? 'page' : undefined}
               onClick={() => setOpen(false)}
             >
+              <MenuIcon name={link.icon} />
               {link.label}
             </a>
           ))}
-          <button role="menuitem" tabIndex={-1} type="button" onClick={handleSignOut} disabled={signingOut}>
+          <button
+            className="navbar__account-item navbar__account-item--sign-out"
+            role="menuitem"
+            tabIndex={-1}
+            type="button"
+            onClick={handleSignOut}
+            disabled={signingOut}
+          >
+            <MenuIcon name="signOut" />
             {signingOut ? 'Signing out…' : 'Sign out'}
           </button>
           {signOutError ? <p className="navbar__account-error" role="alert">{signOutError}</p> : null}
@@ -218,7 +249,7 @@ function Navbar({ variant = 'platform' }) {
     : inGuild ? guildNavigationLinks(slug, authenticated) : primaryNavigationLinks(guildFeaturesEnabled)
   const myGuild = guildFeaturesEnabled && !inGuild && authenticated ? myGuildLink(memberGuild) : null
   const accountLinks = accountMenuLinks(memberGuild, { guildFeatures: guildFeaturesEnabled, admin: hasPermission('site.admin') })
-  if (holdfastMember) accountLinks.unshift({ label: 'My Profile', href: '/holdfast/members/me' })
+  if (holdfastMember) accountLinks.unshift({ label: 'Profile', href: '/holdfast/members/me', icon: 'profile' })
   useDismiss(menuOpen, setMenuOpen, { containerRef: menuContainerRef, buttonRef: menuButtonRef })
 
   return (

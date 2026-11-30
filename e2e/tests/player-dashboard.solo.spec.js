@@ -218,8 +218,8 @@ test('signed in, every page is in one app frame; signing out leaves nothing behi
   await account(page).focus()
   await page.keyboard.press('Enter')
   const menu = page.getByRole('menu', { name: 'Account' })
-  await expect(menu.getByRole('menuitem')).toHaveText(['Account & privacy', 'Sign out'])
-  await expect(menu.getByRole('menuitem', { name: 'Account & privacy' })).toBeFocused()
+  await expect(menu.getByRole('menuitem')).toHaveText(['Account', 'Sign out'])
+  await expect(menu.getByRole('menuitem', { name: 'Account', exact: true })).toBeFocused()
   await page.keyboard.press('ArrowDown')
   await expect(menu.getByRole('menuitem', { name: 'Sign out' })).toBeFocused()
   await page.keyboard.press('Escape')
@@ -227,7 +227,7 @@ test('signed in, every page is in one app frame; signing out leaves nothing behi
   await expect(account(page)).toHaveAttribute('aria-expanded', 'false')
 
   await account(page).click()
-  await menu.getByRole('menuitem', { name: 'Account & privacy' }).click()
+  await menu.getByRole('menuitem', { name: 'Account', exact: true }).click()
   await expect(page).toHaveURL(/\/dashboard\/sync\?view=account$/)
   await expect(page.locator('.navbar')).toHaveCount(0)
   await expect(account(page)).toHaveAttribute('aria-expanded', 'false')
@@ -282,7 +282,7 @@ test('on a phone the dashboard drawer and the avatar menu both work', async ({ p
   await expect(page.locator('.gw--mobile-open')).toHaveCount(0)
 
   await account(page).click()
-  await page.getByRole('menu', { name: 'Account' }).getByRole('menuitem', { name: 'Account & privacy' }).click()
+  await page.getByRole('menu', { name: 'Account' }).getByRole('menuitem', { name: 'Account', exact: true }).click()
   await expect(heading(page)).toHaveText('Settings & Sync')
 })
 
