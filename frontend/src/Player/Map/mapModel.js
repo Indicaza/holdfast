@@ -17,13 +17,15 @@ export function smoothstep(edge0, edge1, value) {
   return t * t * (3 - 2 * t)
 }
 
-export function mapUrl({ discipline = '', sources = [], item = '' } = {}) {
+export function mapUrl({ discipline = '', sources = [], item = '' } = {}, { publicData = false, search = '' } = {}) {
   const params = new URLSearchParams()
   if (discipline) params.set('discipline', discipline)
   if (sources.length) params.set('source', sources.join(','))
   if (item) params.set('item', item)
+  if (publicData && search) params.set('q', search)
   const query = params.toString()
-  return `/api/intelligence/farming/map${query ? `?${query}` : ''}`
+  const base = publicData ? '/api/game-data/v1/world-atlas/map' : '/api/intelligence/farming/map'
+  return `${base}${query ? `?${query}` : ''}`
 }
 
 // ------------------------------------------------------------------ Camera

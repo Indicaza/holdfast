@@ -1,3 +1,4 @@
+import { createPublicWorldAtlasRouter } from "./GameData/publicWorldAtlas.js";
 import { createPublicGameDataRouter } from "./GameData/publicGameDataRouter.js";
 import cors from "cors";
 import express, { Router } from "express";
@@ -235,6 +236,7 @@ export function createApp({ discordAuthOptions, developmentAuthOptions, publicGa
   const publicIconLimit = createRateLimiter({ name: "public-game-icons", windowMs: 60000, max: 600 });
   app.use("/api/game-data/v1", (req, res, next) => (req.path.startsWith("/icons/") ? publicIconLimit : publicDataLimit)(req, res, next));
   app.use("/api/game-data/v1/dungeons", createPublicAtlasRouter());
+  app.use("/api/game-data/v1/world-atlas", createPublicWorldAtlasRouter());
   app.use("/api/game-data/v1", createPublicGameDataRouter({ ...(developmentAuthEnabled(developmentEnv) ? { iconMediaResolver: createDevelopmentIconMediaResolver() } : {}), ...publicGameDataOptions }));
   app.use("/api/notifications", createNotificationRouter());
   // What the site offers right now. Public, for the production monitor and

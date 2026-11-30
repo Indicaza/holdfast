@@ -82,6 +82,15 @@ function GuestAccount({ session }) {
 // mounts: a way to sign in takes its place.
 function GuestSection({ view, queryString }) {
   if (view.id === 'dungeons') return <PlayerDungeons server="" queryString={queryString} />
+  if (view.id === 'map') return <PlayerMap queryString={queryString} />
+  if (view.id === 'farming') {
+    const params = new URLSearchParams(queryString)
+    const map = new URLSearchParams()
+    for (const key of ['zone', 'discipline', 'item', 'source', 'q']) {
+      if (params.has(key)) map.set(key, params.get(key))
+    }
+    return <GuestPrompt title={view.label} icon={view.icon}>Browse community gathering and loot in the <a className="gw-link" href={map.size ? `/map?${map}` : '/map'}>World Atlas</a>. Sign in to use the full drop-rate browser.</GuestPrompt>
+  }
   return <GuestPrompt title={view.label} icon={view.icon}>{view.description}. Sign in to open it.</GuestPrompt>
 }
 
@@ -273,7 +282,7 @@ export default function PlayerDashboard({ section = 'overview', queryString = ''
         mobileOpen={mobileOpen}
         onToggleCollapsed={toggleCollapsed}
         onToggleMobile={setMobileOpen}
-        fill={view.id === 'dungeons' && journalFillsPage(queryString)}
+        fill={view.id === 'map' || (view.id === 'dungeons' && journalFillsPage(queryString))}
       >
         <PublicDataContext.Provider value={true}><GuestSection view={view} queryString={queryString} /></PublicDataContext.Provider>
       </PlayerShell>

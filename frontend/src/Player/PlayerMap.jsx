@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
+import { usePublicData } from '../Api/publicData.js'
 import { disciplineLabel } from '../Intelligence/Farming/farmingModel.js'
 import { navigate } from '../Navigation/navigation.js'
 import AtlasModalHost from './Dungeons/AtlasModalHost.jsx'
@@ -20,6 +21,7 @@ function readMapParams(queryString) {
     item: params.get('item') || '',
     discipline: params.get('discipline') || '',
     resource: params.get('resource') || '',
+    query: (params.get('q') || '').slice(0, 100),
     // A spot to mark (?zone=1436&mark=0.5633,0.4752&label=Gryan Stoutmantle):
     // a quest giver, turn-in or entrance from the dungeon quest checklist.
     mark: zone ? readMapMark(params.get('mark')) : null,
@@ -62,8 +64,10 @@ function useEntrancePins(queryString) {
 }
 
 function MapView({ queryString, openRequest }) {
+  const publicData = usePublicData()
   const params = useMemo(() => readMapParams(queryString), [queryString])
   const filter = useMemo(() => ({ sources: params.sources, item: params.item, discipline: params.discipline }), [params])
+  const onSearchChange = useCallback((query) => replaceParam('q', query), [])
   const filtered = Boolean(params.sources.length || params.item || params.discipline)
   const linked = useMemo(() => (params.resource ? { sourceKey: params.resource } : null), [params.resource])
   const request = openRequest || linked
@@ -83,13 +87,15 @@ function MapView({ queryString, openRequest }) {
   }, [])
   // The marked spot, placed with the zone's own map rectangle (the game's map
   // id and 0–1 coordinates, as the plan's waypoints give them).
+  const markX = params.mark?.x
+  const markY = params.mark?.y
   const marked = useMemo(() => {
-    const zone = params.mark && params.zone ? atlasZone(params.zone) : null
+    const zone = markX != null && markY != null && params.zone ? atlasZone(params.zone) : null
     if (!zone?.rect) return null
     const label = params.label || 'Marked spot'
     return { key: 'mark', kind: 'waypoint', icon: 'pin', label, ariaLabel: `${label} (marked spot)`,
-      world: { x: zone.rect.x + params.mark.x * zone.rect.width, y: zone.rect.y + params.mark.y * zone.rect.height } }
-  }, [params.zone, params.mark?.x, params.mark?.y, params.label])
+      world: { x: zone.rect.x + markX * zone.rect.width, y: zone.rect.y + markY * zone.rect.height } }
+  }, [params.zone, markX, markY, params.label])
   const focus = useMemo(() => (params.zone ? { mapId: params.zone, point: marked?.world || null } : null), [params.zone, marked?.world])
   const pins = useMemo(() => (marked ? [...entrances.pins, marked] : entrances.pins), [entrances.pins, marked])
 
@@ -114,7 +120,9 @@ function MapView({ queryString, openRequest }) {
         onDetailsChange={onDetailsChange}
         openRequest={request}
         entranceLayer={entrances}
-        label="Resource map of Azeroth"
+        label={publicData ? 'World Atlas of Azeroth' : 'Resource map of Azeroth'}
+        initialQuery={publicData ? params.query : ''}
+        onSearchChange={publicData ? onSearchChange : undefined}
         pins={pins}
         onPin={onPin}
       />
