@@ -96,7 +96,7 @@
   --layout-max-width: 112rem;
   --layout-reading-width: 50rem;
   --layout-gutter: clamp(1.25rem, 3vw, 3.75rem);
-  --nav-height: 3.75rem;
+  --nav-height: 3.5rem;
 
   --focus-ring-width: 2px;
   --focus-ring-offset: 3px;
@@ -135,11 +135,11 @@
 
   /* Midnight rubber, shared by the navbar and the keys molded into it
      (theme/buttons.css). Light falls from the upper left. */
-  --rubber: #182d4a;
-  --rubber-lit: #1f3858;
-  --rubber-well: #11223a;
+  --rubber: #11233b;
+  --rubber-lit: #182e4b;
+  --rubber-well: #0a1728;
   --rubber-light: rgba(138, 182, 244, 0.12);
-  --rubber-cast: rgba(2, 8, 20, 0.5);
+  --rubber-cast: rgba(1, 5, 14, 0.6);
 
   /* Faction palettes. Read through the --faction-* aliases below. */
   --faction-alliance: #4a7fd4;

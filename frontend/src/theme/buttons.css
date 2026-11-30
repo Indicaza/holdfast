@@ -9,7 +9,8 @@
    - ::before is the raised key, with outer shadows that grow and collapse.
    - ::after is the pressed-in well, with inset shadows. It fades in over the
      key, because inset and outer shadows cannot animate into each other.
-   At rest the key sits just inside the hitbox, which leaves it room to swell. */
+   At rest the key sits inside the hitbox, which leaves it room to swell. So a
+   44px target holds a slimmer 36px key. */
 
 /* Text buttons share their size and type. */
 :where(
@@ -66,7 +67,9 @@
   .gw-search-trigger
 ) {
   /* Midnight rubber: the default, secondary and icon buttons. */
-  --interactive-radius: var(--radius-pill);
+  --interactive-radius: var(--radius-button);
+  /* The focus ring hugs the key: it starts just inside the hitbox. */
+  --focus-ring-offset: -1px;
   --key: var(--rubber);
   --key-hover: var(--rubber-lit);
   --key-well: var(--rubber-well);
@@ -79,7 +82,7 @@
   /* Latched: the current page, or a switch that is on. */
   --key-on-ink: #f6d88f;
   --key-on-backlight: rgba(236, 190, 88, 0.5);
-  --key-inset: 1px 3px;
+  --key-inset: 3px;
   --key-grow: 1.025;
   --key-scale: 1;
   --key-time: 200ms;
@@ -114,20 +117,20 @@
       linear-gradient(145deg, rgba(160, 198, 250, 0.075), transparent 48%, rgba(2, 8, 20, 0.12))
       var(--key);
     box-shadow:
-      inset 0 -4px 5px -3px var(--key-backlight),
-      inset 1px 1px 2px var(--key-light),
-      -3px -3px 7px var(--key-light),
-      4px 5px 10px var(--key-cast),
-      1px 2px 3px var(--key-cast),
-      0 0 14px var(--key-bloom);
+      inset 0 -3px 4px -2px var(--key-backlight),
+      inset 1px 1px 1px var(--key-light),
+      -2px -2px 5px var(--key-light),
+      3px 4px 8px var(--key-cast),
+      1px 1px 2px var(--key-cast),
+      0 0 12px var(--key-bloom);
   }
 
   &::after {
     background: var(--key-well);
     box-shadow:
-      inset 3px 4px 7px var(--key-cast),
-      inset 0 -4px 5px -3px var(--key-on-backlight),
-      inset -2px -2px 5px var(--key-light),
+      inset 2px 3px 6px var(--key-cast),
+      inset 0 -3px 4px -2px var(--key-on-backlight),
+      inset -1px -1px 3px var(--key-light),
       1px 1px 1px var(--key-light);
     opacity: 0;
   }
@@ -142,12 +145,12 @@
     &:where(:hover)::before {
       background-color: var(--key-hover);
       box-shadow:
-        inset 0 -6px 8px -4px var(--key-backlight),
-        inset 1px 1px 3px var(--key-light),
-        -4px -4px 9px var(--key-light),
-        6px 8px 15px var(--key-cast),
-        2px 3px 4px var(--key-cast),
-        0 0 18px var(--key-bloom);
+        inset 0 -4px 6px -3px var(--key-backlight),
+        inset 1px 1px 1px var(--key-light),
+        -3px -3px 7px var(--key-light),
+        5px 6px 12px var(--key-cast),
+        1px 2px 3px var(--key-cast),
+        0 0 15px var(--key-bloom);
     }
   }
 
@@ -193,14 +196,9 @@
   }
 }
 
-/* Round keys keep their shape. */
-:where(
-  .hero-content__playback button,
-  .modal__close,
-  .navbar__menu-button,
-  .navbar__account-button,
-  .gw-icon-btn
-) { --key-inset: 1px; }
+/* The app's buttons are already compact, so their keys keep their height. */
+:where(.gw-btn, .gw-search-trigger) { --key-inset: 1px 3px; }
+:where(.gw-icon-btn) { --key-inset: 1px; }
 
 /* A share of a full-width button is more pixels, so it grows less. */
 :where(.ds-button--block) { --key-grow: 1.01; }
