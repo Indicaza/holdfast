@@ -14,14 +14,14 @@ import {
   signWithSessionSecret,
 } from "./session.js";
 
-const DISCORD_API = "https://discord.com/api/v10";
-const DISCORD_AUTHORIZE = "https://discord.com/oauth2/authorize";
-const DISCORD_TOKEN = `${DISCORD_API}/oauth2/token`;
+const DISCORD_API_URL = "https://discord.com/api/v10";
+const DISCORD_AUTHORIZE_URL = "https://discord.com/oauth2/authorize";
+const DISCORD_TOKEN_URL = `${DISCORD_API_URL}/oauth2/token`;
 const DEFAULT_RETURN_TO = "/";
 const MEMBER_MODE = "member";
 const RECRUIT_MODE = "recruit";
-const DISCORD_ID = /^\d{17,20}$/;
-const BASE64URL = /^[A-Za-z0-9_-]+$/;
+const DISCORD_ID_PATTERN = /^\d{17,20}$/;
+const BASE64URL_PATTERN = /^[A-Za-z0-9_-]+$/;
 const OAUTH_STATE_MAX_AGE_MS = 10 * 60 * 1000;
 const OAUTH_STATE_FUTURE_SKEW_MS = 60 * 1000;
 const MAX_OAUTH_STATE_LENGTH = 4096;
@@ -32,7 +32,7 @@ function configuredValue(value) {
   return String(value || "").trim();
 }
 
-function config(env = process.env) {
+function readDiscordConfig(env = process.env) {
   const frontendUrl = publicWebsiteUrl(env);
 
   return {
@@ -49,27 +49,27 @@ function config(env = process.env) {
 }
 
 export function discordAuthConfigurationProblems(env = process.env) {
-  const current = config(env);
+  const discordConfig = readDiscordConfig(env);
   const missing = [];
 
-  if (!current.clientId) missing.push("DISCORD_CLIENT_ID");
-  if (!current.clientSecret) missing.push("DISCORD_CLIENT_SECRET");
-  if (!current.guildId) missing.push("DISCORD_GUILD_ID");
-  if (!current.botToken) missing.push("DISCORD_BOT_TOKEN");
+  if (!discordConfig.clientId) missing.push("DISCORD_CLIENT_ID");
+  if (!discordConfig.clientSecret) missing.push("DISCORD_CLIENT_SECRET");
+  if (!discordConfig.guildId) missing.push("DISCORD_GUILD_ID");
+  if (!discordConfig.botToken) missing.push("DISCORD_BOT_TOKEN");
   if (!configuredValue(env.SESSION_SECRET)) missing.push("SESSION_SECRET");
 
   return missing;
 }
 
-function requireConfig(env = process.env) {
-  const current = config(env);
+function requireDiscordConfig(env = process.env) {
+  const discordConfig = readDiscordConfig(env);
   const missing = discordAuthConfigurationProblems(env);
 
   if (missing.length) {
     throw new Error(`Missing auth configuration: ${missing.join(", ")}`);
   }
 
-  return current;
+  return discordConfig;
 }
 
 export function safeReturnTo(value) {
@@ -97,29 +97,29 @@ export function safeReturnTo(value) {
   }
 }
 
-function safeMode(value) {
+function normalizeSignInMode(value) {
   return value === RECRUIT_MODE ? RECRUIT_MODE : MEMBER_MODE;
 }
 
-function stateSignature(payload, env) {
+function signOAuthState(payload, env) {
   return signWithSessionSecret(`oauth-state:${payload}`, env);
 }
 
-function encodeState(nonce, returnTo, mode, env, now) {
+function encodeOAuthState(nonce, returnTo, mode, env, now) {
   const payload = Buffer.from(
     JSON.stringify({
       version: 1,
       nonce,
       returnTo: safeReturnTo(returnTo),
-      mode: safeMode(mode),
+      mode: normalizeSignInMode(mode),
       issuedAt: now,
     }),
   ).toString("base64url");
 
-  return `${payload}.${stateSignature(payload, env)}`;
+  return `${payload}.${signOAuthState(payload, env)}`;
 }
 
-function decodeState(value, env, now) {
+function decodeOAuthState(value, env, now) {
   if (
     typeof value !== "string" ||
     !value ||
@@ -131,24 +131,27 @@ function decodeState(value, env, now) {
   try {
     const parts = value.split(".");
 
+    if (parts.length !== 2) {
+      return null;
+    }
+
+    const [payload, signature] = parts;
+
     if (
-      parts.length !== 2 ||
-      !parts[0] ||
-      !parts[1] ||
-      !BASE64URL.test(parts[0]) ||
-      !BASE64URL.test(parts[1]) ||
-      !secureEqual(stateSignature(parts[0], env), parts[1])
+      !BASE64URL_PATTERN.test(payload) ||
+      !BASE64URL_PATTERN.test(signature) ||
+      !secureEqual(signOAuthState(payload, env), signature)
     ) {
       return null;
     }
 
-    const decoded = Buffer.from(parts[0], "base64url");
+    const decodedPayload = Buffer.from(payload, "base64url");
 
-    if (decoded.toString("base64url") !== parts[0]) {
+    if (decodedPayload.toString("base64url") !== payload) {
       return null;
     }
 
-    const state = JSON.parse(decoded.toString("utf8"));
+    const state = JSON.parse(decodedPayload.toString("utf8"));
 
     if (
       state?.version !== 1 ||
@@ -169,21 +172,17 @@ function decodeState(value, env, now) {
   }
 }
 
-function matchingNonce(expected, actual) {
-  return secureEqual(expected, actual);
-}
-
-function destinationUrl(frontendUrl, returnTo, auth) {
+function destinationUrl(frontendUrl, returnTo, authResult) {
   const url = new URL(safeReturnTo(returnTo), frontendUrl);
 
-  if (auth) {
-    url.searchParams.set("auth", auth);
+  if (authResult) {
+    url.searchParams.set("auth", authResult);
   }
 
   return url.toString();
 }
 
-function onboardingUrl(frontendUrl, auth, returnTo = DEFAULT_RETURN_TO) {
+function onboardingUrl(frontendUrl, returnTo, authResult) {
   const url = new URL("/join", frontendUrl);
   const safeDestination = safeReturnTo(returnTo);
 
@@ -191,23 +190,34 @@ function onboardingUrl(frontendUrl, auth, returnTo = DEFAULT_RETURN_TO) {
     url.searchParams.set("returnTo", safeDestination);
   }
 
-  if (auth) {
-    url.searchParams.set("auth", auth);
+  if (authResult) {
+    url.searchParams.set("auth", authResult);
   }
 
   return url.toString();
 }
 
-async function responseError(response, prefix) {
-  // Consume the body so the connection can be reused, but never copy an
-  // upstream Discord response body into application errors or client output.
+function signInResultUrl(frontendUrl, mode, returnTo, authResult) {
+  return mode === RECRUIT_MODE
+    ? onboardingUrl(frontendUrl, returnTo, authResult)
+    : destinationUrl(frontendUrl, returnTo, authResult);
+}
+
+// Reads the rest of the body so the connection can be reused.
+async function drainResponseBody(response) {
   try {
     await response.text();
   } catch {
-    // Best-effort drain only.
+    // Draining is best-effort.
   }
+}
 
-  const error = new Error(`${prefix} with ${response.status}`);
+async function createDiscordResponseError(response, messagePrefix) {
+  // Never copy an upstream Discord response body into application errors or
+  // client output.
+  await drainResponseBody(response);
+
+  const error = new Error(`${messagePrefix} with ${response.status}`);
   error.status = response.status;
   error.discordRequestId =
     response.headers?.get?.("x-ratelimit-bucket") ||
@@ -233,7 +243,7 @@ async function discordUserRequest(
   accessToken,
   { allowNotFound = false } = {},
 ) {
-  const response = await fetchImpl(`${DISCORD_API}${path}`, withDiscordDeadline({
+  const response = await fetchImpl(`${DISCORD_API_URL}${path}`, withDiscordDeadline({
     headers: {
       Authorization: `Bearer ${accessToken}`,
       Accept: "application/json",
@@ -241,23 +251,19 @@ async function discordUserRequest(
   }));
 
   if (allowNotFound && response.status === 404) {
-    try {
-      await response.text();
-    } catch {
-      // Best-effort drain so the underlying connection can be reused.
-    }
+    await drainResponseBody(response);
     return null;
   }
 
   if (!response.ok) {
-    throw await responseError(response, "Discord user request failed");
+    throw await createDiscordResponseError(response, "Discord user request failed");
   }
 
   return response.json();
 }
 
 async function discordBotRequest(fetchImpl, path, botToken, options = {}) {
-  const response = await fetchImpl(`${DISCORD_API}${path}`, withDiscordDeadline({
+  const response = await fetchImpl(`${DISCORD_API_URL}${path}`, withDiscordDeadline({
     ...options,
     headers: {
       Authorization: `Bot ${botToken}`,
@@ -268,7 +274,7 @@ async function discordBotRequest(fetchImpl, path, botToken, options = {}) {
   }));
 
   if (!response.ok) {
-    throw await responseError(response, "Discord bot request failed");
+    throw await createDiscordResponseError(response, "Discord bot request failed");
   }
 
   if (response.status === 204) {
@@ -278,16 +284,16 @@ async function discordBotRequest(fetchImpl, path, botToken, options = {}) {
   return response.json();
 }
 
-async function exchangeCode(fetchImpl, code, current) {
+async function exchangeAuthorizationCode(fetchImpl, code, discordConfig) {
   const body = new URLSearchParams({
-    client_id: current.clientId,
-    client_secret: current.clientSecret,
+    client_id: discordConfig.clientId,
+    client_secret: discordConfig.clientSecret,
     grant_type: "authorization_code",
     code,
-    redirect_uri: current.redirectUri,
+    redirect_uri: discordConfig.redirectUri,
   });
 
-  const response = await fetchImpl(DISCORD_TOKEN, withDiscordDeadline({
+  const response = await fetchImpl(DISCORD_TOKEN_URL, withDiscordDeadline({
     method: "POST",
     headers: {
       Accept: "application/json",
@@ -297,7 +303,7 @@ async function exchangeCode(fetchImpl, code, current) {
   }));
 
   if (!response.ok) {
-    throw await responseError(response, "Discord token exchange failed");
+    throw await createDiscordResponseError(response, "Discord token exchange failed");
   }
 
   const token = await response.json();
@@ -314,7 +320,7 @@ async function exchangeCode(fetchImpl, code, current) {
   return token;
 }
 
-async function currentGuildMember(fetchImpl, guildId, accessToken) {
+async function fetchCurrentGuildMember(fetchImpl, guildId, accessToken) {
   const member = await discordUserRequest(
     fetchImpl,
     `/users/@me/guilds/${guildId}/member`,
@@ -322,33 +328,33 @@ async function currentGuildMember(fetchImpl, guildId, accessToken) {
     { allowNotFound: true },
   );
 
-  return validatedGuildMember(member);
+  return validateGuildMember(member);
 }
 
-async function addGuildMember(fetchImpl, userId, accessToken, current) {
+async function addGuildMember(fetchImpl, userId, accessToken, discordConfig) {
   const addedMember = await discordBotRequest(
     fetchImpl,
-    `/guilds/${current.guildId}/members/${userId}`,
-    current.botToken,
+    `/guilds/${discordConfig.guildId}/members/${userId}`,
+    discordConfig.botToken,
     {
       method: "PUT",
       body: JSON.stringify({
         access_token: accessToken,
-        ...(current.recruitRoleId
-          ? { roles: [current.recruitRoleId] }
+        ...(discordConfig.recruitRoleId
+          ? { roles: [discordConfig.recruitRoleId] }
           : {}),
       }),
     },
   );
 
   if (addedMember) {
-    return validatedGuildMember(addedMember);
+    return validateGuildMember(addedMember);
   }
 
-  return currentGuildMember(fetchImpl, current.guildId, accessToken);
+  return fetchCurrentGuildMember(fetchImpl, discordConfig.guildId, accessToken);
 }
 
-function avatarUrl(user) {
+function discordAvatarUrl(user) {
   if (!user?.id || !user?.avatar) {
     return null;
   }
@@ -356,28 +362,28 @@ function avatarUrl(user) {
   return `https://cdn.discordapp.com/avatars/${encodeURIComponent(user.id)}/${encodeURIComponent(user.avatar)}.png?size=128`;
 }
 
-function validDiscordUser(value) {
+function isValidDiscordUser(value) {
   return (
     value &&
     typeof value === "object" &&
     !Array.isArray(value) &&
     typeof value.id === "string" &&
-    DISCORD_ID.test(value.id) &&
+    DISCORD_ID_PATTERN.test(value.id) &&
     typeof value.username === "string" &&
     value.username.length > 0 &&
     value.username.length <= 100
   );
 }
 
-function memberRoles(member) {
+function readRoleIds(member) {
   if (!Array.isArray(member?.roles)) {
     return [];
   }
 
-  return [...new Set(member.roles.filter((role) => DISCORD_ID.test(role)))];
+  return [...new Set(member.roles.filter((role) => DISCORD_ID_PATTERN.test(role)))];
 }
 
-function validatedGuildMember(member) {
+function validateGuildMember(member) {
   if (member === null) {
     return null;
   }
@@ -407,11 +413,11 @@ export function createDiscordAuthRouter({
   const router = Router();
 
   router.get("/discord/server", (req, res) => {
-    const guildId = config(env).guildId;
+    const guildId = readDiscordConfig(env).guildId;
 
     res.set("Cache-Control", "no-store");
 
-    if (!DISCORD_ID.test(guildId)) {
+    if (!DISCORD_ID_PATTERN.test(guildId)) {
       res.status(503).json({ error: "discord_not_configured" });
       return;
     }
@@ -423,11 +429,11 @@ export function createDiscordAuthRouter({
   });
 
   router.get("/discord", (req, res) => {
-    const mode = safeMode(req.query.mode);
-    let current;
+    const mode = normalizeSignInMode(req.query.mode);
+    let discordConfig;
 
     try {
-      current = requireConfig(env);
+      discordConfig = requireDiscordConfig(env);
     } catch (error) {
       logger.error(error.message);
       res.status(503).json({ error: "auth_not_configured" });
@@ -435,75 +441,74 @@ export function createDiscordAuthRouter({
     }
 
     const nonce = randomBytes(32).toString("base64url");
-    const state = encodeState(nonce, req.query.returnTo, mode, env, now());
+    const state = encodeOAuthState(nonce, req.query.returnTo, mode, env, now());
     const scopes =
       mode === RECRUIT_MODE
         ? "identify guilds.members.read guilds.join"
         : "identify guilds.members.read";
     const params = new URLSearchParams({
-      client_id: current.clientId,
+      client_id: discordConfig.clientId,
       response_type: "code",
-      redirect_uri: current.redirectUri,
+      redirect_uri: discordConfig.redirectUri,
       scope: scopes,
       state,
     });
 
     setOAuthState(res, nonce);
-    res.redirect(`${DISCORD_AUTHORIZE}?${params.toString()}`);
+    res.redirect(`${DISCORD_AUTHORIZE_URL}?${params.toString()}`);
   });
 
   router.get("/discord/callback", async (req, res) => {
-    const current = config(env);
-    const expectedState = readOAuthState(req);
-    const state = typeof req.query.state === "string" ? req.query.state : "";
-    const parsedState = decodeState(state, env, now());
-    const returnTo = safeReturnTo(parsedState?.returnTo);
-    const mode = safeMode(parsedState?.mode);
+    const discordConfig = readDiscordConfig(env);
+    const expectedNonce = readOAuthState(req);
+    const encodedState =
+      typeof req.query.state === "string" ? req.query.state : "";
+    const oauthState = decodeOAuthState(encodedState, env, now());
+    const returnTo = safeReturnTo(oauthState?.returnTo);
+    const mode = normalizeSignInMode(oauthState?.mode);
     const code = typeof req.query.code === "string" ? req.query.code : "";
 
     clearOAuthState(res);
 
     if (
-      !expectedState ||
-      !parsedState?.nonce ||
-      !matchingNonce(expectedState, parsedState.nonce)
+      !expectedNonce ||
+      !oauthState?.nonce ||
+      !secureEqual(expectedNonce, oauthState.nonce)
     ) {
       res.redirect(
-        destinationUrl(current.frontendUrl, DEFAULT_RETURN_TO, "invalid-state"),
+        destinationUrl(discordConfig.frontendUrl, DEFAULT_RETURN_TO, "invalid-state"),
       );
       return;
     }
 
     if (typeof req.query.error === "string" && req.query.error) {
-      const destination =
-        mode === RECRUIT_MODE
-          ? onboardingUrl(current.frontendUrl, "cancelled", returnTo)
-          : destinationUrl(current.frontendUrl, returnTo, "cancelled");
-      res.redirect(destination);
+      res.redirect(
+        signInResultUrl(discordConfig.frontendUrl, mode, returnTo, "cancelled"),
+      );
       return;
     }
 
     if (!code) {
-      res.redirect(destinationUrl(current.frontendUrl, returnTo, "missing-code"));
+      res.redirect(destinationUrl(discordConfig.frontendUrl, returnTo, "missing-code"));
       return;
     }
 
     try {
-      const ready = requireConfig(env);
-      const token = await exchangeCode(fetchImpl, code, ready);
+      const validatedConfig = requireDiscordConfig(env);
+      const token = await exchangeAuthorizationCode(fetchImpl, code, validatedConfig);
       const user = await discordUserRequest(
         fetchImpl,
         "/users/@me",
         token.access_token,
       );
 
-      if (!validDiscordUser(user)) {
+      if (!isValidDiscordUser(user)) {
         throw new Error("Discord user response was invalid");
       }
 
-      let member = await currentGuildMember(
+      let member = await fetchCurrentGuildMember(
         fetchImpl,
-        ready.guildId,
+        validatedConfig.guildId,
         token.access_token,
       );
 
@@ -515,7 +520,7 @@ export function createDiscordAuthRouter({
             fetchImpl,
             user.id,
             token.access_token,
-            ready,
+            validatedConfig,
           );
         } catch (error) {
           error.authCode = "join-failed";
@@ -531,14 +536,14 @@ export function createDiscordAuthRouter({
 
       const homeServer = Boolean(member);
       const permissions = homeServer
-        ? permissionResolver(user.id, memberRoles(member))
+        ? permissionResolver(user.id, readRoleIds(member))
         : [];
       const sessionUser = {
         id: user.id,
         username: user.username,
         globalName:
           typeof user.global_name === "string" ? user.global_name : null,
-        avatarUrl: avatarUrl(user),
+        avatarUrl: discordAvatarUrl(user),
         guildNickname: typeof member?.nick === "string" ? member.nick : null,
         guildJoinedAt:
           typeof member?.joined_at === "string" ? member.joined_at : null,
@@ -553,20 +558,15 @@ export function createDiscordAuthRouter({
         verifiedAt: now(),
       });
 
-      const destination =
-        mode === RECRUIT_MODE
-          ? onboardingUrl(ready.frontendUrl, "connected", returnTo)
-          : destinationUrl(ready.frontendUrl, returnTo, "connected");
-
-      res.redirect(destination);
+      res.redirect(
+        signInResultUrl(validatedConfig.frontendUrl, mode, returnTo, "connected"),
+      );
     } catch (error) {
       logger.error("Discord authentication failed", error);
-      const authCode = error.authCode || "failed";
-      const destination =
-        mode === RECRUIT_MODE
-          ? onboardingUrl(current.frontendUrl, authCode, returnTo)
-          : destinationUrl(current.frontendUrl, returnTo, authCode);
-      res.redirect(destination);
+      const authResult = error.authCode || "failed";
+      res.redirect(
+        signInResultUrl(discordConfig.frontendUrl, mode, returnTo, authResult),
+      );
     }
   });
 

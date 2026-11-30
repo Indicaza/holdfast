@@ -19,6 +19,17 @@ function detectedTimezone() {
 }
 
 const SYNCED_TIMEZONE_KEY = 'holdfast:timezone-synced'
+// Used when session storage is unavailable.
+let lastSyncedTimezone = ''
+
+const SIGNED_OUT_SESSION = {
+  authenticated: false,
+  user: null,
+  permissions: [],
+  authority: null,
+  guild: null,
+  holdfastMember: false,
+}
 
 // Reports the browser's timezone once per member and value per browser
 // session, not on every session check (each tab focus runs one).
@@ -35,8 +46,8 @@ async function syncDetectedTimezone(userId) {
     window.sessionStorage.setItem(SYNCED_TIMEZONE_KEY, marker)
   } catch {
     // Without session storage this still runs once per page load.
-    if (syncDetectedTimezone.sent === marker) return
-    syncDetectedTimezone.sent = marker
+    if (lastSyncedTimezone === marker) return
+    lastSyncedTimezone = marker
   }
 
   try {
@@ -53,46 +64,44 @@ async function syncDetectedTimezone(userId) {
 }
 
 // The same session, so consumers need not rerender after a routine check.
-function sameSession(a, b) {
-  return a.status === b.status
-    && a.authenticated === b.authenticated
-    && JSON.stringify([a.user, a.permissions, a.authority, a.guild, a.holdfastMember]) === JSON.stringify([b.user, b.permissions, b.authority, b.guild, b.holdfastMember])
+function isSameSession(current, next) {
+  const accountDetails = ({ user, permissions, authority, guild, holdfastMember }) =>
+    JSON.stringify([user, permissions, authority, guild, holdfastMember])
+
+  return current.status === next.status
+    && current.authenticated === next.authenticated
+    && accountDetails(current) === accountDetails(next)
 }
 
 export function SessionProvider({ children }) {
-  const generation = useRef(0)
-  const inFlight = useRef(null)
+  const sessionGeneration = useRef(0)
+  const pendingRefresh = useRef(null)
   const [session, setSession] = useState({
+    ...SIGNED_OUT_SESSION,
     status: 'loading',
-    authenticated: false,
-    user: null,
-    permissions: [],
-    authority: null,
-    guild: null,
-    holdfastMember: false,
   })
   // The account whose data the resource cache holds. Private data never
   // outlives its account: a different account, or none, starts the cache
   // over before anything renders with the new session.
-  const cachedUser = useRef(null)
-  const showSession = useCallback((next) => {
+  const cachedUserId = useRef(null)
+  const applySession = useCallback((next) => {
     const userId = next.authenticated ? next.user?.id || null : null
-    if (userId !== cachedUser.current) {
+    if (userId !== cachedUserId.current) {
       clearResources()
-      cachedUser.current = userId
+      cachedUserId.current = userId
     }
-    setSession((current) => (sameSession(current, next) ? current : next))
+    setSession((current) => (isSameSession(current, next) ? current : next))
   }, [])
 
   // An explicit retry shows "checking" again; background checks (focus, tab
   // return) leave what is on screen alone until they have an answer, so a
   // click that focuses the window never swaps the button out from under it.
   const refresh = useCallback((options) => {
-    if (inFlight.current) return inFlight.current
+    if (pendingRefresh.current) return pendingRefresh.current
     if (options?.background !== true) {
       setSession((current) => current.status === 'error' ? { ...current, status: 'loading' } : current)
     }
-    const requestGeneration = generation.current
+    const requestGeneration = sessionGeneration.current
     const request = (async () => {
       try {
         const data = await apiJson('/api/me')
@@ -107,8 +116,8 @@ export function SessionProvider({ children }) {
           holdfastMember: Boolean(data?.holdfastMember),
         }
 
-        if (requestGeneration !== generation.current) return null
-        showSession(nextSession)
+        if (requestGeneration !== sessionGeneration.current) return null
+        applySession(nextSession)
 
         if (data?.authenticated && data.user?.id) {
           void syncDetectedTimezone(data.user.id)
@@ -117,26 +126,21 @@ export function SessionProvider({ children }) {
         return nextSession
       } catch {
         const nextSession = {
+          ...SIGNED_OUT_SESSION,
           status: 'error',
-          authenticated: false,
-          user: null,
-          permissions: [],
-          authority: null,
-          guild: null,
-          holdfastMember: false,
         }
 
-        if (requestGeneration !== generation.current) return null
-        showSession(nextSession)
+        if (requestGeneration !== sessionGeneration.current) return null
+        applySession(nextSession)
         return nextSession
       }
     })()
-    inFlight.current = request
+    pendingRefresh.current = request
     void request.finally(() => {
-      if (inFlight.current === request) inFlight.current = null
+      if (pendingRefresh.current === request) pendingRefresh.current = null
     })
     return request
-  }, [showSession])
+  }, [applySession])
 
   useEffect(() => {
     refresh()
@@ -166,18 +170,13 @@ export function SessionProvider({ children }) {
       throw new Error('Sign out failed')
     }
 
-    generation.current += 1
-    inFlight.current = null
-    showSession({
+    sessionGeneration.current += 1
+    pendingRefresh.current = null
+    applySession({
+      ...SIGNED_OUT_SESSION,
       status: 'ready',
-      authenticated: false,
-      user: null,
-      permissions: [],
-      authority: null,
-      guild: null,
-      holdfastMember: false,
     })
-  }, [showSession])
+  }, [applySession])
 
   const value = useMemo(
     () => ({

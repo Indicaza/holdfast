@@ -5,14 +5,14 @@ import {
 import { resolvePermissions } from "./permissionResolver.js";
 import { setSession } from "./session.js";
 
-const DISCORD_API = "https://discord.com/api/v10";
+const DISCORD_API_URL = "https://discord.com/api/v10";
 const DEFAULT_REVERIFY_SECONDS = 30 * 24 * 60 * 60;
 const MIN_REVERIFY_SECONDS = 60;
 const MAX_REVERIFY_SECONDS = DEFAULT_REVERIFY_SECONDS;
 const DISCORD_REQUEST_TIMEOUT_MS = 10_000;
 const DEFAULT_CACHE_MAX_ENTRIES = 1000;
 
-function reverifyMilliseconds(env) {
+function reverifyIntervalMilliseconds(env) {
   const configured = Number(env.DISCORD_SESSION_REVERIFY_SECONDS);
   const candidate =
     Number.isFinite(configured) && configured > 0
@@ -26,14 +26,14 @@ function reverifyMilliseconds(env) {
   return seconds * 1000;
 }
 
-function config(env) {
+function readDiscordConfig(env) {
   return {
     guildId: String(env.DISCORD_GUILD_ID || "").trim(),
     botToken: String(env.DISCORD_BOT_TOKEN || "").trim(),
   };
 }
 
-function avatarUrl(user) {
+function discordAvatarUrl(user) {
   if (!user?.id || !user?.avatar) {
     return null;
   }
@@ -54,7 +54,7 @@ function sessionUserFromMember(member, fallbackUser) {
       typeof user.global_name === "string"
         ? user.global_name
         : fallbackUser?.globalName || null,
-    avatarUrl: avatarUrl(user) || fallbackUser?.avatarUrl || null,
+    avatarUrl: discordAvatarUrl(user) || fallbackUser?.avatarUrl || null,
     guildNickname: typeof member.nick === "string" ? member.nick : null,
     guildJoinedAt:
       typeof member.joined_at === "string"
@@ -63,18 +63,19 @@ function sessionUserFromMember(member, fallbackUser) {
   };
 }
 
-async function drainResponse(response) {
+// Reads the rest of the body so the connection can be reused.
+async function drainResponseBody(response) {
   try {
     await response.text();
   } catch {
-    return;
+    // Draining is best-effort.
   }
 }
 
-async function discordGuildMember(userId, { env, fetchImpl }) {
-  const current = config(env);
+async function fetchGuildMember(userId, { env, fetchImpl }) {
+  const discordConfig = readDiscordConfig(env);
 
-  if (!current.guildId || !current.botToken) {
+  if (!discordConfig.guildId || !discordConfig.botToken) {
     const error = new Error(
       "DISCORD_GUILD_ID and DISCORD_BOT_TOKEN are required for session revalidation",
     );
@@ -83,10 +84,10 @@ async function discordGuildMember(userId, { env, fetchImpl }) {
   }
 
   const response = await fetchImpl(
-    `${DISCORD_API}/guilds/${encodeURIComponent(current.guildId)}/members/${encodeURIComponent(userId)}`,
+    `${DISCORD_API_URL}/guilds/${encodeURIComponent(discordConfig.guildId)}/members/${encodeURIComponent(userId)}`,
     {
       headers: {
-        Authorization: `Bot ${current.botToken}`,
+        Authorization: `Bot ${discordConfig.botToken}`,
         Accept: "application/json",
       },
       signal: AbortSignal.timeout(DISCORD_REQUEST_TIMEOUT_MS),
@@ -94,12 +95,12 @@ async function discordGuildMember(userId, { env, fetchImpl }) {
   );
 
   if (response.status === 404) {
-    await drainResponse(response);
+    await drainResponseBody(response);
     return null;
   }
 
   if (!response.ok) {
-    await drainResponse(response);
+    await drainResponseBody(response);
     const error = new Error(
       `Discord membership verification failed with ${response.status}`,
     );
@@ -148,29 +149,30 @@ export function createDiscordSessionRefresher({
   const resolveMemberPermissions =
     permissionResolver ||
     ((userId, roleIds) => resolvePermissions(userId, roleIds, env));
-  const boundedCacheEntries = Math.max(1, Number(cacheMaxEntries) || 1);
+  const maximumCacheEntries = Math.max(1, Number(cacheMaxEntries) || 1);
 
-  function cacheResult(userId, result) {
+  // Re-inserting an entry makes it the newest, so the cache evicts the least
+  // recently used account first.
+  function cacheVerification(userId, result) {
     verificationCache.delete(userId);
     verificationCache.set(userId, result);
 
-    while (verificationCache.size > boundedCacheEntries) {
+    while (verificationCache.size > maximumCacheEntries) {
       const oldestKey = verificationCache.keys().next().value;
       verificationCache.delete(oldestKey);
     }
   }
 
   async function verifyMembership(userId, fallbackUser) {
-    const cached = verificationCache.get(userId);
+    const cachedVerification = verificationCache.get(userId);
     const currentTime = now();
 
     if (
-      cached &&
-      currentTime - cached.verifiedAt < reverifyMilliseconds(env)
+      cachedVerification &&
+      currentTime - cachedVerification.verifiedAt < reverifyIntervalMilliseconds(env)
     ) {
-      verificationCache.delete(userId);
-      verificationCache.set(userId, cached);
-      return cached;
+      cacheVerification(userId, cachedVerification);
+      return cachedVerification;
     }
 
     verificationCache.delete(userId);
@@ -180,7 +182,7 @@ export function createDiscordSessionRefresher({
     }
 
     const verification = (async () => {
-      const member = await discordGuildMember(userId, { env, fetchImpl });
+      const member = await fetchGuildMember(userId, { env, fetchImpl });
       const verifiedAt = now();
 
       if (!member) {
@@ -191,7 +193,7 @@ export function createDiscordSessionRefresher({
           verifiedAt,
         };
 
-        cacheResult(userId, result);
+        cacheVerification(userId, result);
         return result;
       }
 
@@ -217,7 +219,7 @@ export function createDiscordSessionRefresher({
         verifiedAt,
       };
 
-      cacheResult(userId, result);
+      cacheVerification(userId, result);
       return result;
     })();
 
@@ -230,7 +232,7 @@ export function createDiscordSessionRefresher({
     }
   }
 
-  function verificationIsFresh(auth) {
+  function isVerificationFresh(auth) {
     const verifiedAt = Number(auth?.verifiedAt);
     const age = now() - verifiedAt;
 
@@ -238,7 +240,7 @@ export function createDiscordSessionRefresher({
       Number.isFinite(verifiedAt) &&
       verifiedAt > 0 &&
       age >= 0 &&
-      age < reverifyMilliseconds(env)
+      age < reverifyIntervalMilliseconds(env)
     );
   }
 
@@ -248,7 +250,7 @@ export function createDiscordSessionRefresher({
     if (
       typeof rawUserId !== "string" ||
       !rawUserId.trim() ||
-      verificationIsFresh(req.auth)
+      isVerificationFresh(req.auth)
     ) {
       next();
       return;
@@ -257,20 +259,20 @@ export function createDiscordSessionRefresher({
     const userId = rawUserId.trim();
 
     try {
-      const result = await verifyMembership(userId, req.auth.user);
+      const verification = await verifyMembership(userId, req.auth.user);
 
       // Leaving Holdfast's server leaves Holdfast but keeps the account: the
       // player stays signed in with no Holdfast permissions.
-      if (!result.member) {
+      if (!verification.member) {
         if (req.auth.homeServer !== false) {
           await markDeparted(userId);
         }
 
         req.auth = {
-          user: result.sessionUser,
+          user: verification.sessionUser,
           permissions: [],
           homeServer: false,
-          verifiedAt: result.verifiedAt,
+          verifiedAt: verification.verifiedAt,
         };
         setSessionImpl(res, req.auth);
         next();
@@ -278,13 +280,13 @@ export function createDiscordSessionRefresher({
       }
 
       req.auth = {
-        user: result.sessionUser,
-        permissions: result.permissions,
+        user: verification.sessionUser,
+        permissions: verification.permissions,
         homeServer: true,
-        verifiedAt: result.verifiedAt,
+        verifiedAt: verification.verifiedAt,
       };
 
-      await upsertMember(result.sessionUser, result.permissions, { homeServer: true });
+      await upsertMember(verification.sessionUser, verification.permissions, { homeServer: true });
 
       setSessionImpl(res, req.auth);
       next();
