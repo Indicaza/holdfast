@@ -37,7 +37,7 @@ function memoryStorage() {
   }
 }
 
-test('signing in from the front or download page lands on My Overview; elsewhere returns there', () => {
+test('signing in from the front or download page returns to the workspace; deep links keep their destination', () => {
   assert.equal(signInReturnTo({ href: 'https://guildweaver.gg/' }), '/dashboard')
   assert.equal(signInReturnTo({ href: 'https://guildweaver.gg/download?auth=cancelled' }), '/dashboard')
   assert.equal(signInReturnTo({ href: 'https://guildweaver.gg/dashboard/farming?server=us%3Adoomhowl' }), '/dashboard/farming?server=us%3Adoomhowl')
@@ -67,14 +67,14 @@ test('guild features are off unless the server says otherwise', () => {
 })
 
 test('every dashboard view has a real route and keeps the chosen server', () => {
-  assert.deepEqual(DASHBOARD_VIEWS.map((view) => view.label), ['Home', 'Characters', 'Professions', 'Gathering', 'Dungeons', 'Drop rates', 'Auction House', 'Download & sync', 'Account'])
-  assert.deepEqual(DASHBOARD_VIEWS.map((view) => view.group), ['you', 'you', 'you', 'you', 'you', 'community', 'community', 'setup', 'setup'])
+  assert.deepEqual(DASHBOARD_VIEWS.map((view) => view.label), ['Dungeon Atlas', 'World Atlas', 'Item Catalog', 'Auction House', 'Characters', 'Settings & Sync', 'About Guildweaver'])
+  assert.deepEqual(DASHBOARD_VIEWS.map((view) => view.group), ['explore', 'explore', 'explore', 'explore', 'personal', 'personal', 'about'])
   for (const view of DASHBOARD_VIEWS) {
-    assert.deepEqual(matchRoute(dashboardHref(view.id)), { name: 'dashboard', section: view.id })
+    assert.equal(matchRoute(dashboardHref(view.id))?.section, view.id)
   }
   assert.deepEqual(matchRoute('/map'), { name: 'dashboard', section: 'map' }, 'the map has its own address')
   assert.equal(matchRoute('/dashboard/map'), null)
-  assert.equal(dashboardHref('farming', 'us:doomhowl'), '/dashboard/farming?server=us%3Adoomhowl')
+  assert.equal(dashboardHref('farming', 'us:doomhowl'), '/map?view=drops&server=us%3Adoomhowl')
   assert.equal(withServer('/dashboard/characters?character=x#top', 'us:shadowmoon'), '/dashboard/characters?character=x&server=us%3Ashadowmoon#top')
   assert.equal(withServer('/dashboard?server=us%3Adoomhowl', ''), '/dashboard')
   assert.equal(playerApiUrl('craft-finder', 'us:doomhowl', { q: 'potion', empty: '' }), '/api/player/craft-finder?server=us%3Adoomhowl&q=potion')

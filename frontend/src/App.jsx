@@ -9,6 +9,7 @@ import GuildProvider from './Guild/GuildProvider.jsx'
 import { useGuild } from './Guild/guildContext.js'
 import Home from './Home/Home.jsx'
 import PageLoading from './PageLoading/PageLoading.jsx'
+import { DASHBOARD_VIEWS } from './Player/playerModel.js'
 import SEO from './SEO/SEO.jsx'
 import { guildFeaturesEnabled, guildFeaturesMode } from './Features/guildFeatures.js'
 import {
@@ -20,20 +21,18 @@ import {
   matchRoute,
   normalizePathname,
   signedInHome,
+  workspaceEntry,
 } from './routing.js'
 
-const Account = lazy(() => import('./Account/Account.jsx'))
 const Admin = lazy(() => import('./Admin/Admin.jsx'))
 const GuildweaverAdmin = lazy(() => import('./Admin/GuildweaverAdmin.jsx'))
 const DungeonStudio = lazy(() => import('./Admin/DungeonStudio/DungeonStudioPage.jsx'))
 const Charter = lazy(() => import('./Charter/Charter.jsx'))
 const GuildIntelligence = lazy(() => import('./Intelligence/GuildIntelligence.jsx'))
-const Guildweaver = lazy(() => import('./Guildweaver/Guildweaver.jsx'))
 const GuildweaverConnect = lazy(() => import('./Guildweaver/GuildweaverConnect.jsx'))
 const GuildBrowser = lazy(() => import('./Guilds/GuildBrowser.jsx'))
 const GuildPage = lazy(() => import('./Guilds/GuildPage.jsx'))
 const RegisterGuild = lazy(() => import('./Guilds/RegisterGuild.jsx'))
-const Items = lazy(() => import('./Items/Items.jsx'))
 const Join = lazy(() => import('./Join/Join.jsx'))
 const Landing = lazy(() => import('./Landing/Landing.jsx'))
 const MemberProfile = lazy(() => import('./Members/MemberProfile.jsx'))
@@ -47,18 +46,7 @@ const Ranks = lazy(() => import('./Ranks/Ranks.jsx'))
 const defaultRobots =
   'index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1'
 
-const dashboardTitles = {
-  overview: 'Home',
-  farming: 'Drop Rates',
-  map: 'Resource Map',
-  auctions: 'Auction House',
-  characters: 'My Characters',
-  professions: 'My Professions',
-  gathering: 'My Gathering',
-  dungeons: 'Dungeons',
-  sync: 'Download & Sync',
-  account: 'Account',
-}
+const workspaceViews = Object.fromEntries(DASHBOARD_VIEWS.map((view) => [view.id, view]))
 
 // The front page: Guildweaver's landing page, or the guild directory while
 // guild features are on.
@@ -82,39 +70,17 @@ const platformPages = {
   } : landingPage,
   dashboard: {
     component: PlayerDashboard,
-    title: (route) => `${dashboardTitles[route.section] || 'Dashboard'} | Guildweaver`,
-    description: 'Community drop rates for every node, pool and creature, plus your synced characters, professions and gathering.',
-    robots: 'noindex,nofollow',
-    props: (url, route) => ({ section: route.section, queryString: url.search }),
-    // The dashboard stays mounted while its sections change.
+    title: (route) => `${workspaceViews[route.section].label} | Guildweaver`,
+    description: (route) => workspaceViews[route.section].description,
+    robots: (route) => ['items', 'about'].includes(route.section) ? defaultRobots : 'noindex,nofollow',
+    props: (url, route) => ({ section: route.section, aliasView: route.view, itemId: route.itemId, queryString: url.search, hash: url.hash || route.anchor }),
     key: () => 'dashboard',
-    // An app with its own frame: it draws the site navbar only while signed
-    // out.
     navbar: false,
-  },
-  account: {
-    component: Account,
-    title: 'Account & Privacy | Guildweaver',
-    description: 'Your Discord identity, connected devices and what Guildweaver stores about you.',
-    robots: 'noindex,nofollow',
   },
   register: {
     component: RegisterGuild,
     title: 'Register Your Guild | Guildweaver',
     description: 'List your World of Warcraft guild on Guildweaver: be found by faction, realm and play style, show verified activity and recruit through Discord.',
-    robots: defaultRobots,
-  },
-  items: {
-    component: Items,
-    title: 'Item Catalog | Guildweaver',
-    description: 'Community-observed item sources, dungeon loot, and crafting uses.',
-    robots: defaultRobots,
-    props: (url, route) => ({ itemId: route.itemId, queryString: url.search }),
-  },
-  guildweaver: {
-    component: Guildweaver,
-    title: 'Guildweaver Addon | Guildweaver',
-    description: 'Download Guildweaver for Windows, macOS, or Linux and inspect the open-source bridge, addon, release pipeline, and data boundaries.',
     robots: defaultRobots,
   },
   'guildweaver-connect': {
@@ -263,10 +229,10 @@ function App() {
   const url = new URL(href)
   const requestedPathname = normalizePathname(url.pathname)
   const hiddenGuildRedirect = guildFeaturesEnabled ? null : hiddenGuildPathname(requestedPathname, guildFeaturesMode)
-  const redirectPathname = hiddenGuildRedirect || legacyRedirectPathname(requestedPathname, guildFeaturesMode)
+  const redirectPathname = hiddenGuildRedirect || legacyRedirectPathname(requestedPathname, guildFeaturesMode) || workspaceEntry(requestedPathname, url.hash)
   // Signed in, the app is one frame: the site's own pages a player uses open
   // inside the dashboard instead of a second, marketing-style navbar.
-  const signedInTarget = signedInHome(requestedPathname, guildFeaturesMode)
+  const signedInTarget = url.searchParams.get('from') === 'workspace' ? null : signedInHome(requestedPathname, guildFeaturesMode)
   const signedInPathname = session.authenticated ? signedInTarget : null
   // Until the session is known these pages would flash the signed-out
   // version first.
@@ -313,9 +279,9 @@ function App() {
         <>
           <SEO
             title={pageTitle}
-            description={page.description}
+            description={typeof page.description === 'function' ? page.description(route) : page.description}
             path={pathname}
-            robots={page.robots}
+            robots={typeof page.robots === 'function' ? page.robots(route) : page.robots}
             home={page.home}
           />
 

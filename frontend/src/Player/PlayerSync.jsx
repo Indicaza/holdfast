@@ -7,7 +7,7 @@ import { useSession } from '../Auth/sessionContext.js'
 import { Button } from '../DesignSystem/index.js'
 import GuildweaverDownload from '../Guildweaver/GuildweaverDownload.jsx'
 import Modal from '../Modal/Modal.jsx'
-import { SyncCallout } from './PlayerOverview.jsx'
+import { SetupChecklist, SyncCallout, SyncSummary } from './PlayerSetup.jsx'
 import { relativeTime } from './playerModel.js'
 import { EmptyState, Icon, Panel, Tip } from './ui.jsx'
 
@@ -135,6 +135,20 @@ function DeviceName({ device, onRenamed }) {
   )
 }
 
+export function InstallPanel({ hasDevices = false }) {
+  return (
+    <Panel
+      id="install"
+      title={hasDevices ? 'Add another computer' : 'Install Guildweaver'}
+      description="Guildweaver runs beside WoW. It installs the addon, uploads what it records, and updates itself."
+    >
+      <div className="gw-install">
+        <GuildweaverDownload />
+      </div>
+    </Panel>
+  )
+}
+
 // The player's own devices: what each last did, a name to tell them apart,
 // and a way to disconnect.
 export default function PlayerSync({ data, onChanged }) {
@@ -156,7 +170,9 @@ export default function PlayerSync({ data, onChanged }) {
 
   return (
     <div className="gw-stack">
+      {data.characters?.length ? null : <SetupChecklist sync={data.sync} />}
       <SyncCallout sync={data.sync} />
+      <SyncSummary data={data} />
 
       <Panel
         id="player-devices"
@@ -212,15 +228,7 @@ export default function PlayerSync({ data, onChanged }) {
         )}
       </Panel>
 
-      <Panel
-        id="install"
-        title={devices.length ? 'Add another computer' : 'Install Guildweaver'}
-        description="Guildweaver runs beside WoW. It installs the addon, uploads what it records, and updates itself."
-      >
-        <div className="gw-install">
-          <GuildweaverDownload />
-        </div>
-      </Panel>
+      <InstallPanel hasDevices={devices.length > 0} />
 
       <details className="gw-disclosure" id="player-sync-help">
         <summary><Icon name="info" size={16} />Not seeing new data?</summary>

@@ -354,8 +354,8 @@ test('favorites are the home screen and the dashboard card, with this house\'s p
   await page.getByRole('link', { name: /^Characters/ }).first().click()
   await page.getByRole('navigation', { name: 'Dashboard workspaces' }).getByRole('link', { name: /^Auction House/ }).click()
   await expect(rows(page)).toHaveCount(2)
-  // The dashboard's home shows the favorites, and nothing else from the Auction House.
-  await page.goto('/dashboard')
+  // Characters retains the player's favorites summary.
+  await page.goto('/dashboard/characters')
   const card = page.locator('#gw-ah-favorites')
   await expect(card.getByRole('heading', { name: 'Auction House favorites' })).toBeVisible()
   await expect(card.locator('.ah-home__list li')).toHaveCount(2)

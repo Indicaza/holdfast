@@ -1,43 +1,28 @@
 // The player dashboard's pure logic: its URLs, the remembered server, and
 // what to say about sync health. Components live beside this file.
 
-// The signed-in app's one navigation: your data, the community's data, and
-// setup. Every signed-in page (home, download, account) lives in it.
 export const DASHBOARD_VIEWS = Object.freeze([
-  { id: 'overview', group: 'you', label: 'Home', description: 'Your characters and when they last synced', icon: 'overview', path: '/dashboard' },
-  { id: 'characters', group: 'you', label: 'Characters', description: 'Armory, gear, talents and bags', icon: 'characters', path: '/dashboard/characters' },
-  { id: 'professions', group: 'you', label: 'Professions', description: 'Skills, and which character can craft it', icon: 'craft', path: '/dashboard/professions' },
-  { id: 'gathering', group: 'you', label: 'Gathering', description: 'What your characters gathered, fished and looted', icon: 'gathering', path: '/dashboard/gathering' },
-  { id: 'dungeons', group: 'you', label: 'Dungeons', description: 'Explore dungeons and raids: bosses, loot, your runs and gear wishlists', icon: 'dungeon', path: '/dashboard/dungeons' },
-  { id: 'farming', group: 'community', label: 'Drop rates', description: 'Every node, pool and creature, with what it drops', icon: 'farming', path: '/dashboard/farming' },
-  { id: 'auctions', group: 'community', label: 'Auction House', description: 'Search prices, shopping lists, favorites and history', icon: 'auction', path: '/dashboard/auctions' },
-  { id: 'sync', group: 'setup', label: 'Download & sync', description: 'Install Guildweaver and see your computers', icon: 'guildweaver', path: '/dashboard/sync' },
-  { id: 'account', group: 'setup', label: 'Account', description: 'Your sign-in and what Guildweaver stores', icon: 'user', path: '/dashboard/account' },
+  { id: 'dungeons', group: 'explore', label: 'Dungeon Atlas', description: 'Explore dungeons, bosses, quests and gear.', icon: 'dungeon', path: '/dashboard/dungeons' },
+  { id: 'map', group: 'explore', label: 'World Atlas', description: 'Explore gathering, maps and observed loot across Azeroth.', icon: 'map', path: '/map' },
+  { id: 'items', group: 'explore', label: 'Item Catalog', description: 'Community-observed item sources, dungeon loot, and crafting uses.', icon: 'loot', path: '/items' },
+  { id: 'auctions', group: 'explore', label: 'Auction House', description: 'Browse observed listings and price history by realm.', icon: 'auction', path: '/dashboard/auctions' },
+  { id: 'characters', group: 'personal', label: 'Characters', description: 'Your characters, gear, talents, bags and professions.', icon: 'characters', path: '/dashboard/characters', personal: true },
+  { id: 'sync', group: 'personal', label: 'Settings & Sync', description: 'Install Guildweaver, manage devices and review your account.', icon: 'guildweaver', path: '/dashboard/sync' },
+  { id: 'about', group: 'about', label: 'About Guildweaver', description: 'Learn how the Guildweaver addon, bridge and backend work.', icon: 'info', path: '/guildweaver' },
 ])
-
-// The resource map is a section like the others; on its page the sidebar
-// holds the map's legend, with the sections as a row of icons above it.
-export const MAP_VIEW = Object.freeze({ id: 'map', group: 'community', label: 'Resource map', description: 'Every herb, vein and pool on a zoomable map of Azeroth', icon: 'map', path: '/map', href: '/map' })
-
-// Signed out, the workspace opens on the Dungeon Atlas; Home is the player's
-// own data. Every other section keeps its address.
-export const GUEST_SECTION = 'dungeons'
-
-export function guestViews(views) {
-  return views.filter((view) => view.id !== 'overview')
-}
-
-// Where a guest's section opens instead, or null to stay: only Home moves,
-// keeping the rest of the URL.
-export function guestRedirect(section, { search = '', hash = '' } = {}) {
-  return section === 'overview' ? `${dashboardHref(GUEST_SECTION)}${search}${hash}` : null
-}
 
 export const DASHBOARD_GROUPS = Object.freeze([
-  { id: 'you', label: 'Your data' },
-  { id: 'community', label: 'Community' },
-  { id: 'setup', label: 'Settings' },
+  { id: 'explore', label: 'Explore' },
+  { id: 'personal', label: 'Personal' },
+  { id: 'about', label: 'About' },
 ])
+
+const SUBVIEWS = {
+  professions: ['characters', 'professions'],
+  farming: ['map', 'drops'],
+  gathering: ['map', 'gathering'],
+  account: ['sync', 'account'],
+}
 
 const SERVER_PARAM = 'server'
 const STORAGE_PREFIX = 'guildweaver:server:'
@@ -47,9 +32,13 @@ export const ALL_SERVERS = 'all'
 const UNKNOWN_SERVER = 'unknown'
 
 // A dashboard section's URL, keeping the chosen server ('' = all servers).
-export function dashboardHref(section = 'overview', server = '') {
-  const view = DASHBOARD_VIEWS.find((entry) => entry.id === section) || DASHBOARD_VIEWS[0]
-  return server ? `${view.path}?${SERVER_PARAM}=${encodeURIComponent(server)}` : view.path
+export function dashboardHref(section = 'dungeons', server = '') {
+  const [destination, subview] = Object.hasOwn(SUBVIEWS, section) ? SUBVIEWS[section] : [section]
+  const view = DASHBOARD_VIEWS.find((entry) => entry.id === destination) || DASHBOARD_VIEWS[0]
+  const params = new URLSearchParams()
+  if (subview) params.set('view', subview)
+  if (server && !['items', 'about', 'sync'].includes(view.id)) params.set(SERVER_PARAM, server)
+  return params.size ? `${view.path}?${params}` : view.path
 }
 
 export function readServerParam(search = globalThis.location?.search || '') {

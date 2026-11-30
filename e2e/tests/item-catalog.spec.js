@@ -27,7 +27,7 @@ async function mockCatalog(page) {
 test('public search → dungeon source → crafting use → ingredient, with reload and Back', async ({ page }, testInfo) => {
   await mockCatalog(page)
   await page.goto('/items')
-  await expect(page.getByRole('heading', { name: 'Item catalog', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Item Catalog', exact: true })).toBeVisible()
   await page.getByLabel('Search items').fill('Linen Cloth')
   await page.getByRole('button', { name: 'Search', exact: true }).click()
   await expect(page).toHaveURL(/q=Linen\+Cloth/)
@@ -45,9 +45,9 @@ test('public search → dungeon source → crafting use → ingredient, with rel
   await expect(page).toHaveURL(/\/items\/4343/)
   await expect(page.locator('.catalog-panel').filter({ has: page.getByRole('heading', { name: 'Created by' }) })).toContainText('Tailoring')
   await page.goBack()
-  await expect(page.getByRole('heading', { level: 1, name: 'Linen Cloth' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 2, name: 'Linen Cloth' })).toBeVisible()
   await page.reload()
-  await expect(page.getByRole('heading', { level: 1, name: 'Linen Cloth' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 2, name: 'Linen Cloth' })).toBeVisible()
   await page.screenshot({ path: testInfo.outputPath('item-catalog.png'), fullPage: true })
 })
 

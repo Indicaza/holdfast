@@ -1,9 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { useLiveResource } from '../Live/useLiveResource.js'
 import Modal from '../Modal/Modal.jsx'
 import PageShell from '../PageShell/PageShell.jsx'
-import GuildweaverDownload from './GuildweaverDownload.jsx'
 import GuildweaverShowcase from './GuildweaverShowcase.jsx'
 import './Guildweaver.css'
 
@@ -15,8 +14,11 @@ const fallbackRelease = {
   reportIssue: 'https://github.com/Indicaza/guildweaver-bridge/issues/new/choose',
 }
 
-export default function Guildweaver() {
+export default function Guildweaver({ hash = '' }) {
   const [showVerification, setShowVerification] = useState(false)
+  useEffect(() => {
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView?.()
+  }, [hash])
   // Release metadata, cached across page changes. The public GitHub edge
   // channel remains a safe fallback.
   const { data: metadata } = useLiveResource('/api/guildweaver/release')
@@ -24,13 +26,13 @@ export default function Guildweaver() {
 
   return (
     <PageShell
-      title="About Guildweaver"
+      embedded
       intro="Guildweaver brings your WoW Forever characters and gameplay into a private dashboard. The open-source pipeline starts with a Lua addon, crosses a local Node.js bridge and ends in SQLite-backed APIs for players and market research."
       centered
       className="guildweaver-page"
     >
       <div className="guildweaver-showcase__actions">
-        <a className="guildweaver-download__primary" href="#install">Get Guildweaver</a>
+        <a className="guildweaver-download__primary" href="/dashboard/sync#install">Get Guildweaver</a>
         <a className="guildweaver-download__secondary" href="#architecture">Explore the architecture</a>
       </div>
 
@@ -38,11 +40,10 @@ export default function Guildweaver() {
 
       <section className="guildweaver-download-panel" id="install">
         <p className="guildweaver-release-status"><span aria-hidden="true" />{release.channelLabel} release · Windows · macOS · Linux</p>
-        <GuildweaverDownload />
         <div className="guildweaver-download-panel__footer">
           <p>No guild required. Download freely, then sign in with Discord to connect your computer.</p>
           <div className="guildweaver-download-panel__links">
-            <a className="guildweaver-text-button" href="/dashboard">Open your dashboard →</a>
+            <a className="guildweaver-text-button" href="/dashboard/sync#install">Open downloads in Settings &amp; Sync →</a>
             <button
               className="guildweaver-text-button"
               type="button"

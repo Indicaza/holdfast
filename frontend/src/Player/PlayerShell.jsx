@@ -19,9 +19,9 @@ function SearchTrigger({ onOpen }) {
   )
 }
 
-function Brand() {
+function Brand({ onNavigate }) {
   return (
-    <a className="gw-brand" href="/dashboard" aria-label="Guildweaver home">
+    <a className="gw-brand" href="/dashboard/dungeons" aria-label="Guildweaver home" onClick={onNavigate}>
       <svg className="gw-brand__mark" width="22" height="22" viewBox="0 0 28 28" aria-hidden="true">
         <path d="M4 7 C10 7 10 21 16 21 S22 7 24 7" />
         <path d="M4 21 C10 21 10 7 16 7 S22 21 24 21" />
@@ -32,7 +32,7 @@ function Brand() {
 }
 
 // Every section as a labelled link, grouped Explore / You.
-function SideNav({ views, activeView, collapsed, onNavigate }) {
+function SideNav({ views, activeView, collapsed, guest, onNavigate }) {
   return (
     <nav className="gw-side__nav" aria-label="Dashboard workspaces">
       {DASHBOARD_GROUPS.map((group) => {
@@ -44,15 +44,17 @@ function SideNav({ views, activeView, collapsed, onNavigate }) {
             {items.map((view) => {
               const active = view.id === activeView
               return (
-                <Tip key={view.id} label={view.label} side="right" disabled={!collapsed}>
+                <Tip key={view.id} label={guest && view.personal ? `${view.label} · Sign-in required` : view.label} side="right" disabled={!collapsed}>
                   <a
                     href={view.href}
                     className={`gw-side__link${active ? ' is-active' : ''}`}
+                    aria-label={guest && view.personal ? `${view.label} (sign-in required)` : view.label}
                     aria-current={active ? 'page' : undefined}
                     onClick={onNavigate}
                   >
                     <Icon name={view.icon} />
                     <span>{view.label}</span>
+                    {guest && view.personal ? <Icon name="lock" size={14} className="gw-side__locked" /> : null}
                   </a>
                 </Tip>
               )
@@ -100,6 +102,8 @@ export default function PlayerShell({
   serverPicker,
   syncStatus,
   account,
+  returnLink,
+  guest = false,
   collapsed,
   mobileOpen,
   onToggleCollapsed,
@@ -133,12 +137,12 @@ export default function PlayerShell({
     <div className={`gw${collapsed ? ' gw--collapsed' : ''}${mobileOpen ? ' gw--mobile-open' : ''}${sidebar ? ' gw--tools' : ''}`}>
       <aside className="gw-side" aria-label="Dashboard">
         <div className="gw-side__brand">
-          <Brand />
+          <Brand onNavigate={closeMobile} />
           <button ref={closeButtonRef} type="button" className="gw-icon-btn gw-icon-btn--quiet gw-side__close" aria-label="Close dashboard navigation" onClick={closeMobile}>
             <Icon name="close" />
           </button>
         </div>
-        <div className="gw-side__top">{serverPicker}</div>
+        {serverPicker ? <div className="gw-side__top">{serverPicker}</div> : null}
 
         {sidebar ? (
           <>
@@ -146,11 +150,19 @@ export default function PlayerShell({
             {sidebar}
           </>
         ) : (
-          <SideNav views={views} activeView={activeView} collapsed={collapsed} onNavigate={closeMobile} />
+          <SideNav views={views} activeView={activeView} collapsed={collapsed} guest={guest} onNavigate={closeMobile} />
         )}
 
         <div className="gw-side__foot">
           {syncStatus}
+          {returnLink ? (
+            <Tip label={returnLink.label} side="right" disabled={!collapsed}>
+              <a className="gw-side__link gw-side__return" href={returnLink.href} aria-label={returnLink.label}>
+                <Icon name="back" size={16} />
+                <span>{returnLink.label}</span>
+              </a>
+            </Tip>
+          ) : null}
           <Tip label={foldLabel.replace(' the sidebar', ' sidebar')} shortcut="[" side="right" disabled={!collapsed}>
             <button
               type="button"

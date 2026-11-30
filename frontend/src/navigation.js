@@ -60,11 +60,10 @@ export function myGuildLink(memberGuild) {
   return memberGuild?.slug ? { label: 'My guild', href: guildHref(memberGuild.slug) } : null
 }
 
-// The avatar menu: the player's own views. My Overview is the dashboard.
+// The avatar menu links the player's consolidated views.
 export const playerMenuLinks = [
-  { label: 'My Overview', href: '/dashboard', exact: true },
   { label: 'My Characters', href: '/dashboard/characters' },
-  { label: 'My Devices & Sync', href: '/dashboard/sync' },
+  { label: 'Settings & Sync', href: '/dashboard/sync' },
   { label: 'Account & Privacy', href: '/account' },
 ]
 

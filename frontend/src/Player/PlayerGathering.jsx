@@ -21,7 +21,7 @@ export default function PlayerGathering({ server }) {
       <EmptyState
         title={server ? 'No farming on this server yet.' : 'No farming synced yet.'}
         icon="gathering"
-        action={<a className="gw-btn" href="/dashboard/farming">Browse community drop rates</a>}
+        action={<a className="gw-btn" href="/map?view=drops">Browse community drop rates</a>}
       >
         Gather, fish, skin or loot with Guildweaver running, then <kbd>/reload</kbd> or log out to send it.
       </EmptyState>

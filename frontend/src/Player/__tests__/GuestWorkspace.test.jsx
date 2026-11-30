@@ -11,16 +11,16 @@ import { FIXTURE_DETAILS, FIXTURE_DUNGEON_LIST } from '../Dungeons/__fixtures__/
 
 const guest = { status: 'ready', authenticated: false, user: null, guild: null, hasPermission: () => false, signIn: vi.fn(), refresh: vi.fn() }
 
-function RoutedDashboard({ section }) {
+function RoutedDashboard({ section, aliasView }) {
   const queryString = useSyncExternalStore(subscribeLocation, () => window.location.search)
-  return <PlayerDashboard section={section} queryString={queryString} />
+  return <PlayerDashboard section={section} aliasView={aliasView} queryString={queryString} />
 }
 
-function open(path, section, session = guest) {
+function open(path, section, session = guest, aliasView) {
   window.history.replaceState(null, '', path)
   return render(
     <SessionContext.Provider value={session}>
-      <RoutedDashboard section={section} />
+      <RoutedDashboard section={section} aliasView={aliasView} />
     </SessionContext.Provider>,
   )
 }
@@ -32,23 +32,26 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
-test.each(DASHBOARD_VIEWS.map((view) => view.id).filter((id) => !['overview', 'dungeons', 'auctions'].includes(id)))('a guest on %s sees the workspace and requests nothing', async (section) => {
-  open(`/dashboard/${section}?character=someone&run=1&open=36`, section)
+test.each([
+  ['characters', '/dashboard/characters?character=someone', 'Your characters'],
+  ['characters', '/dashboard/professions?character=someone', 'Your professions', 'professions'],
+  ['map', '/dashboard/gathering', 'My gathering', 'gathering'],
+  ['sync', '/dashboard/account', 'Account & privacy', 'account'],
+])('guest personal view %s at %s requires sign-in without a private fetch', async (section, path, title, aliasView) => {
+  open(path, section, guest, aliasView)
   expect(screen.getByRole('navigation', { name: 'Dashboard workspaces' })).toBeTruthy()
-  expect(within(screen.getByRole('main')).getByRole('button', { name: 'Sign in with Discord' })).toBeTruthy()
-  // Search reads a private API, so neither its button nor its shortcut works.
-  expect(screen.queryByRole('button', { name: /^Search/ })).toBeNull()
+  expect(screen.getByRole('heading', { name: title })).toBeTruthy()
   fireEvent.keyDown(document, { key: 'k', metaKey: true })
   fireEvent.keyDown(document, { key: '/' })
   expect(screen.queryByRole('dialog')).toBeNull()
-  await new Promise((resolve) => { setTimeout(resolve, 200) })
   expect(globalThis.fetch).not.toHaveBeenCalled()
 })
 
-test('the bare workspace opens the Dungeon Atlas, keeping the query', async () => {
-  open('/dashboard?server=all', 'overview')
-  expect(screen.getByRole('navigation', { name: 'Dungeon views' })).toBeTruthy()
-  await waitFor(() => expect(`${window.location.pathname}${window.location.search}`).toBe('/dashboard/dungeons?server=all'))
+test('guests see the same grouped destinations with an explicit personal sign-in cue', () => {
+  open('/dashboard/characters', 'characters')
+  const nav = screen.getByRole('navigation', { name: 'Dashboard workspaces' })
+  expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(DASHBOARD_VIEWS.map((view) => view.label))
+  expect(within(nav).getByRole('link', { name: 'Characters (sign-in required)' }).getAttribute('aria-current')).toBe('page')
 })
 
 const requests = () => globalThis.fetch.mock.calls.map(([url]) => new URL(String(url), 'http://localhost').pathname)
@@ -96,18 +99,18 @@ test('a deep link stays put, and signing in returns to it', () => {
 })
 
 test('an unknown session is not treated as a guest', () => {
-  open('/dashboard', 'overview', { ...guest, status: 'error' })
-  expect(window.location.pathname).toBe('/dashboard')
+  open('/dashboard/dungeons', 'dungeons', { ...guest, status: 'error' })
+  expect(window.location.pathname).toBe('/dashboard/dungeons')
   fireEvent.click(within(screen.getByRole('main')).getByRole('button', { name: 'Retry connection' }))
   expect(guest.refresh).toHaveBeenCalled()
   expect(globalThis.fetch).not.toHaveBeenCalled()
 })
 
-test('a signed-in player still loads their overview at the same address', async () => {
-  open('/dashboard', 'overview', { ...guest, authenticated: true, user: { id: 'e2e', username: 'pip' } })
+test('a signed-in player still loads personal workspace context', async () => {
+  open('/dashboard/dungeons', 'dungeons', { ...guest, authenticated: true, user: { id: 'e2e', username: 'pip' } })
   await waitFor(() => expect(globalThis.fetch).toHaveBeenCalled())
   expect(String(globalThis.fetch.mock.calls[0][0])).toContain('/api/player/overview')
-  expect(window.location.pathname).toBe('/dashboard')
+  expect(window.location.pathname).toBe('/dashboard/dungeons')
   expect(screen.getByRole('button', { name: /^Search/ })).toBeTruthy()
 })
 

@@ -57,11 +57,11 @@ test('a source link opens its page in Drop rates, keeping the item and server', 
   const previous = globalThis.location
   globalThis.location = { search: '?server=us%3Adoomhowl' }
   try {
-    assert.equal(sourceHref('herbalism:herb-node:peacebloom', { item: 'item:1' }), '/dashboard/farming?source=herbalism%3Aherb-node%3Apeacebloom&item=item%3A1&server=us%3Adoomhowl')
+    assert.equal(sourceHref('herbalism:herb-node:peacebloom', { item: 'item:1' }), '/map?source=herbalism%3Aherb-node%3Apeacebloom&item=item%3A1&server=us%3Adoomhowl&view=drops')
   } finally {
     globalThis.location = previous
   }
-  assert.equal(sourceHref('mining:ore-vein:copper'), '/dashboard/farming?source=mining%3Aore-vein%3Acopper')
+  assert.equal(sourceHref('mining:ore-vein:copper'), '/map?source=mining%3Aore-vein%3Acopper&view=drops')
 })
 
 test('the palette lists matching drops by chance, then sources, characters and pages', () => {

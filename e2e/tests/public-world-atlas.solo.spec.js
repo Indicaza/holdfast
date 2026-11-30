@@ -41,7 +41,10 @@ test('guests open World Atlas links, find drops, and read aggregate evidence wit
   expect(privateRequests).toEqual([])
 })
 
-test('guest Drop rates links to World Atlas with the discovery filters', async ({ page }) => {
+test('a guest Drop rates bookmark opens World Atlas with its discovery filters', async ({ page }) => {
   await page.goto('/dashboard/farming?q=Peacebloom&discipline=herbalism')
-  await expect(page.getByRole('link', { name: 'World Atlas', exact: true })).toHaveAttribute('href', '/map?discipline=herbalism&q=Peacebloom')
+  await expect(page.getByRole('heading', { name: 'World Atlas', exact: true })).toBeVisible()
+  await expect(page.getByRole('application', { name: /^World Atlas of Azeroth/ })).toBeVisible()
+  await expect(page.getByText('Herbalism only')).toBeVisible()
+  await expect(page).toHaveURL(/q=Peacebloom&discipline=herbalism/)
 })
