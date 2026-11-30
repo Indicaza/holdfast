@@ -19,6 +19,20 @@ export const DASHBOARD_VIEWS = Object.freeze([
 // holds the map's legend, with the sections as a row of icons above it.
 export const MAP_VIEW = Object.freeze({ id: 'map', group: 'community', label: 'Resource map', description: 'Every herb, vein and pool on a zoomable map of Azeroth', icon: 'map', path: '/map', href: '/map' })
 
+// Signed out, the workspace opens on the Dungeon Atlas; Home is the player's
+// own data. Every other section keeps its address.
+export const GUEST_SECTION = 'dungeons'
+
+export function guestViews(views) {
+  return views.filter((view) => view.id !== 'overview')
+}
+
+// Where a guest's section opens instead, or null to stay: only Home moves,
+// keeping the rest of the URL.
+export function guestRedirect(section, { search = '', hash = '' } = {}) {
+  return section === 'overview' ? `${dashboardHref(GUEST_SECTION)}${search}${hash}` : null
+}
+
 export const DASHBOARD_GROUPS = Object.freeze([
   { id: 'you', label: 'Your data' },
   { id: 'community', label: 'Community' },

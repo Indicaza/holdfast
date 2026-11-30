@@ -12,6 +12,7 @@ import {
   playerDisplayName,
   primaryNavigationLinks,
   signInNavigationLabel,
+  siteHomeLink,
   soloNavigationLinks,
 } from '../src/navigation.js'
 import { guildRouteFor, matchRoute, signedInHome } from '../src/routing.js'
@@ -128,4 +129,10 @@ test('the other modes keep their front page, and every mode keeps the signed-in 
     assert.equal(signedInHome('/download', mode), '/dashboard/sync')
     assert.equal(signedInHome('/account', mode), '/dashboard/account')
   }
+})
+
+test('the app links back to Holdfast wherever its home is, or to the landing page', () => {
+  assert.deepEqual(siteHomeLink('holdfast'), { label: 'Holdfast', href: '/' })
+  assert.deepEqual(siteHomeLink('on'), { label: 'Holdfast', href: '/holdfast' })
+  assert.deepEqual(siteHomeLink('off'), { label: 'Back to site', href: '/' })
 })

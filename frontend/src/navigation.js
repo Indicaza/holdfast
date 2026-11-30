@@ -1,4 +1,4 @@
-import { guildHref } from './routing.js'
+import { HOLDFAST_SLUG, guildHref } from './routing.js'
 
 // The site has two navbars (Home/Navbar): the platform's, on Guildweaver's
 // own pages, and a guild's, on every page under /:slug (only while guild
@@ -45,6 +45,13 @@ export const holdfastNavigationLinks = [{ label: 'Home', href: '/', exact: true 
 
 // The way from Holdfast's homepage into the app.
 export const guildweaverLink = { label: 'Guildweaver', href: '/dashboard' }
+
+// The way from the app back to the site: Holdfast's home where the mode has
+// one, otherwise Guildweaver's landing page.
+export function siteHomeLink(mode) {
+  if (mode === 'off') return { label: 'Back to site', href: '/' }
+  return { label: 'Holdfast', href: mode === 'holdfast' ? '/' : guildHref(HOLDFAST_SLUG) }
+}
 
 // "My guild →" on platform pages, for a player signed in to a guild.
 export function myGuildLink(memberGuild) {

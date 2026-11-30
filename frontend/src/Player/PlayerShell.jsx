@@ -91,6 +91,7 @@ function SideTabs({ views, activeView, collapsed, onNavigate }) {
 
 // The player app's frame: a sidebar with the brand, the server and every
 // section, and a slim toolbar with the page title, search and the account.
+// Without onOpenSearch (a guest) there is no search.
 // Pages scroll with the window; the sidebar and toolbar stay put.
 export default function PlayerShell({
   views,
@@ -195,7 +196,7 @@ export default function PlayerShell({
           </Tip>
           <h1 className="gw-top__title">{title}</h1>
           <div className="gw-top__actions">
-            <SearchTrigger onOpen={onOpenSearch} />
+            {onOpenSearch ? <SearchTrigger onOpen={onOpenSearch} /> : null}
             {account}
           </div>
         </header>
