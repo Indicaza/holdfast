@@ -253,13 +253,26 @@ export function classesFromTooltip(lines = []) {
 // know by name but the Dungeon Atlas's Classic reference loot does gets the
 // reference facts, marked `reference` (Atlas/referenceLoot.js); the index,
 // fed by what players' clients saw, wins whenever it knows the item.
-export function lootItemFactsInDatabase(db, itemIds) {
+//
+// publicOnly (Atlas/publicAtlas.js): only the public item catalog and the
+// reference loot. The index is skipped: reading it writes to it, and its
+// tooltips can come from what one player's client captured.
+export function lootItemFactsInDatabase(db, itemIds, { publicOnly = false } = {}) {
   const ids = [...new Set(itemIds.filter((id) => Number.isSafeInteger(id) && id > 0))];
   const facts = new Map();
   const slots = new Map();
   const observedDefinitions = observedItemDefinitionsInDatabase(db, ids);
   for (let start = 0; start < ids.length; start += 200) {
     const chunk = ids.slice(start, start + 200);
+    if (publicOnly) {
+      for (const row of db.prepare(`SELECT item_id, name, quality_id, icon_file_id FROM public_game_items WHERE item_id IN (${chunk.map(() => "?").join(",")})
+        ORDER BY (locale = 'en_US') ASC, captured_at ASC`).all(...chunk)) {
+        const name = gameText(row.name);
+        facts.set(row.item_id, { name: name || `Item ${row.item_id}`, nameKnown: Boolean(name) && !/^Item [0-9]+$/.test(name),
+          qualityId: row.quality_id, iconFileDataId: row.icon_file_id });
+      }
+      continue;
+    }
     const item = itemsInDatabase(db, chunk);
     for (const id of chunk) facts.set(id, item(id));
     for (const row of db.prepare(`SELECT item_id, inventory_type FROM market_item_meta WHERE item_id IN (${chunk.map(() => "?").join(",")})`).all(...chunk)) {
@@ -269,7 +282,7 @@ export function lootItemFactsInDatabase(db, itemIds) {
   return (itemId) => {
     const known = facts.get(itemId) || { name: `Item ${itemId}`, nameKnown: false };
     const client = observedDefinitions.get(itemId);
-    if (!client && !known.nameKnown) {
+    if (!client && (publicOnly || !known.nameKnown)) {
       const reference = referenceItemFacts(itemId);
       if (reference) return reference;
     }
@@ -371,14 +384,16 @@ function changeFromRow(row, item) {
 
 // One dungeon: its sources (bosses first), each with its items and the
 // evidence behind every item. `wishlisted` marks the item keys on one
-// character's wishlist when the caller passes them.
-export function readLootDungeonInDatabase(db, instanceId, { wishlisted = new Set() } = {}) {
+// character's wishlist when the caller passes them. publicOnly: public item
+// facts, and players' runs are not read (no boss names or difficulties
+// from them).
+export function readLootDungeonInDatabase(db, instanceId, { wishlisted = new Set(), publicOnly = false } = {}) {
   const id = gameInteger(instanceId, 1);
   const instanceRow = id ? db.prepare("SELECT * FROM dungeon_loot_instances WHERE instance_id = ?").get(id) : null;
   if (!instanceRow) return null;
   const rows = db.prepare("SELECT * FROM dungeon_loot_entries WHERE instance_id = ? ORDER BY source_kind, source_id, item_id").all(id);
-  const item = lootItemFactsInDatabase(db, rows.map((row) => row.item_id));
-  const bossNames = verifiedBossNames(db, id);
+  const item = lootItemFactsInDatabase(db, rows.map((row) => row.item_id), { publicOnly });
+  const bossNames = publicOnly ? new Set() : verifiedBossNames(db, id);
   for (const row of rows) if (row.source_kind === "encounter" && row.source_name) bossNames.add(normalizedName(row.source_name));
 
   // A creature the journal (or a reported kill) names is the same boss as
@@ -405,9 +420,9 @@ export function readLootDungeonInDatabase(db, instanceId, { wishlisted = new Set
       .sort((a, b) => (b.qualityId ?? 0) - (a.qualityId ?? 0) || (b.itemLevel ?? 0) - (a.itemLevel ?? 0) || a.name.localeCompare(b.name)),
   })).sort((a, b) => rank[a.kind] - rank[b.kind] || b.items.length - a.items.length || String(a.name).localeCompare(String(b.name)));
 
-  const changes = db.prepare("SELECT * FROM dungeon_loot_changes WHERE instance_id = ? ORDER BY id DESC LIMIT 25").all(id);
+  const changes = publicOnly ? [] : db.prepare("SELECT * FROM dungeon_loot_changes WHERE instance_id = ? ORDER BY id DESC LIMIT 25").all(id);
   const changeItem = lootItemFactsInDatabase(db, changes.map((row) => row.item_id).filter(Boolean));
-  return { schemaVersion: 1, revision: lootCatalogRevisionInDatabase(db), instance: instanceFromRow(instanceRow), difficulties: difficultyNames(db, id),
+  return { schemaVersion: 1, revision: lootCatalogRevisionInDatabase(db), instance: instanceFromRow(instanceRow), difficulties: publicOnly ? {} : difficultyNames(db, id),
     sources, changes: changes.map((row) => changeFromRow(row, changeItem)),
     evidence: { note: "Sightings are loot that was offered, not items anyone received. An item nobody has reported yet can still drop; the journal's list is what the game advertises." } };
 }
@@ -479,9 +494,9 @@ export function searchLootItemsInDatabase(db, { q = "", limit = 60, wishlisted =
 
 // The distinct equip slots of each dungeon's active catalog loot, as the
 // item records name them (`slot`): instanceId → sorted slot names.
-export function lootSlotsByInstanceInDatabase(db) {
+export function lootSlotsByInstanceInDatabase(db, options) {
   const rows = db.prepare("SELECT DISTINCT instance_id, item_id FROM dungeon_loot_entries WHERE status = 'active'").all();
-  const item = lootItemFactsInDatabase(db, rows.map((row) => row.item_id));
+  const item = lootItemFactsInDatabase(db, rows.map((row) => row.item_id), options);
   const slots = new Map();
   for (const row of rows) {
     const slot = item(row.item_id).slot;

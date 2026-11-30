@@ -1,18 +1,19 @@
 import { Router } from "express";
 
 import { atlasCharacterQuestPlan, atlasQuestPlanFromState } from "../Atlas/atlasQuestPlanRepository.js";
-import { atlasCharacterReadiness, atlasQuests, atlasReadiness, resolveDungeonId, withAtlasDetail, withAtlasList, withAtlasWingDetail } from "../Atlas/atlasRepository.js";
+import { atlasCharacterReadiness, atlasQuests, atlasReadiness, resolveDungeonId, withAtlasDetail, withAtlasWingDetail } from "../Atlas/atlasRepository.js";
 import { readCharacterQuestStateInDatabase } from "../Character/characterQuestStateRepository.js";
 import { authenticateGuildweaverDevice } from "../Character/guildweaverDeviceRepository.js";
 import { withGuildDatabase } from "../Data/database.js";
 import { publishPlayerChanged } from "../Live/playerChangeEvents.js";
 import { createRateLimiter } from "../Security/httpSecurity.js";
-import { publishedViewInDatabase, publishedViewsInDatabase } from "../Atlas/Editorial/editorialPreview.js";
-import { withEditorialDetail, withEditorialSummary } from "../Atlas/Editorial/editorialOverlay.js";
+import { readDungeonList } from "../Atlas/dungeonList.js";
+import { publishedViewInDatabase } from "../Atlas/Editorial/editorialPreview.js";
+import { withEditorialDetail } from "../Atlas/Editorial/editorialOverlay.js";
 import { withBossPortraits } from "../Atlas/bossPortraits.js";
 import { withJournalMap } from "../Atlas/journalMaps.js";
 import { readLootBridgeSnapshot } from "./lootBridge.js";
-import { lootCatalogRevisionInDatabase, lootSlotsByInstanceInDatabase, readLootChanges, readLootDungeonInDatabase, readLootDungeons, searchLootItemsInDatabase } from "./lootCatalogRepository.js";
+import { lootCatalogRevisionInDatabase, readLootChanges, readLootDungeonInDatabase, searchLootItemsInDatabase } from "./lootCatalogRepository.js";
 import { withObservedRates } from "./lootObservationRepository.js";
 import { importWishlist } from "./wishlistImport.js";
 import { readPlanningPrompt } from "./wishlistPrompt.js";
@@ -20,41 +21,7 @@ import { deleteWishlistItem, ownedCharacterInDatabase, patchWishlistItem, rawCha
 
 const WRITE_CODES = { invalid: 400, "not-found": 404, full: 409, "unknown-item": 422 };
 
-// The dungeon list: the observed loot catalog with the static atlas joined
-// in. The catalog and its item slots only enrich the atlas, so when either
-// cannot be read the atlas list is still served, the error is logged, and
-// `degraded` names what is missing. The atlas itself failing still throws.
-export function readDungeonList({ readCatalog = readLootDungeons, readSlots = () => withGuildDatabase((db) => lootSlotsByInstanceInDatabase(db)),
-  readEditorial = () => withGuildDatabase((db) => publishedViewsInDatabase(db)) } = {}) {
-  const degraded = [];
-  let catalog = { schemaVersion: 1, revision: 0, dungeons: [] };
-  try {
-    catalog = readCatalog();
-  } catch (error) {
-    console.error("Unable to read the loot catalog; serving the dungeon atlas without it", error);
-    degraded.push("catalog");
-  }
-  let slots = new Map();
-  try {
-    slots = readSlots();
-  } catch (error) {
-    console.error("Unable to read loot slots; serving the dungeon atlas without them", error);
-    degraded.push("lootSlots");
-  }
-  // Published Dungeon Content Studio content (names, levels, card art).
-  let editorial = new Map();
-  try {
-    editorial = readEditorial();
-  } catch (error) {
-    console.error("Unable to read published editorial content; serving the dungeon atlas without it", error);
-    degraded.push("editorial");
-  }
-  const atlasList = withAtlasList(catalog, slots);
-  const overlay = (entry) => withEditorialSummary(entry, editorial.get(Number(entry.instanceId)) || null);
-  const list = { ...atlasList, dungeons: (atlasList.dungeons || []).map(overlay),
-    ...(atlasList.atlasDungeons ? { atlasDungeons: atlasList.atlasDungeons.map(overlay) } : {}) };
-  return degraded.length ? { ...list, degraded } : list;
-}
+export { readDungeonList };
 
 // Routes of the signed-in player's workspace (mounted inside /api/player,
 // after its sign-in check). The catalog is shared and names no one; a
