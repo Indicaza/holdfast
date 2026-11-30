@@ -14,6 +14,9 @@
 
 export const HOLDFAST_SLUG = 'holdfast'
 
+const HOLDFAST_SECTIONS = new Set(['charter', 'ranks', 'quests', 'members', 'member'])
+const HOLDFAST_SECTION_PATH = /^\/holdfast\/(?:charter|ranks|quests|members(?:\/[^/]+)?)$/
+
 export const GUILD_SECTIONS = ['quests', 'members', 'charter', 'ranks', 'intelligence', 'about']
 
 // First path segments that are not guild slugs: the platform's pages, the
@@ -60,8 +63,9 @@ export function guildNameFromSlug(slug) {
 
 // Where an old path lives now, or null when it is not an old path. The query
 // string and hash are the caller's to carry over.
-export function legacyRedirectPathname(pathname) {
+export function legacyRedirectPathname(pathname, mode = 'on') {
   const normalized = normalizePathname(pathname)
+  if (mode === 'holdfast' && normalized === '/holdfast') return '/'
   if (normalized === '/guildos' || normalized === '/guilds') return '/'
   const guild = normalized.match(/^\/guilds\/([^/]+)$/)
   if (guild) return `/${guild[1]}`
@@ -78,11 +82,15 @@ export function legacyRedirectPathname(pathname) {
 // Where a guild page goes while guild features are off (Features/
 // guildFeatures.js), or null when the path is not one. The server answers the
 // same paths with a temporary redirect (backend/src/Production/
-// legacyRedirects.js hiddenGuildPathname). Holdfast-only, its join flow
-// (where Discord returns a recruit) stays.
+// legacyRedirects.js hiddenGuildPathname). Holdfast-only keeps the selected
+// sections and their legacy paths available.
 export function hiddenGuildPathname(pathname, mode = 'off') {
   const normalized = normalizePathname(pathname)
-  if (mode === 'holdfast' && normalized === '/join') return null
+  if (mode === 'holdfast' && (
+    normalized === '/join' || normalized === '/holdfast' ||
+    HOLDFAST_SECTION_PATH.test(normalized) ||
+    HOLDFAST_SECTION_PATH.test(legacyRedirectPathname(normalized))
+  )) return null
   if (['/guildos', '/intelligence', '/holdfast/intelligence'].includes(normalized)) return '/dashboard'
   if (['/guilds', '/register', '/join', '/holdfast'].includes(normalized)) return '/'
   if (/^\/(guilds|holdfast)\/.+/.test(normalized)) return '/'
@@ -94,12 +102,13 @@ export const DASHBOARD_SECTIONS = ['farming', 'auctions', 'characters', 'profess
 
 // The guild page a matched route shows, or null. With every guild feature on
 // that is any guild's page, with /join opening over Holdfast's home.
-// Holdfast-only, it is just Holdfast's home at / and its join flow.
+// Holdfast-only, the root is Holdfast and only its listed sections are shown.
 export function guildRouteFor(route, mode) {
   if (mode === 'off' || !route) return null
   if (route.name === 'join') return { name: 'guild', slug: HOLDFAST_SLUG, section: 'join' }
   if (mode === 'holdfast') {
-    return route.name === 'directory' ? { name: 'guild', slug: HOLDFAST_SLUG, section: 'home' } : null
+    if (route.name === 'directory') return { name: 'guild', slug: HOLDFAST_SLUG, section: 'home' }
+    return route.name === 'guild' && route.slug === HOLDFAST_SLUG && HOLDFAST_SECTIONS.has(route.section) ? route : null
   }
   return route.name === 'guild' ? route : null
 }

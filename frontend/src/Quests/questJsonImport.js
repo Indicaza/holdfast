@@ -79,7 +79,7 @@ function reward(value, path, limits) {
   const input = value === undefined ? {} : object(value, path)
   return {
     rep: currency(input.rep ?? 0, `${path}.rep`, limits.rep),
-    marks: currency(input.marks ?? 0, `${path}.marks`, limits.marks),
+    marks: 0,
     items: list(input.items, `${path}.items`, 12).map((item, index) =>
       rewardItem(item, `${path}.items[${index}]`),
     ),
@@ -148,14 +148,6 @@ function normalizedQuest(value, path, options) {
   const objectives = list(input.objectives, `${path}.objectives`, 50).map((item, index) =>
     objective(item, `${path}.objectives[${index}]`, options.rewardLimits),
   )
-  const marksTotal = objectives.reduce(
-    (total, item) => total + (Number(item.reward?.marks) || 0),
-    0,
-  )
-  const marksPerQuestMax = Number(options.rewardLimits?.marksPerQuestMax ?? 1000)
-  if (marksTotal > marksPerQuestMax) {
-    throw new QuestImportError(`${path} proposes ${marksTotal} Marks, above the ${marksPerQuestMax} Marks per quest limit.`)
-  }
   return {
     sourceId: typeof input.id === 'string' ? input.id : '',
     featured: input.featured === true,
@@ -247,9 +239,6 @@ export function buildQuestImportPrompt(
 ) {
   const repMin = Number(rewardLimits?.rep?.min ?? 0)
   const repMax = Number(rewardLimits?.rep?.max ?? 1000)
-  const marksMin = Number(rewardLimits?.marks?.min ?? 0)
-  const marksMax = Number(rewardLimits?.marks?.max ?? 1000)
-  const marksPerQuestMax = Number(rewardLimits?.marksPerQuestMax ?? 1000)
   const exampleRep = repMin > 0 ? repMin : Math.min(100, repMax)
   const example = {
     quests: [
@@ -265,7 +254,7 @@ export function buildQuestImportPrompt(
             description: 'Bring copper ore to the guild bank.',
             priority: 'High',
             need: 'Copper Ore',
-            reward: { rep: exampleRep, marks: 0, items: [] },
+            reward: { rep: exampleRep, items: [] },
           },
         ],
       },
@@ -289,8 +278,6 @@ export function buildQuestImportPrompt(
       : []),
     '- Objective priority must be "Main", "High", "Medium", or "Low".',
     `- Rep rewards must be 0 or between ${repMin} and ${repMax}.`,
-    `- Marks rewards must be 0 or between ${marksMin} and ${marksMax} per objective.`,
-    `- Total Marks across all objectives in one quest cannot exceed ${marksPerQuestMax}.`,
     '- Item rewards use { "name": "...", "quantity": 1 }.',
     '- Do not assign guild members. Omit assignments entirely or use "assignments": [].',
     '- Do not invent member IDs, Discord IDs, names, avatars, or responsibilities.',

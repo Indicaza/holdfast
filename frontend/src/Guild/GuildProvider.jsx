@@ -31,7 +31,7 @@ export default function GuildProvider({ slug, children }) {
     }
   }, [faction])
 
-  const href = useCallback((path = '') => guildHref(slug, path), [slug])
+  const href = useCallback((path = '') => (holdfastOnly && !path ? '/' : guildHref(slug, path)), [slug])
   const value = useMemo(() => ({
     slug,
     guild: guild?.slug === slug ? guild : null,

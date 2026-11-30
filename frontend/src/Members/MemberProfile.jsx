@@ -3,6 +3,7 @@ import { useLiveResource } from '../Live/useLiveResource.js'
 import Home from '../Home/Home.jsx'
 import PageShell from '../PageShell/PageShell.jsx'
 import { useSession } from '../Auth/sessionContext.js'
+import { hasGuildPageAccess } from '../Features/guildFeatures.js'
 import MemberAccessModal from './MemberAccessModal.jsx'
 import MemberProfileEditor from './MemberProfileEditor.jsx'
 import MemberBilletControl from './MemberBilletControl.jsx'
@@ -77,7 +78,7 @@ function MemberAvatar({ member, mainCharacter = null }) {
 
 function Reward({ reward }) {
   const items = reward?.items || []
-  const hasReward = reward?.rep > 0 || reward?.marks > 0 || items.length > 0
+  const hasReward = reward?.rep > 0 || items.length > 0
 
   if (!hasReward) {
     return null
@@ -86,7 +87,6 @@ function Reward({ reward }) {
   return (
     <div className="member-profile__rewards">
       {reward.rep > 0 ? <span>+{formatNumber(reward.rep)} Rep</span> : null}
-      {reward.marks > 0 ? <span>+{formatNumber(reward.marks)} Marks</span> : null}
       {items.map((item) => (
         <span key={item.id || item.name}>
           {item.quantity > 1 ? `${item.quantity}× ` : ''}
@@ -134,7 +134,6 @@ function ProfileMessage({ title, body }) {
 }
 
 const STAT_ICONS = {
-  marks: <><circle cx="12" cy="12" r="8" /><path d="M12 7v10M9 9.5h4.5a2 2 0 0 1 0 4H10a2 2 0 0 0 0 4h5" /></>,
   objectives: <><path d="M5 12.5l4.5 4.5L19 7.5" /></>,
   assignments: <><path d="M6 21V4M6 4h11l-2.5 4L17 12H6" /></>,
   active: <><circle cx="12" cy="12" r="8" /><path d="M12 8v4.5l3 1.8" /></>,
@@ -295,6 +294,7 @@ function Characters({ member, synced: syncedIndex, charactersReady, editable, on
 
 function MemberProfile({ memberId }) {
   const session = useSession()
+  const canAccessGuild = hasGuildPageAccess(session)
   const guildPath = useGuildHref()
   const [copied, setCopied] = useState(false)
   const [editing, setEditing] = useState(false)
@@ -308,13 +308,13 @@ function MemberProfile({ memberId }) {
   // Cached across page changes; live member, rank and authority changes
   // refresh the profile in place (an open editor keeps its own draft), and
   // this page's own edits apply at once.
-  const liveOptions = { topics: ['members', 'ranks', 'authority'], enabled: session.authenticated }
+  const liveOptions = { topics: ['members', 'ranks', 'authority'], enabled: canAccessGuild }
   const profile = useLiveResource(endpoint, liveOptions)
   const billetCatalog = useLiveResource('/api/guild/billets', liveOptions)
   const member = profile.data?.member || null
   const billets = Array.isArray(billetCatalog.data?.billets) ? billetCatalog.data.billets : []
   const setMember = (updatedMember) => profile.mutate((current) => ({ ...current, member: updatedMember }))
-  const status = !session.authenticated || profile.status === 'idle'
+  const status = !canAccessGuild || profile.status === 'idle'
     ? 'ready'
     : profile.status === 'missing' || (profile.status === 'ready' && !member)
       ? 'not-found'
@@ -326,7 +326,7 @@ function MemberProfile({ memberId }) {
   const intelligence = useLiveResource('/api/intelligence', {
     topics: ['intelligence', 'members'],
     select: normalizeIntelligence,
-    enabled: session.authenticated,
+    enabled: canAccessGuild,
   })
   const synced = useMemo(() => syncedCharacterIndex(intelligence.data?.characters), [intelligence.data])
   const charactersReady = intelligence.status !== 'loading'
@@ -361,20 +361,7 @@ function MemberProfile({ memberId }) {
 
   if (session.status === 'loading') return <PageLoading label="Checking your membership…" />
 
-  if (session.status === 'error') {
-    return (
-      <Home
-        overlay={
-          <MemberAccessModal
-            returnTo={returnTo}
-            onClose={closeGate}
-          />
-        }
-      />
-    )
-  }
-
-  if (!session.authenticated) {
+  if (!canAccessGuild) {
     return (
       <Home
         overlay={
@@ -499,11 +486,6 @@ function MemberProfile({ memberId }) {
       <RepBar member={member} className="member-profile__rep" />
 
       <section className="member-profile__stats" aria-label="Member service totals">
-        <article>
-          <StatIcon name="marks" />
-          <span>Marks earned</span>
-          <strong>{formatNumber(contribution.marks)}</strong>
-        </article>
         <article>
           <StatIcon name="objectives" />
           <span>Objectives complete</span>

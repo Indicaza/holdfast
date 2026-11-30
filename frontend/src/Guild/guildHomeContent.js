@@ -78,16 +78,9 @@ export function guildHomeContent(slug, guild = null) {
 }
 
 // The hero's two buttons. A primary with join: true opens Holdfast's join
-// flow; everything else is a link. Holdfast-only, its quests and charter are
-// off: a signed-in player goes to Guildweaver and there is no second button.
-export function guildHeroActions({ slug, guild = null, authenticated = false, memberSlug = null, holdfastOnly = false }) {
+// flow; everything else is a link.
+export function guildHeroActions({ slug, guild = null, authenticated = false, memberSlug = null }) {
   const base = guildHref(slug)
-  if (holdfastOnly) {
-    return {
-      primary: authenticated ? { label: 'Open Guildweaver', href: '/dashboard' } : { label: 'Join Holdfast', join: true },
-      secondary: null,
-    }
-  }
   if (slug === HOLDFAST_SLUG) {
     return {
       primary: authenticated ? { label: 'View Quests', href: `${base}/quests` } : { label: 'Join Holdfast', join: true },

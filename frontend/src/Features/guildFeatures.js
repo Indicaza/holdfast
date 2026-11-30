@@ -7,8 +7,7 @@
 // index.html, so local development can opt in with VITE_GUILD_FEATURES=true
 // (or =holdfast).
 //
-// Modes: 'on' (every guild surface), 'holdfast' (only Holdfast's homepage, at
-// /, and its join flow) and 'off'.
+// Modes: 'on' (every guild surface), 'holdfast' (only Holdfast's site) and 'off'.
 
 function fromMeta(documentLike) {
   try {
@@ -39,3 +38,7 @@ export function readGuildFeatures(documentLike = globalThis.document) {
 export const guildFeaturesMode = readGuildFeaturesMode()
 export const guildFeaturesEnabled = guildFeaturesMode === 'on'
 export const holdfastOnly = guildFeaturesMode === 'holdfast'
+
+export function hasGuildPageAccess(session) {
+  return session.authenticated && (!holdfastOnly || session.holdfastMember)
+}

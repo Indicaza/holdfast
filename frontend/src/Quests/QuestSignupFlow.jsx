@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { apiJson } from '../Api/apiClient.js'
 import { runAuthenticatedMutation } from '../Auth/authenticatedMutation.js'
 import { useSession } from '../Auth/sessionContext.js'
+import { hasGuildPageAccess } from '../Features/guildFeatures.js'
 import { useRecruitment } from '../Join/JoinContext.js'
 import Modal from '../Modal/Modal.jsx'
 import './QuestSignupFlow.css'
@@ -54,12 +55,13 @@ function duplicateDialog(quest, objective) {
 
 export function useQuestSignup({ catalog, setCatalog }) {
   const session = useSession()
+  const canAccessGuild = hasGuildPageAccess(session)
   const { openJoin } = useRecruitment()
   const [dialog, setDialog] = useState(null)
   const pendingHandledRef = useRef('')
 
   useEffect(() => {
-    if (session.status !== 'ready' || !session.authenticated) {
+    if (session.status !== 'ready' || !canAccessGuild) {
       return
     }
 
@@ -125,7 +127,7 @@ export function useQuestSignup({ catalog, setCatalog }) {
     }
 
     setDialog({ kind: 'confirm', quest, objective })
-  }, [catalog.quests, session.authenticated, session.status])
+  }, [catalog.quests, canAccessGuild, session.status])
 
   function requestSignup(quest, objective) {
     if (objective.completed) {
@@ -142,7 +144,7 @@ export function useQuestSignup({ catalog, setCatalog }) {
       return
     }
 
-    if (!session.authenticated) {
+    if (!canAccessGuild) {
       openJoin(
         pendingQuestActionReturnTo(quest.id, objective.id, 'signup'),
       )

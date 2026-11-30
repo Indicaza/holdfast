@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -Eeuo pipefail
 
 IMAGE="${1:-holdfast-ci:latest}"
 CONTAINER_NAME="holdfast-production-artifact-smoke"
@@ -141,18 +141,32 @@ smoke_atlas() {
   curl --silent --output /dev/null --write-out '%{http_code}' "$BASE_URL/api/player/loot/dungeons" | grep -q '^401$'
 }
 
+assert_redirect() {
+  local route="$1" expected="$2" actual
+  actual="$(curl --silent --show-error --output /dev/null --write-out '%{http_code} %{redirect_url}' "$BASE_URL$route")"
+  if [[ "$actual" != "$expected" ]]; then
+    echo "Unexpected redirect for $route: expected '$expected', got '$actual'" >&2
+    return 1
+  fi
+}
+
 smoke_http() {
   curl --fail --silent "$BASE_URL/api/health/live" | grep -q '"status":"ok"'
   curl --fail --silent "$BASE_URL/api/health/ready" | grep -q '"status":"ok"'
   curl --fail --silent "$BASE_URL/api/quests" | grep -q 'E2E Supply Run'
-  # The image is Holdfast-only: its homepage is the front page, and other
-  # guild pages and the guild APIs stay off.
+  # The image serves Holdfast's pages and keeps multi-guild APIs off.
   curl --fail --silent "$BASE_URL/api/site" | grep -q '"guildFeatures":false,"mode":"holdfast"'
-  curl --fail --silent -H 'Accept: text/html' "$BASE_URL/" | grep -q '<title>Holdfast | Alliance WoW Forever Guild</title>'
+  for route in / /holdfast/charter /holdfast/ranks /holdfast/quests /holdfast/members; do
+    curl --fail --silent -H 'Accept: text/html' "$BASE_URL$route" | grep -q '<title>Holdfast | Alliance WoW Forever Guild</title>'
+  done
   curl --fail --silent -H 'Accept: text/html' "$BASE_URL/" | grep -q 'name="guildweaver-guild-features" content="holdfast"'
   curl --silent --output /dev/null --write-out '%{http_code}' "$BASE_URL/api/guilds" | grep -q '^404$'
-  curl --silent --output /dev/null --write-out '%{http_code} %{redirect_url}' "$BASE_URL/holdfast" | grep -q '^302 .*/$'
-  curl --silent --output /dev/null --write-out '%{http_code} %{redirect_url}' "$BASE_URL/quests?q=supply" | grep -q '^302 .*/$'
+  assert_redirect '/holdfast' "301 $BASE_URL/"
+  assert_redirect '/quests?q=supply' "301 $BASE_URL/holdfast/quests?q=supply"
+  assert_redirect '/register' "302 $BASE_URL/"
+  for route in /api/quests/member /api/guild/members; do
+    curl --silent --output /dev/null --write-out '%{http_code}' "$BASE_URL$route" | grep -q '^401$'
+  done
   curl --silent --output /dev/null --write-out '%{http_code}' "$BASE_URL/api/player/overview" | grep -q '^401$'
 }
 

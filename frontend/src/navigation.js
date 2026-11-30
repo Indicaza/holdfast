@@ -40,8 +40,10 @@ export function guildNavigationLinks(slug, authenticated) {
   ]
 }
 
-// Holdfast's navbar while only its homepage is on.
-export const holdfastNavigationLinks = [{ label: 'Home', href: '/', exact: true }]
+export function holdfastNavigationLinks(member) {
+  const [, ...links] = guildNavigationLinks('holdfast', member)
+  return [{ label: 'Home', href: '/', exact: true }, ...links.filter((link) => link.label !== 'Intelligence')]
+}
 
 // The way from Holdfast's homepage into the app.
 export const guildweaverLink = { label: 'Guildweaver', href: '/dashboard' }

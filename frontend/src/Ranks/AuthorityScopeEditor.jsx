@@ -151,20 +151,7 @@ function AuthorityScopeEditor({
       if (!bucket) return current
       if (!current) return { ...bucket }
 
-      return {
-        repPerObjective: Math.min(
-          current.repPerObjective,
-          bucket.repPerObjective,
-        ),
-        marksPerObjective: Math.min(
-          current.marksPerObjective,
-          bucket.marksPerObjective,
-        ),
-        marksPerQuest: Math.min(
-          current.marksPerQuest,
-          bucket.marksPerQuest,
-        ),
-      }
+      return { repPerObjective: Math.min(current.repPerObjective, bucket.repPerObjective) }
     },
     null,
   ) || EMPTY_REWARD_LIMITS
@@ -535,55 +522,31 @@ function AuthorityScopeEditor({
                 </p>
 
                 <div className="authority-editor__reward-limits">
-                  {[
-                    [
-                      'repPerObjective',
-                      'Rep / objective',
-                      actorRewardCeiling.repPerObjective,
-                    ],
-                    [
-                      'marksPerObjective',
-                      'Marks / objective',
-                      actorRewardCeiling.marksPerObjective,
-                    ],
-                    [
-                      'marksPerQuest',
-                      'Marks / quest',
-                      actorRewardCeiling.marksPerQuest,
-                    ],
-                  ].map(([key, label, max]) => (
-                    <label key={key}>
-                      <span>{label}</span>
-                      <input
-                        type="number"
-                        min="0"
-                        max={max}
-                        step="1"
-                        value={effectiveRewardLimits[key]}
-                        disabled={busy}
-                        onChange={(event) => {
-                          const value = Math.max(
-                            0,
-                            Math.min(
-                              Number(max) || 0,
-                              Number(event.target.value) || 0,
-                            ),
-                          )
-                          setRewardLimits((current) => ({
-                            ...current,
-                            [key]: value,
-                          }))
-                          setMessage('')
-                        }}
-                      />
-                      <small>
-                        Max {max}
-                        {economyPolicy?.[key] !== undefined
-                          ? ` · guild cap ${economyPolicy[key]}`
-                          : ''}
-                      </small>
-                    </label>
-                  ))}
+                  <label>
+                    <span>Rep / objective</span>
+                    <input
+                      type="number"
+                      min="0"
+                      max={actorRewardCeiling.repPerObjective}
+                      step="1"
+                      value={effectiveRewardLimits.repPerObjective}
+                      disabled={busy}
+                      onChange={(event) => {
+                        const value = Math.max(
+                          0,
+                          Math.min(actorRewardCeiling.repPerObjective, Number(event.target.value) || 0),
+                        )
+                        setRewardLimits((current) => ({ ...current, repPerObjective: value }))
+                        setMessage('')
+                      }}
+                    />
+                    <small>
+                      Max {actorRewardCeiling.repPerObjective}
+                      {economyPolicy?.repPerObjective !== undefined
+                        ? ` · guild cap ${economyPolicy.repPerObjective}`
+                        : ''}
+                    </small>
+                  </label>
                 </div>
               </section>
             ) : null}

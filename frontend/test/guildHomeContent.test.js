@@ -29,12 +29,6 @@ test('Holdfast keeps its own slides, heading and recruitment copy', () => {
   assert.equal(content.snapshot.facts, recruitmentFacts)
 })
 
-test('Holdfast-only, the hero never links to a page that is off', () => {
-  const actions = (authenticated) => guildHeroActions({ slug: 'holdfast', authenticated, holdfastOnly: true })
-  assert.deepEqual(actions(false), { primary: { label: 'Join Holdfast', join: true }, secondary: null })
-  assert.deepEqual(actions(true), { primary: { label: 'Open Guildweaver', href: '/dashboard' }, secondary: null })
-})
-
 test('other guilds show their own name, motto and faction over default slides', () => {
   const content = guildHomeContent('iron-vanguard', ironVanguard)
   assert.equal(content.slideSet, 'default')

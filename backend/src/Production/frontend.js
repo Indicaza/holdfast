@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import express from "express";
 
 import { guildFeaturesMode } from "../Features/guildFeatures.js";
+import { HOLDFAST_SECTION_PATH } from "./legacyRedirects.js";
 import { GUILD_DIRECTORY_HEAD, HOLDFAST_HEAD, guildPageHead, withGuildFeaturesMeta, withPageHead } from "./pageHead.js";
 
 function frontendDirectory() {
@@ -57,14 +58,15 @@ export function mountProductionFrontend(app) {
     // The built index.html is the solo Guildweaver site's. With guild
     // features on, the page says so (the app reads the meta tag) and guild
     // pages and the directory get their own titles.
-    // Holdfast-only, the front page and /join are Holdfast's homepage.
+    // Holdfast-only, only its enabled pages get Holdfast metadata.
     const mode = guildFeaturesMode();
     if (mode === "off") {
       res.sendFile(indexFile);
       return;
     }
+    const pathname = req.path.replace(/\/+$/, "") || "/";
     const head = mode === "holdfast"
-      ? (["/", "/join", "/join/"].includes(req.path) ? HOLDFAST_HEAD : null)
+      ? (["/", "/join"].includes(pathname) || HOLDFAST_SECTION_PATH.test(pathname) ? HOLDFAST_HEAD : null)
       : guildPageHead(req.path) || (req.path === "/" ? GUILD_DIRECTORY_HEAD : null);
     const html = withGuildFeaturesMeta(readFileSync(indexFile, "utf8"), mode);
     res.type("html").send(head ? withPageHead(html, head) : html);
