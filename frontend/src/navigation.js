@@ -25,7 +25,7 @@ export function primaryNavigationLinks(guildFeatures) {
   return guildFeatures ? platformNavigationLinks : soloNavigationLinks
 }
 
-export const signInNavigationLabel = 'Sign in with Discord'
+export const signInNavigationLabel = 'Sign in'
 
 // A guild's pages. Quests, members and intelligence are for its members, so
 // a signed-out visitor sees the public pages only.

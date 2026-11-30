@@ -86,7 +86,12 @@ try {
     }
     await page.goto('/dashboard')
     await page.getByText(/\d+ of \d+ dungeons/).waitFor()
-    await page.locator('header').getByRole('button', { name: 'Sign in with Discord', exact: true }).waitFor()
+    await page.locator('header').getByRole('button', { name: 'Sign in', exact: true }).waitFor()
+    if (site.mode === 'holdfast') {
+      await page.getByRole('navigation', { name: 'Dashboard workspaces' }).waitFor()
+      await page.getByRole('link', { name: 'Holdfast home', exact: true }).click()
+      await expect(page).toHaveURL(new URL('/', page.url()).href)
+    }
   }
   assert.deepEqual(errors, [], 'Production browser errors')
   console.log(`Production smoke passed; release ${live.release || 'unreported'}, backups ${ready.offsiteBackup?.enabled ? 'verified' : 'disabled'}, storage ${ready.storage?.status || 'unreported'}.`)

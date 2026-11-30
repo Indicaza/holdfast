@@ -1,32 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import {
-  auctionHref,
-  collectionText,
-  chartGaps,
-  chartSegments,
-  formatAge,
-  formatChange,
-  formatCoins,
-  formatCoinsShort,
-  formatDayLabel,
-  isBlankState,
-  niceMax,
-  postingSuggestion,
-  rarityList,
-  rarityValue,
-  readAuctionState,
-  readRecentSearches,
-  rememberSearch,
-  resolutionLabel,
-  resolveMarket,
-  rollingMedian,
-  seriesSummary,
-  storeAuctionQuery,
-  storedAuctionQuery,
-  timeTicks,
-} from '../src/Market/marketFormat.js'
+import { auctionHref, collectionText, chartGaps, chartSegments, formatAge, formatChange, formatCoins, formatCoinsShort, formatDayLabel, isBlankState, niceMax, postingSuggestion, rarityList, rarityValue, readAuctionState, readRecentSearches, rememberSearch, resolutionLabel, resolveMarket, rollingMedian, seriesSummary, storeAuctionQuery, storedAuctionQuery, timeTicks, updatesText } from '../src/Market/marketFormat.js'
 
 function memoryStorage() {
   const values = new Map()
@@ -174,4 +149,14 @@ test('collection status reads as collecting, paused (and by whom) or stale since
   for (const state of ['collecting', 'paused_by_admin', 'paused_by_storage', 'stale', 'not_in_rollout', 'not_configured']) {
     assert.doesNotMatch(collectionText({ state }, now).text, /\bsales?\b|\bsold\b/i)
   }
+})
+
+test('players get a short update status, without the administrator\'s reason', () => {
+  assert.equal(updatesText(null), null)
+  for (const state of ['collecting', 'stale']) assert.equal(updatesText({ state }), null)
+  for (const state of ['paused_by_admin', 'paused_by_storage', 'paused_by_archive_hold']) {
+    assert.equal(updatesText({ state, reason: 'kill_switch' }), 'Updates paused')
+  }
+  assert.equal(updatesText({ state: 'not_in_rollout' }), 'Updates not started')
+  for (const state of ['not_configured', 'something_new']) assert.equal(updatesText({ state }), 'Updates unavailable')
 })

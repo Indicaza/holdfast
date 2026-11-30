@@ -4,7 +4,7 @@ import { signInReturnTo } from '../Auth/returnTo.js'
 import { useSession } from '../Auth/sessionContext.js'
 import { PublicDataContext } from '../Api/publicData.js'
 import { Button } from '../DesignSystem/index.js'
-import { guildFeaturesEnabled, guildFeaturesMode } from '../Features/guildFeatures.js'
+import { guildFeaturesEnabled, guildFeaturesMode, holdfastOnly } from '../Features/guildFeatures.js'
 import '../Guildweaver/GuildweaverConnect.css'
 import Navbar, { AccountMenu } from '../Home/Navbar/Navbar.jsx'
 import CharacterProfileModal from '../Intelligence/CharacterProfileModal.jsx'
@@ -70,7 +70,7 @@ function WorkspaceTabs({ tabs, active, server }) {
 function ConnectionProblem({ session }) {
   return (
     <>
-      <Navbar variant="platform" />
+      {holdfastOnly ? null : <Navbar variant="platform" />}
       <PageShell eyebrow="Guildweaver" title="Connection problem" intro="Guildweaver could not check your session. Try again in a moment." centered compact>
         <div className="player-signed-out">
           <Button variant="primary" size="lg" onClick={() => session.refresh()}>Retry connection</Button>
@@ -81,7 +81,7 @@ function ConnectionProblem({ session }) {
 }
 
 function GuestAccount({ session }) {
-  return <button type="button" className="gw-btn gw-btn--primary gw-btn--sm" aria-label="Sign in with Discord" onClick={() => session.signIn(signInReturnTo())}>Sign in</button>
+  return <button type="button" className="gw-btn gw-btn--primary gw-btn--sm" onClick={() => session.signIn(signInReturnTo())}>Sign in</button>
 }
 
 function ServerPicker({ servers, server, onChange }) {
@@ -257,8 +257,9 @@ export default function PlayerDashboard({ section = 'dungeons', aliasView = '', 
   const fill = (publicData || ready) && (isMap || section === 'auctions' || (section === 'dungeons' && journalFillsPage(queryString)))
   // Guests reach downloads through About Guildweaver.
   const guestDownload = guest && section === 'sync' && activeTab === 'sync'
+  // Holdfast's navbar already has the way home and the account.
   const home = siteHomeLink(guildFeaturesMode)
-  const returnLink = {
+  const returnLink = holdfastOnly ? null : {
     label: home.label === 'Holdfast' ? 'Back to Holdfast' : home.label,
     href: guildFeaturesMode === 'off' && !guest ? '/?from=workspace' : home.href,
   }
@@ -299,7 +300,7 @@ export default function PlayerDashboard({ section = 'dungeons', aliasView = '', 
         title={guestDownload ? 'Download Guildweaver' : current.label}
         serverPicker={!guest && serverScoped ? <ServerPicker servers={servers} server={server} onChange={changeServer} /> : null}
         syncStatus={!guest ? <SyncStatus sync={overview.data?.sync} ready={ready} paused={paused} server={server} collapsed={collapsed} /> : null}
-        account={guest ? <GuestAccount session={session} /> : <Account session={session} />}
+        account={holdfastOnly ? null : guest ? <GuestAccount session={session} /> : <Account session={session} />}
         returnLink={returnLink}
         collapsed={collapsed}
         mobileOpen={mobileOpen}

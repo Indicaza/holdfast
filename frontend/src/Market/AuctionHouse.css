@@ -65,13 +65,15 @@
 .ah__portrait {
   position: absolute;
   z-index: 1;
-  top: -10px;
-  left: -10px;
-  width: 58px;
-  height: 58px;
+  /* Centered in the corner art's ring (25px, 22px), its edge under the gold.
+     The icon is drawn larger than the circle to crop its own square border. */
+  top: -6px;
+  left: -3px;
+  width: 56px;
+  height: 56px;
   overflow: hidden;
   border-radius: 50%;
-  background: #000 url("/auction-art/portrait-coin.webp") center / cover no-repeat;
+  background: #000 url("/auction-art/portrait-coin.webp") center / 118% no-repeat;
 }
 
 .ah__frame {
@@ -93,9 +95,6 @@
 
 /* GameFontNormal, centred on the title band as in the game */
 .ah__title {
-  position: absolute;
-  left: 50%;
-  max-width: 40%;
   margin: 0;
   overflow: hidden;
   color: var(--ah-gold);
@@ -106,7 +105,6 @@
   text-overflow: ellipsis;
   text-shadow: 1px 1px 0 #000;
   white-space: nowrap;
-  transform: translateX(-50%);
   pointer-events: none;
 }
 
@@ -115,24 +113,28 @@
   z-index: 3;
 }
 
-/* The band: the title in the middle; Back/Forward on the left, the house
-   and how fresh it is on the right, small and out of the way. */
+/* The band: the title between two equal sides that shrink before they reach
+   it. Back/Forward on the left, the house and how fresh it is on the right. */
 .ah__band {
   position: absolute !important;
   top: 1px;
   right: 26px;
-  left: 54px;
-  display: flex;
+  left: 60px;
+  display: grid;
   height: 20px;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  gap: 8px;
+  gap: 16px;
   font-size: calc(11 * var(--ah-u));
   pointer-events: none;
 }
 
 .ah__band > * { pointer-events: auto; }
-.ah__band-spacer { flex: 1 1 0; }
-.ah__band > .ah-house, .ah__band > .ah-fresh { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ah__band-side { display: flex; min-width: 0; align-items: center; gap: 10px; }
+.ah__band-side--end { justify-content: flex-end; }
+.ah__band-side > :is(.ah-nav, .ah-band-button, .ah-band-link) { flex: none; white-space: nowrap; }
+.ah__band-side > .ah-house { flex: 0 1 auto; min-width: 5rem; }
+.ah__band-side > .ah-fresh { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
 /* NavBar arrows */
 .ah-nav {
@@ -166,6 +168,8 @@
 
 /* The house: a small dropdown in the game's dropdown style */
 .ah-house select {
+  width: 100%;
+  min-width: 0;
   max-width: 300px;
   height: 18px;
   padding: 0 4px;
@@ -1004,10 +1008,19 @@ span.ah-head { cursor: default; }
 
 /* ------------------------------------------------------------ Narrow screens */
 
+/* Below this the sides no longer fit beside the title: the house and its
+   status take a row of their own, clear of the coin. */
+@media (max-width: 1280px) {
+  .ah__band { position: static !important; display: flex; flex-wrap: wrap; height: auto; min-height: 24px; margin: 0 8px 6px 54px; gap: 6px 14px; }
+  .ah__band .ah__title { order: -1; flex: 1 0 100%; text-align: center; }
+  .ah__band-side { flex-wrap: wrap; }
+  .ah__band-side--end { flex: 1 1 14rem; }
+  .ah-fresh { white-space: normal; }
+}
+
 @media (max-width: 860px) {
   .ah { padding: 14px 4px 0 12px; height: auto; }
   .ah__window { min-height: 0; }
-  .ah__band { position: static !important; flex-wrap: wrap; height: auto; margin: 0 0 6px 40px; }
   .ah-buy { grid-template-columns: minmax(0, 1fr); grid-template-areas: "search" "cats" "list"; row-gap: 6px; }
   .ah-buy > .ah-search { margin-left: 0; }
   .ah-search { flex-wrap: wrap; height: auto; margin-left: 0; }
@@ -1015,7 +1028,7 @@ span.ah-head { cursor: default; }
   .ah-cats { max-height: 220px; }
   .ah-col-detail { display: none; }
   .ah-pane { grid-template-columns: minmax(0, 1fr); }
-  .ah__band .ah__title { position: static; order: -1; flex-basis: 100%; transform: none; text-align: center; }
+  .ah__band-side--end { justify-content: flex-start; }
   .ah-table .ah-col-price { width: 96px; }
   .ah-table .ah-col-quantity { width: 64px; }
   .ah-table .ah-col-fav { width: 28px; }

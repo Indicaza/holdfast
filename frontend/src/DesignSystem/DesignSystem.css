@@ -25,7 +25,7 @@
   color: var(--color-text-strong);
   font-size: var(--control-font-size);
   font-weight: var(--font-weight-semibold);
-  letter-spacing: 0.02em;
+  letter-spacing: 0.01em;
   line-height: 1.2;
   text-align: center;
   white-space: nowrap;
@@ -36,17 +36,14 @@
 .ds-button--block { display: flex; width: 100%; }
 
 .ds-button--primary {
-  border-color: rgba(247, 228, 168, 0.55);
-  background: var(--gradient-gold);
-  color: var(--color-blue-950);
-  box-shadow: 0 0.75rem 2rem rgba(196, 166, 103, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  border-color: var(--button-primary-border);
+  background: var(--button-primary);
+  color: var(--button-primary-text);
 }
 
 .ds-button--secondary {
-  border-color: var(--color-border-strong);
-  background: rgba(3, 8, 15, 0.5);
-  backdrop-filter: blur(var(--blur-panel));
-  -webkit-backdrop-filter: blur(var(--blur-panel));
+  border-color: var(--button-secondary-border);
+  background: var(--button-secondary);
 }
 
 .ds-button--ghost {
@@ -62,9 +59,11 @@
 }
 
 @media (hover: hover) {
+  .ds-button--primary:not(:disabled):not([aria-disabled="true"]):hover { background: var(--button-primary-hover); }
+
   .ds-button--secondary:not(:disabled):not([aria-disabled="true"]):hover {
-    border-color: var(--color-accent-bright);
-    color: var(--color-accent-bright);
+    border-color: var(--button-secondary-border-hover);
+    background: var(--button-secondary-hover);
   }
 
   .ds-button--ghost:not(:disabled):not([aria-disabled="true"]):hover { background: rgba(196, 166, 103, 0.1); }

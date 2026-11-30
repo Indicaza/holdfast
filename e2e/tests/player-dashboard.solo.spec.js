@@ -32,7 +32,7 @@ test('signed out, the workspace opens on the Dungeon Atlas, requests no private 
   await expect(heading(page)).toHaveText('Auction House')
   expect((await marketsResponse).status()).toBe(200)
   await expect(page.getByRole('heading', { name: 'Browse Auctions' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Sign in with Discord' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible()
   await rail(page).evaluate((nav) => { nav.dataset.keepMounted = 'yes' })
   for (const [label, path] of [['World Atlas', '/map'], ['Item Catalog', '/items'], ['About Guildweaver', '/guildweaver']]) {
     await rail(page).getByRole('link', { name: label }).click()
@@ -253,7 +253,7 @@ test('signed in, every page is in one app frame; signing out leaves nothing behi
   // Signing out keeps the public atlas open.
   await expect(page).toHaveURL(/\/dashboard\/dungeons(\?|$)/)
   await expect(page.getByText(/\d+ of \d+ dungeons/)).toBeVisible()
-  await expect(page.locator('.gw-top').getByRole('button', { name: 'Sign in with Discord' })).toBeVisible()
+  await expect(page.locator('.gw-top').getByRole('button', { name: 'Sign in', exact: true })).toBeVisible()
   await expect(account(page)).toHaveCount(0)
   await expect(page.locator('.gw-device')).toHaveCount(0)
   await expect(rail(page).getByRole('link', { name: /^(Characters|Settings & Sync)/ })).toHaveCount(0)

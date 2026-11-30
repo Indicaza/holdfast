@@ -57,24 +57,10 @@
 
 .guildweaver-connect-button {
   margin-top: 1rem;
-  border: 1px solid #d3b169;
-  background: transparent;
-  color: #e7c77e;
-  padding: 0.9rem 1.3rem;
-  font: inherit;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  cursor: pointer;
-}
-
-.guildweaver-connect-button:hover:not(:disabled) {
-  background: rgba(211, 177, 105, 0.1);
 }
 
 .guildweaver-connect-button:disabled {
   opacity: 0.6;
-  cursor: wait;
 }
 
 .guildweaver-connect-success {

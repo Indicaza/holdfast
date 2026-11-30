@@ -10,7 +10,7 @@ import { auctionBack, auctionForward, auctionHistory, goAuction, startAuctionHis
 import { InspectorLayer } from './ItemInspector.jsx'
 import MarketDiagnostics from './MarketDiagnostics.jsx'
 import { factionForServer, marketChoices } from './marketBrowse.js'
-import { auctionHref, collectionText, formatAge, formatDateTime, isBlankState, readAuctionState, storeAuctionQuery, storedAuctionQuery } from './marketFormat.js'
+import { auctionHref, formatAge, formatDateTime, isBlankState, readAuctionState, storeAuctionQuery, storedAuctionQuery, updatesText } from './marketFormat.js'
 import { useInspectors } from './useInspectors.js'
 import { useMarketResource, useMarkets } from './useMarket.js'
 
@@ -32,19 +32,19 @@ function HousePicker({ choices, market, onChange }) {
   )
 }
 
-// How current the house's data is, and whether new observations are being
-// collected for it at all. A failing or paused source is never hidden.
-function HouseFreshness({ market, publicData }) {
+// How current the house's data is, and whether it is still being updated. A
+// failing or paused source is never hidden.
+function HouseFreshness({ market }) {
   if (!market) return null
   const failing = market.provider?.failing
-  const text = !market.lastCheckedAt ? 'No data yet' : `${publicData ? 'Last checked' : 'Updated'} ${formatAge(market.ageSeconds)}`
-  const collection = collectionText(market.collection)
-  const paused = collection && market.collection.state !== 'collecting' && market.collection.state !== 'stale'
-  const title = [publicData && market.lastCheckedAt ? `Last checked ${formatDateTime(market.lastCheckedAt)}.` : null, failing ? `Refresh failing. Showing the last good data.${market.provider.lastError ? ` ${market.provider.lastError}` : ''}` : null,
-    collection && collection.warn ? `${collection.text}. Prices shown are the last observed asking prices.` : null].filter(Boolean).join(' ')
+  const paused = updatesText(market.collection)
+  const checked = market.lastCheckedAt ? `Updated ${formatAge(market.ageSeconds)}` : 'No data yet'
+  const state = paused || (failing ? 'Updates delayed' : market.lastCheckedAt && market.stale ? 'Out of date' : null)
+  const title = [market.lastCheckedAt ? `Last updated ${formatDateTime(market.lastCheckedAt)}.` : null,
+    state && market.lastCheckedAt ? 'Prices shown are the last ones seen.' : null].filter(Boolean).join(' ')
   return (
-    <span className={`ah-fresh${failing || market.stale || paused ? ' ah-fresh--warn' : ''}`} title={title || undefined}>
-      {text}{failing ? ' · refresh failing' : market.lastCheckedAt && market.stale ? ' · out of date' : ''}{publicData && collection && market.collection.state !== 'stale' ? ` · ${collection.text}` : paused ? ' · collection paused' : ''}
+    <span className={`ah-fresh${state ? ' ah-fresh--warn' : ''}`} title={title || undefined}>
+      {[checked, state].filter(Boolean).join(' · ')}
     </span>
   )
 }
@@ -76,7 +76,7 @@ export default function PlayerAuctions({ server = '', queryString = '', characte
 
   const requested = useMemo(() => readAuctionState(queryString), [queryString])
   const faction = useMemo(() => factionForServer(characters, server), [characters, server])
-  const { status, markets, sources, marketKey, market, reload } = useMarkets(requested.market, server, faction)
+  const { status, markets, marketKey, market, reload } = useMarkets(requested.market, server, faction)
   const pickerServer = publicData && requested.market ? '' : server
   const choices = useMemo(() => marketChoices(markets, pickerServer, faction), [markets, pickerServer, faction])
   const state = useMemo(() => ({ ...requested, market: marketKey, page: publicData ? Math.min(requested.page, 100) : requested.page }), [requested, marketKey, publicData])
@@ -134,31 +134,32 @@ export default function PlayerAuctions({ server = '', queryString = '', characte
           {['top-left', 'top-right', 'bottom-left', 'bottom-right', 'top', 'bottom', 'left', 'right'].map((piece) => <span key={piece} className={`ah__piece ah__piece--${piece}`} />)}
         </div>
         <div className="ah__band">
-          {markets.length || steps.canBack || steps.canForward ? <span className="ah-nav" role="group" aria-label="Auction House history">
-            <button type="button" onClick={auctionBack} disabled={!steps.canBack} aria-label="Back" title="Back">◀</button>
-            <button type="button" onClick={auctionForward} disabled={!steps.canForward} aria-label="Forward" title="Forward">▶</button>
-          </span> : null}
-          <span className="ah__band-spacer" />
+          <div className="ah__band-side">
+            {markets.length || steps.canBack || steps.canForward ? <span className="ah-nav" role="group" aria-label="Auction House history">
+              <button type="button" onClick={auctionBack} disabled={!steps.canBack} aria-label="Back" title="Back">◀</button>
+              <button type="button" onClick={auctionForward} disabled={!steps.canForward} aria-label="Forward" title="Forward">▶</button>
+            </span> : null}
+            {inspectors.windows.length ? (
+              <>
+                <button type="button" className="ah-band-button" onClick={inspectors.actions.reset} title="Put every item window back in a neat stack">Reset windows</button>
+                <button type="button" className="ah-band-button" onClick={inspectors.actions.closeAll} title="Close every item window that is not pinned">Close all</button>
+              </>
+            ) : null}
+            {isAdmin ? <a className="ah-band-link" href={auctionHref({ ...state, tab: diagnostics ? 'browse' : 'diagnostics' }, server)}>{diagnostics ? 'Back to the Auction House' : 'Diagnostics'}</a> : null}
+          </div>
           <h2 className="ah__title">{diagnostics ? 'Auction House Diagnostics' : 'Browse Auctions'}</h2>
-          <span className="ah__band-spacer" />
-          {markets.length ? <HousePicker choices={choices.groups} market={market} onChange={(next) => goAuction({ ...state, market: next, page: 1, sel: '' }, server)} /> : null}
-          <HouseFreshness market={market} publicData={publicData} />
-          {choices.otherServers && (!publicData || !market) ? <span className="ah-fresh ah-fresh--warn" role="status">No auction data from this server yet</span> : null}
-          {publicData && requested.market && !market && markets.length ? <span className="ah-fresh ah-fresh--warn" role="status">That house is unavailable. Choose a house to browse.</span> : null}
-          {swapped ? <span className="ah-fresh ah-fresh--warn" role="status">That house is not available; showing {market?.name}</span> : null}
-          {inspectors.windows.length ? (
-            <>
-              <button type="button" className="ah-band-button" onClick={inspectors.actions.reset} title="Put every item window back in a neat stack">Reset windows</button>
-              <button type="button" className="ah-band-button" onClick={inspectors.actions.closeAll} title="Close every item window that is not pinned">Close all</button>
-            </>
-          ) : null}
-          {isAdmin ? <a className="ah-band-link" href={auctionHref({ ...state, tab: diagnostics ? 'browse' : 'diagnostics' }, server)}>{diagnostics ? 'Back to the Auction House' : 'Diagnostics'}</a> : null}
+          <div className="ah__band-side ah__band-side--end">
+            {markets.length ? <HousePicker choices={choices.groups} market={market} onChange={(next) => goAuction({ ...state, market: next, page: 1, sel: '' }, server)} /> : null}
+            <HouseFreshness market={market} />
+            {choices.otherServers && (!publicData || !market) ? <span className="ah-fresh ah-fresh--warn" role="status">No auction data from this server yet</span> : null}
+            {publicData && requested.market && !market && markets.length ? <span className="ah-fresh ah-fresh--warn" role="status">That house is unavailable. Choose a house to browse.</span> : null}
+            {swapped ? <span className="ah-fresh ah-fresh--warn" role="status">That house is not available; showing {market?.name}</span> : null}
+          </div>
         </div>
         {!markets.length && !diagnostics ? (
           <div className="ah-empty ah-empty--wide">
             <strong>No auction data yet.</strong>
-            {publicData ? sources?.map((source) => <p key={source.label}>{source.label} · {collectionText(source)?.text}</p>)
-              : <p>Auction houses appear once Blizzard's auction data is connected on the server, or once a player with Guildweaver opens the auction house in the game and syncs.</p>}
+            <p>Prices appear after a player with Guildweaver opens the Auction House in the game and syncs.</p>
           </div>
         ) : null}
         {markets.length && !diagnostics && (!publicData || marketKey) ? (

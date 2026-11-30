@@ -761,10 +761,13 @@ export function runMarketMaintenanceInDatabase(db, now = nowSeconds(), options =
 
 // Reads ------------------------------------------------------------------------------
 
+// What the version picker calls a version. One without a recorded name shows
+// its ids, so versions stay distinct. Those ids are never an item's name.
 function variantLabel(itemKey, name) {
   if (name) return name;
   const parts = String(itemKey).split(":").slice(2);
-  return parts.map((part) => (part.startsWith("s") ? `suffix ${part.slice(1)}` : part.startsWith("b") ? `bonus ${part.slice(1).replace(/\./g, ", ")}` : part)).join(" · ") || null;
+  const ids = parts.map((part) => (part.startsWith("s") ? `suffix ${part.slice(1)}` : part.startsWith("b") ? `bonus ${part.slice(1).replace(/\./g, ", ")}` : part)).join(" · ");
+  return ids ? `Unnamed version (${ids})` : null;
 }
 
 function itemFromRow(row) {
@@ -804,7 +807,7 @@ export function summaryFromRow(row, now) {
   const reference = row.reference_price ?? null;
   return {
     itemKey: row.item_key, variant: row.item_key !== `i:${row.item_id}` ? row.item_key : null,
-    variantName: row.item_key !== `i:${row.item_id}` ? variantLabel(row.item_key, row.variant_name) : null,
+    variantName: row.item_key !== `i:${row.item_id}` ? row.variant_name || null : null,
     minUnitBuyout: row.min_unit_buyout, minQuantity: row.min_quantity ?? null, typicalUnitBuyout: row.typical_unit_buyout,
     quantity: row.quantity, listings: row.listings, pricePoints: row.price_points ? json(row.price_points, []) : [],
     source: row.source_type, complete: row.complete === 1, observedAt: seenAt, unchangedSince: row.observed_at,

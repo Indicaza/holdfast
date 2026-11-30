@@ -12,7 +12,7 @@ test('the front page explains Guildweaver and offers download and sign-in, with 
   const navbar = page.locator('.navbar')
   await expect(navbar.getByRole('link', { name: 'Guildweaver home' })).toHaveAttribute('href', '/')
   await expect(navbar.locator('.navbar__links a')).toHaveText(['Dashboard', 'Map', 'Download'])
-  await expect(navbar.getByRole('button', { name: 'Sign in with Discord' })).toBeVisible()
+  await expect(navbar.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible()
 
   const main = page.locator('main')
   await expect(main.getByRole('link', { name: 'Download Guildweaver' })).toHaveAttribute('href', '/download')
@@ -58,7 +58,7 @@ test('signing in from the front page returns to the workspace; the bridge pairin
   })
 
   await page.goto('/')
-  await page.locator('.navbar').getByRole('button', { name: 'Sign in with Discord' }).click()
+  await page.locator('.navbar').getByRole('button', { name: 'Sign in', exact: true }).click()
   await expect.poll(() => started.length).toBe(1)
   expect(started[0].searchParams.get('returnTo')).toBe('/dashboard')
   expect(started[0].searchParams.get('mode')).toBe('member')

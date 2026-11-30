@@ -243,7 +243,7 @@ function Cell({ column, row, onInspect }) {
       if (row.listing === 'variants') return <span className="ah-listing ah-listing--none">{row.variants} versions</span>
       return <ListingState listing={row.listing} observedAt={row.observedAt} note={row.listingNote} ageSeconds={row.ageSeconds} />
     case 'name':
-      return <AuctionItem item={rowItem(row)} variantName={rowVariant(row)} size={28} className={onInspect ? 'ah-result-item' : ''}
+      return <AuctionItem item={rowItem(row)} variantName={rowVariant(row)} isVariant={Boolean(row.variant)} size={28} className={onInspect ? 'ah-result-item' : ''}
         onClick={onInspect ? (event) => { event.stopPropagation(); onInspect(row) } : undefined} />
     case 'level': return row.item.requiredLevel || ''
     case 'quantity': return listed ? row.quantity.toLocaleString('en-US') : '—'
@@ -415,7 +415,7 @@ export default function AuctionBrowse({ state, server, active, inputRef, favorit
         <div className="ah-selection" aria-label="Selected item">
           {selected ? (
             <>
-              <AuctionItem item={rowItem(selected)} variantName={rowVariant(selected)} size={22} />
+              <AuctionItem item={rowItem(selected)} variantName={rowVariant(selected)} isVariant={Boolean(selected.variant)} size={22} />
               {selected.listing === 'listed' ? (
                 <>
                   <span>Buyout <Coins value={selected.minUnitBuyout} /> each</span>

@@ -57,35 +57,7 @@
 }
 
 .founding-callout__action {
-  display: inline-flex;
   min-width: 13rem;
-  min-height: 3rem;
-  align-items: center;
-  justify-content: center;
-  padding-inline: var(--space-6);
-  border: var(--border-accent);
-  background: linear-gradient(135deg, var(--color-accent-bright), var(--color-accent));
-  box-shadow: 0 0.65rem 1.8rem rgba(0, 0, 0, 0.16);
-  color: var(--color-background);
-  font-family: inherit;
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-semibold);
-  letter-spacing: var(--letter-spacing-caps);
-  text-transform: uppercase;
-  cursor: pointer;
-  transition:
-    background var(--duration-fast) var(--ease-standard),
-    border-color var(--duration-fast) var(--ease-standard),
-    box-shadow var(--duration-fast) var(--ease-standard);
-}
-
-.founding-callout__action:hover,
-.founding-callout__action:focus-visible {
-  border-color: var(--color-accent-bright);
-  background: var(--color-accent-bright);
-  box-shadow:
-    0 0.8rem 2rem rgba(0, 0, 0, 0.22),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 .founding-callout__mark {

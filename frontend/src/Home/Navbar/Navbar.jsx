@@ -18,7 +18,7 @@ import {
   primaryNavigationLinks,
   signInNavigationLabel,
 } from '../../navigation.js'
-import { HOLDFAST_SLUG, guildHref, guildNameFromSlug } from '../../routing.js'
+import { HOLDFAST_SLUG, guildHref, guildNameFromSlug, matchRoute } from '../../routing.js'
 import './Navbar.css'
 
 // The guild's crest and name, home to its pages. Holdfast keeps its rook.
@@ -199,7 +199,8 @@ export function AccountMenu({ user, links, pathname, onSignOut }) {
 }
 
 // variant 'platform': Guildweaver's own pages. variant 'guild': every page
-// under /:slug, for the guild in GuildContext (guild features only).
+// under /:slug, for the guild in GuildContext (guild features only). In
+// Holdfast-only mode both are Holdfast's navbar.
 function Navbar({ variant = 'platform' }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const menuContainerRef = useRef(null)
@@ -208,8 +209,9 @@ function Navbar({ variant = 'platform' }) {
   const session = useSession()
   const { status, authenticated, user, guild: memberGuild, signIn, signOut, refresh, hasPermission } = session
   const { slug, guild } = useGuild()
-  const inGuild = variant === 'guild'
-  const holdfastSite = inGuild && holdfastOnly
+  const holdfastSite = holdfastOnly
+  const inGuild = holdfastSite || variant === 'guild'
+  const inWorkspace = matchRoute(pathname)?.name === 'dashboard'
   const holdfastMember = holdfastSite && hasGuildPageAccess(session)
   const signInDestination = holdfastSite ? currentReturnTo() : signInReturnTo()
   const links = holdfastSite ? holdfastNavigationLinks(holdfastMember)
@@ -220,7 +222,7 @@ function Navbar({ variant = 'platform' }) {
   useDismiss(menuOpen, setMenuOpen, { containerRef: menuContainerRef, buttonRef: menuButtonRef })
 
   return (
-    <header className={`navbar navbar--${variant} ${holdfastSite ? 'navbar--holdfast' : ''}`}>
+    <header className={`navbar navbar--${inGuild ? 'guild' : 'platform'} ${holdfastSite ? 'navbar--holdfast' : ''}`}>
       <div className="navbar__inner" ref={menuContainerRef}>
         <div className="navbar__identity">
           {inGuild ? <GuildBrand slug={slug} guild={guild} /> : <PlatformBrand />}
@@ -255,7 +257,7 @@ function Navbar({ variant = 'platform' }) {
 
           <div className="navbar__actions">
             {holdfastSite ? (
-              <a className="navbar__sign-in-button navbar__button-guildweaver" href={guildweaverLink.href}>{guildweaverLink.label}</a>
+              <a className="navbar__sign-in-button navbar__button-guildweaver" href={guildweaverLink.href} aria-current={inWorkspace ? 'true' : undefined}>{guildweaverLink.label}</a>
             ) : null}
             {status === 'loading' ? (
               // Holds the avatar's place so nothing shifts when the session

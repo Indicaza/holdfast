@@ -19,7 +19,7 @@ test('navbar hitboxes stay still at the edge and between guild pages', async ({ 
   const navbar = page.locator('.navbar')
   const nav = navbar.getByRole('navigation', { name: 'Primary navigation' })
   const charter = nav.getByRole('link', { name: 'Charter' })
-  const signIn = navbar.getByRole('button', { name: 'Sign in with Discord' })
+  const signIn = navbar.getByRole('button', { name: 'Sign in', exact: true })
   await expect(signIn).toBeVisible()
   await navbar.evaluate((element) => { element.dataset.navigationProbe = 'retained' })
 

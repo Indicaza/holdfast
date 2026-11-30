@@ -366,6 +366,14 @@ export function bindLabel(bindType) {
 // from the server's collection status: collecting, paused (by an
 // administrator, the archive hold or storage protection) or stale since a
 // time. Asking prices only; nothing here is a sale.
+// What players are told when a house is not being updated; the reason is for
+// administrators (collectionText). Null when there is nothing to say.
+export function updatesText(status) {
+  if (!status || status.state === 'collecting' || status.state === 'stale') return null
+  if (status.state.startsWith('paused')) return 'Updates paused'
+  return status.state === 'not_in_rollout' ? 'Updates not started' : 'Updates unavailable'
+}
+
 export function collectionText(status, now = Math.floor(Date.now() / 1000)) {
   if (!status) return null
   switch (status.state) {
