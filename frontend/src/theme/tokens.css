@@ -135,9 +135,9 @@
 
   /* Midnight rubber, shared by the navbar and the keys molded into it
      (theme/buttons.css). Light falls from the upper left. */
-  --rubber: #11233b;
-  --rubber-lit: #182e4b;
-  --rubber-well: #0a1728;
+  --rubber: #0d1c31;
+  --rubber-lit: #142843;
+  --rubber-well: #071120;
   --rubber-light: rgba(138, 182, 244, 0.12);
   --rubber-cast: rgba(1, 5, 14, 0.6);
 
