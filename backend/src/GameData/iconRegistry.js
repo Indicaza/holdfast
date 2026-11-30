@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 
 import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 
-import { referenceItemIdsForIcon } from "../Atlas/referenceLoot.js";
+import { atlasShowsIcon } from "../Atlas/referenceLoot.js";
 import { withGuildDatabase, withGuildTransaction } from "../Data/database.js";
 
 // What the website knows about each icon (a FileDataID): where its image
@@ -56,7 +56,7 @@ export function iconStorageConfig(env = process.env) {
 // An icon the website has a reason to show: one an item it knows uses.
 // Keeps the icon routes from being a proxy for anything.
 export function iconKnownInDatabase(db, fileDataId) {
-  return Boolean(referenceItemIdsForIcon(fileDataId).length
+  return Boolean(atlasShowsIcon(fileDataId)
     || db.prepare("SELECT 1 FROM game_icon_assets WHERE file_data_id = ?").get(fileDataId)
     || db.prepare("SELECT 1 FROM public_game_items WHERE icon_file_id = ? LIMIT 1").get(fileDataId)
     || db.prepare("SELECT 1 FROM market_item_meta WHERE icon_file_id = ? LIMIT 1").get(fileDataId)

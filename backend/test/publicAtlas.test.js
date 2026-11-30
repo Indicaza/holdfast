@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { atlasOnlyDungeons, atlasWingEntries } from "../src/Atlas/atlasRepository.js";
+import { iconKnownInDatabase } from "../src/GameData/iconRegistry.js";
 import { withGuildDatabase, withGuildTransaction } from "../src/Data/database.js";
 import { choiceInput, pick, publicRead, textInput } from "../src/PublicApi/publicApi.js";
 import { withHttpApp } from "../testSupport/httpHarness.js";
@@ -76,6 +77,10 @@ test("anyone can read every dungeon, wing and quest list, in the private shapes"
     const own = (await request(`/api/player/loot/dungeons/${encodeURIComponent(id)}`, { rawCookie: cookie })).json;
     assert.deepEqual(detail.json.atlas, own.atlas, String(id));
     assert.deepEqual(detail.json.wing, own.wing, String(id));
+    withGuildDatabase((db) => {
+      const shown = detail.json.atlas.bosses.flatMap((boss) => [...boss.referenceLoot, ...(boss.foreverLoot || [])]).map((item) => item.iconFileDataId).filter(Boolean);
+      for (const icon of shown) assert.equal(iconKnownInDatabase(db, icon), true, `icon ${icon} of ${id}`);
+    });
     abilities += detail.json.atlas.bosses.reduce((sum, boss) => sum + boss.abilities.length, 0);
     // (Rate limit: a few dungeons stand in for the rest.)
     if (ids.indexOf(id) < 5) assert.equal((await request(`${BASE}/${encodeURIComponent(id)}/quests`)).status, 200, String(id));

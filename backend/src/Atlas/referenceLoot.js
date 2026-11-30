@@ -7,7 +7,7 @@
 // observed: false and verifiedForForever: false unless the caller passes
 // the loot catalog's own observations, which then win.
 
-import { loadAtlas, loadReferenceData } from "./atlasData.js";
+import { loadAtlas, loadLootRelationships, loadReferenceData } from "./atlasData.js";
 
 let index = null;
 
@@ -123,6 +123,13 @@ export function referenceSourcesOf(itemId) {
 // other icon, so the icon routes stay limited to items the atlas shows.
 export function referenceItemIdsForIcon(fileDataId) {
   return referenceIndex().byIcon.get(Number(fileDataId)) || [];
+}
+
+// Whether the checked-in atlas data shows this icon: on a reference item or
+// on a drop only ForeverDB lists.
+export function atlasShowsIcon(fileDataId) {
+  return referenceItemIdsForIcon(fileDataId).length > 0
+    || Object.values(loadLootRelationships()?.data.items || {}).some((item) => item.iconFileDataId === Number(fileDataId));
 }
 
 // Reference items of exactly this name (case ignored).
