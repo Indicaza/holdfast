@@ -6,6 +6,7 @@
 // v3 snapshot adapter, talent art, profession books and inventory.
 
 import { adaptArmoryV3Snapshot } from "../armoryV3Adapter.js";
+import { withoutAddonTooltipRows } from "../../Items/tooltipRows.js";
 import { applyInventoryTelemetry } from "../inventoryArmory.js";
 import { applyProfessionTelemetry } from "../professionArmory.js";
 import { applyTalentArt, normalizeTalentDefinitionArt } from "../talentArmoryArt.js";
@@ -65,7 +66,7 @@ function normalizeRichEquipment(snapshot) {
         return candidateId !== null && candidateId === nullableNumber(item?.itemId);
       }) ?? rawItems[index],
     );
-    const tooltip = object(raw.tooltip);
+    const tooltip = object(withoutAddonTooltipRows(raw.tooltip));
     const itemClass = object(raw.itemClass);
     const itemSubclass = object(raw.itemSubclass);
 

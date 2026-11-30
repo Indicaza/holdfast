@@ -4,6 +4,8 @@
 // windows of their own. The organized view folds those same slots into useful
 // item-class groups without losing the physical bag layout.
 
+import { plainWowText, wowTooltipLines } from '../WowAssets/wowText.js'
+
 function object(value) {
   return value && typeof value === 'object' && !Array.isArray(value) ? value : {}
 }
@@ -257,7 +259,7 @@ export function leadingGap(slotCount, columns) {
 // status and the item id.
 export function itemSearchText(item) {
   if (!item) return ''
-  const tooltip = array(item.tooltip?.lines).flatMap((line) => [line?.left, line?.right])
+  const tooltip = wowTooltipLines(item.tooltip?.lines).flatMap((line) => [plainWowText(line.left), plainWowText(line.right)])
   return [
     item.name,
     item.itemClass?.name,

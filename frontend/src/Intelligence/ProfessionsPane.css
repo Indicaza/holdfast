@@ -780,6 +780,14 @@ button.prof-spell:hover strong {
   justify-content: space-between;
   gap: .8rem;
   color: #fff;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.prof-preview__line > span:last-child:not(:first-child) {
+  max-width: 60%;
+  flex: 0 0 auto;
+  text-align: right;
 }
 
 @media (max-width: 40rem) {

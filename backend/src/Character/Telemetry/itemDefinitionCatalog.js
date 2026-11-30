@@ -1,4 +1,5 @@
 import { withGuildDatabase } from "../../Data/database.js";
+import { withoutAddonTooltipRows } from "../../Items/tooltipRows.js";
 import { parseTelemetryJson } from "./telemetryJson.js";
 
 function object(value) {
@@ -96,8 +97,9 @@ export function mergeItemDefinition(item, catalog) {
   const definition = catalog?.get(itemKey(item));
   if (!definition) return item;
 
-  const source = object(item);
-  const described = object(definition);
+  // Add-on rows go first: they must not make a tooltip look the richer one.
+  const source = { ...item, tooltip: withoutAddonTooltipRows(item.tooltip) };
+  const described = { ...object(definition), tooltip: withoutAddonTooltipRows(definition.tooltip) };
   const sourceClass = object(source.itemClass);
   const sourceSubclass = object(source.itemSubclass);
   const describedClass = object(described.itemClass);

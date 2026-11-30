@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react'
 
 import WowIcon from '../WowAssets/WowIcon.jsx'
+import { WowText } from '../WowAssets/WowText.jsx'
 import { GameTooltipHover } from './GameTooltip.jsx'
+import { capturedLines } from './gameTooltipModel.js'
 import EmptyTelemetry from './EmptyTelemetry.jsx'
 import {
   MISSING_PRIMARY_TEXT,
@@ -200,16 +202,16 @@ function Overview({ professions, openable, onOpen }) {
 // The crafted item's client tooltip, shown under the schematic so stats are
 // readable without hovering.
 function ItemPreview({ item }) {
-  const lines = (Array.isArray(item?.tooltip?.lines) ? item.tooltip.lines : [])
+  const lines = capturedLines(item)
     .slice(1)
-    .filter((line) => line?.left || line?.right)
+    .filter((line) => line.left || line.right)
   if (!lines.length) return null
   return (
     <section className="prof-preview" aria-label={`${item.name} details`}>
       {lines.map((line, index) => (
         <div className="prof-preview__line" key={`${line.left}:${index}`}>
-          <span style={tooltipColor(line.leftColor)}>{line.left}</span>
-          {line.right ? <span style={tooltipColor(line.rightColor)}>{line.right}</span> : null}
+          <span style={tooltipColor(line.leftColor)}><WowText text={line.left} /></span>
+          {line.right ? <span style={tooltipColor(line.rightColor)}><WowText text={line.right} /></span> : null}
         </div>
       ))}
     </section>

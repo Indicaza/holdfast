@@ -4,6 +4,7 @@
 // profession views). Unknown or malformed values become null rather than
 // being guessed at.
 
+import { withoutAddonRows } from "../../Items/tooltipRows.js";
 import { array, list, listOrMissing } from "./luaList.js";
 
 export const PROFESSION_MODEL_VERSION = 1;
@@ -48,7 +49,7 @@ function color(value) {
 
 function tooltip(value) {
   if (!isObject(value)) return null;
-  const lines = array(value.lines)
+  const lines = withoutAddonRows(array(value.lines))
     .slice(0, MAX_TOOLTIP_LINES)
     .filter(isObject)
     .map((line) => ({
