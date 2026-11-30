@@ -6,11 +6,11 @@
   min-height: var(--nav-height);
   border-bottom: var(--border-subtle);
   background:
-    linear-gradient(180deg, rgba(14, 27, 44, 0.26), transparent 72%),
-    rgba(3, 8, 15, 0.96);
+    linear-gradient(180deg, rgba(160, 198, 250, 0.035), transparent 60%, rgba(2, 8, 20, 0.1)),
+    var(--rubber);
   box-shadow:
     0 0.75rem 2rem rgba(0, 0, 0, 0.2),
-    inset 0 -1px 0 rgba(196, 166, 103, 0.035);
+    inset 0 1px 0 var(--rubber-light);
   backdrop-filter: blur(18px) saturate(1.12);
 }
 
@@ -134,77 +134,18 @@
 .navbar__links {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  /* Room for each key's shadow. */
+  gap: clamp(var(--space-2), 1vw, var(--space-4));
 }
 
+/* Surface and states of every navbar button: theme/buttons.css. */
 .navbar__link {
-  position: relative;
-  display: inline-flex;
-  min-height: var(--control-height-sm);
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  padding-inline: clamp(0.7rem, 1vw, 0.95rem);
-  border: 1px solid transparent;
-  background: rgba(255, 255, 255, 0.012);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.012);
-  color: var(--color-text-muted);
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-semibold);
-  letter-spacing: var(--letter-spacing-wide);
-  text-transform: uppercase;
+  padding-inline: clamp(0.8rem, 1.1vw, 1.1rem);
   white-space: nowrap;
 }
 
-.navbar__link::after {
-  content: "";
-  position: absolute;
-  right: 0.6rem;
-  bottom: 0.22rem;
-  left: 0.6rem;
-  height: 1px;
-  border-radius: var(--radius-pill);
-  background: linear-gradient(
-    90deg,
-    transparent,
-    var(--color-accent-bright),
-    transparent
-  );
-  opacity: 0;
-  transition: opacity var(--duration-fast) var(--ease-standard);
-}
-
-.navbar__link:hover,
-.navbar__link:focus-visible {
-  border-color: rgba(196, 166, 103, 0.24);
-  background:
-    linear-gradient(135deg, rgba(196, 166, 103, 0.08), rgba(29, 69, 111, 0.12)),
-    rgba(7, 17, 31, 0.7);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.035),
-    0 0.45rem 1.1rem rgba(0, 0, 0, 0.18);
-  color: var(--color-text-strong);
-}
-
-.navbar__link--active::after {
-  opacity: 1;
-}
-
-.navbar__link--active {
-  border-color: rgba(196, 166, 103, 0.42);
-  background:
-    linear-gradient(135deg, rgba(196, 166, 103, 0.15), rgba(29, 69, 111, 0.16)),
-    rgba(7, 17, 31, 0.82);
-  box-shadow:
-    inset 0 1px 0 rgba(247, 245, 239, 0.045),
-    inset 0 0 0 1px rgba(196, 166, 103, 0.035),
-    0 0.35rem 1rem rgba(0, 0, 0, 0.18);
-  color: var(--color-accent-bright);
-}
-
 .navbar__link--my-guild {
-  border-color: rgba(196, 166, 103, 0.3);
-  color: var(--color-accent-bright);
+  --key-ink: var(--color-accent-bright);
   gap: 0.35rem;
 }
 
@@ -235,68 +176,21 @@
 }
 
 .navbar__account-button {
+  --key-ink: var(--color-accent-bright);
   display: grid;
   width: var(--control-height-sm);
   height: var(--control-height-sm);
-  padding: 0;
+  /* The key's rim, around the avatar. */
+  padding: 4px;
   place-items: center;
-  overflow: hidden;
-  border: 1px solid rgba(196, 166, 103, 0.44);
-  background:
-    radial-gradient(circle at 34% 26%, rgba(247, 245, 239, 0.05), transparent 42%),
-    linear-gradient(145deg, rgba(17, 35, 58, 0.94), rgba(6, 16, 29, 0.98));
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.025),
-    0 0.28rem 0.8rem rgba(0, 0, 0, 0.3),
-    0 0 0 0 rgba(196, 166, 103, 0);
-  color: var(--color-accent-bright);
   cursor: pointer;
-  transition:
-    border-color var(--duration-fast) var(--ease-standard),
-    background var(--duration-fast) var(--ease-standard),
-    box-shadow var(--duration-fast) var(--ease-standard),
-    color var(--duration-fast) var(--ease-standard);
-}
-
-.navbar__account-button:hover,
-.navbar__account-button:focus-visible,
-.navbar__account-button[aria-expanded="true"] {
-  border-color: var(--color-accent-bright);
-  background:
-    radial-gradient(circle at 34% 26%, rgba(247, 245, 239, 0.08), transparent 42%),
-    linear-gradient(145deg, rgba(29, 55, 86, 0.98), rgba(10, 24, 42, 0.98));
-  box-shadow:
-    inset 0 0 0 1px rgba(196, 166, 103, 0.1),
-    0 0.4rem 1rem rgba(0, 0, 0, 0.34);
 }
 
 .navbar__account-button img {
   width: 100%;
   height: 100%;
+  border-radius: inherit;
   object-fit: cover;
-}
-
-.navbar__sign-in-button {
-  position: relative;
-}
-
-/* Beside the Guildweaver button, signing in is the quieter action. */
-.navbar--holdfast .navbar__sign-in-button:not(.navbar__button-guildweaver) {
-  border-color: var(--button-secondary-border);
-  background: var(--button-secondary);
-  color: var(--color-text-strong);
-}
-
-.navbar--holdfast .navbar__sign-in-button:not(.navbar__button-guildweaver):is(:hover, :focus-visible) {
-  border-color: var(--button-secondary-border-hover);
-  background: var(--button-secondary-hover);
-}
-
-/* Inside Guildweaver its button says where you are, not where to go. */
-.navbar__button-guildweaver[aria-current] {
-  border-color: var(--button-secondary-border-hover);
-  background: rgba(196, 166, 103, 0.1);
-  color: var(--color-accent-bright);
 }
 
 /* The brand sits in the corner, above the app's sidebar. */
@@ -369,11 +263,9 @@
   border: 1px solid transparent;
   background: transparent;
   color: var(--color-text);
-  font-size: var(--font-size-xs);
+  font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
-  letter-spacing: var(--letter-spacing-wide);
   text-align: left;
-  text-transform: uppercase;
   cursor: pointer;
 }
 
@@ -471,25 +363,8 @@
   height: var(--control-height-sm);
   place-content: center;
   gap: 0.35rem;
-  border: 1px solid rgba(196, 166, 103, 0.28);
-  background:
-    linear-gradient(145deg, rgba(17, 35, 58, 0.92), rgba(6, 16, 29, 0.96));
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.025),
-    0 0.25rem 0.75rem rgba(0, 0, 0, 0.25);
+  padding: 0;
   cursor: pointer;
-  backdrop-filter: blur(var(--blur-panel));
-}
-
-.navbar__menu-button:hover,
-.navbar__menu-button:focus-visible,
-.navbar__menu-button[aria-expanded="true"] {
-  border-color: rgba(221, 193, 125, 0.72);
-  background:
-    linear-gradient(145deg, rgba(31, 55, 84, 0.98), rgba(10, 24, 42, 0.98));
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.04),
-    0 0.35rem 0.9rem rgba(0, 0, 0, 0.3);
 }
 
 .navbar__menu-button span {
@@ -499,7 +374,7 @@
   background: var(--color-text-strong);
   box-shadow: 0 0 0.35rem rgba(247, 245, 239, 0.12);
   transition:
-    translate var(--duration-normal) var(--ease-standard),
+    transform var(--duration-normal) var(--ease-standard),
     background var(--duration-fast) var(--ease-standard);
 }
 
@@ -508,13 +383,11 @@
 }
 
 .navbar__menu-button[aria-expanded="true"] span:first-child {
-  translate: 0 0.2rem;
-  transform: rotate(45deg);
+  transform: translateY(calc((0.35rem + 1px) / 2)) rotate(45deg);
 }
 
 .navbar__menu-button[aria-expanded="true"] span:last-child {
-  translate: 0 -0.2rem;
-  transform: rotate(-45deg);
+  transform: translateY(calc((0.35rem + 1px) / -2)) rotate(-45deg);
 }
 
 .navbar__mobile {
@@ -529,9 +402,7 @@
   padding: var(--space-3);
   border: var(--border-accent);
   border-radius: var(--radius-lg);
-  background:
-    linear-gradient(145deg, rgba(29, 69, 111, 0.08), transparent 42%),
-    var(--color-surface-strong);
+  background: var(--rubber);
   box-shadow: var(--shadow-panel);
   opacity: 0;
   visibility: hidden;
@@ -554,31 +425,25 @@
   padding: var(--space-3) var(--space-4);
   overflow-wrap: anywhere;
   border: 1px solid transparent;
-  background: rgba(7, 17, 31, 0.36);
+  background: transparent;
   color: var(--color-text);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
-  letter-spacing: var(--letter-spacing-wide);
   text-align: left;
-  text-transform: uppercase;
   cursor: pointer;
 }
 
 .navbar__mobile-link:hover,
 .navbar__mobile-link:focus-visible {
-  border-color: rgba(196, 166, 103, 0.24);
-  background:
-    linear-gradient(90deg, rgba(196, 166, 103, 0.09), transparent),
-    rgba(29, 69, 111, 0.1);
+  background: var(--rubber-lit);
   color: var(--color-text-strong);
 }
 
 .navbar__mobile-link[aria-current="page"] {
-  border-color: rgba(196, 166, 103, 0.42);
-  background:
-    linear-gradient(90deg, rgba(196, 166, 103, 0.14), transparent),
-    rgba(29, 69, 111, 0.12);
-  box-shadow: inset 2px 0 0 var(--color-accent-bright);
+  background: var(--rubber-well);
+  box-shadow:
+    inset 3px 4px 7px var(--rubber-cast),
+    inset -2px -2px 5px var(--rubber-light);
   color: var(--color-accent-bright);
 }
 

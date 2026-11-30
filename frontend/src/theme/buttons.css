@@ -1,0 +1,250 @@
+/* Molded buttons: one rubber skin stretched over physical keys, lit from the
+   upper left. One surface for the navbar, the site's action buttons, the
+   shared Button and the app's gw-btn; a variant changes only the --key-*
+   colors. The in-game tools (ah-*) keep the game's own art. Components set
+   layout only.
+
+   The button itself is a still, invisible hitbox. Two layers behind its label
+   draw the key, and neither takes the pointer:
+   - ::before is the raised key, with outer shadows that grow and collapse.
+   - ::after is the pressed-in well, with inset shadows. It fades in over the
+     key, because inset and outer shadows cannot animate into each other.
+   At rest the key sits just inside the hitbox, which leaves it room to swell. */
+
+/* Text buttons share their size and type. */
+:where(
+  .hero-content__primary,
+  .hero-content__secondary,
+  .founding-mission__action,
+  .founding-callout__action,
+  .public-join-callout__action,
+  .join-action,
+  .guildweaver-download__primary,
+  .guildweaver-download__secondary,
+  .guildweaver-connect-button,
+  .quests-page__command-actions button,
+  .quests-page__empty-create,
+  .member-profile__action,
+  .navbar__sign-in-button,
+  .navbar__link
+) {
+  display: inline-flex;
+  min-height: var(--control-height-sm);
+  align-items: center;
+  justify-content: center;
+  padding: 0 var(--space-5);
+  font-family: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.01em;
+  line-height: 1.2;
+  text-align: center;
+}
+
+:where(
+  .hero-content__primary,
+  .hero-content__secondary,
+  .hero-content__playback button,
+  .founding-mission__action,
+  .founding-callout__action,
+  .public-join-callout__action,
+  .join-action,
+  .guildweaver-download__primary,
+  .guildweaver-download__secondary,
+  .guildweaver-connect-button,
+  .quests-page__command-actions button,
+  .quests-page__empty-create,
+  .member-profile__action,
+  .modal__close,
+  .navbar__sign-in-button,
+  .navbar__link,
+  .navbar__menu-button,
+  .navbar__account-button,
+  .ds-button:not(.ds-button--ghost),
+  .gw-btn:not(.gw-btn--ghost),
+  .gw-icon-btn:not(.gw-icon-btn--quiet),
+  .gw-search-trigger
+) {
+  /* Midnight rubber: the default, secondary and icon buttons. */
+  --interactive-radius: var(--radius-pill);
+  --key: var(--rubber);
+  --key-hover: var(--rubber-lit);
+  --key-well: var(--rubber-well);
+  --key-ink: #e3ebf6;
+  --key-light: var(--rubber-light);
+  --key-cast: var(--rubber-cast);
+  /* Light from inside the key: none, unless a variant is backlit. */
+  --key-backlight: transparent;
+  --key-bloom: transparent;
+  /* Latched: the current page, or a switch that is on. */
+  --key-on-ink: #f6d88f;
+  --key-on-backlight: rgba(236, 190, 88, 0.5);
+  --key-inset: 1px 3px;
+  --key-grow: 1.025;
+  --key-scale: 1;
+  --key-time: 200ms;
+
+  position: relative;
+  isolation: isolate;
+  /* Invisible, but forced-colors mode draws it. */
+  border: 1px solid transparent;
+  background: none;
+  color: var(--key-ink);
+  transition-property: color, text-shadow, filter, opacity;
+  transition-duration: var(--key-time);
+
+  &::before,
+  &::after {
+    position: absolute;
+    z-index: -1;
+    inset: var(--key-inset);
+    border-radius: inherit;
+    content: "";
+    pointer-events: none;
+    scale: var(--key-scale);
+    transition-property: background-color, box-shadow, opacity, scale;
+    transition-duration: var(--key-time);
+    transition-timing-function: var(--ease-standard);
+  }
+
+  /* Every state has these six layers in this order, so they can animate:
+     backlit rim, rounded edge, light, cast shadow, contact shadow, bloom. */
+  &::before {
+    background:
+      linear-gradient(145deg, rgba(160, 198, 250, 0.075), transparent 48%, rgba(2, 8, 20, 0.12))
+      var(--key);
+    box-shadow:
+      inset 0 -4px 5px -3px var(--key-backlight),
+      inset 1px 1px 2px var(--key-light),
+      -3px -3px 7px var(--key-light),
+      4px 5px 10px var(--key-cast),
+      1px 2px 3px var(--key-cast),
+      0 0 14px var(--key-bloom);
+  }
+
+  &::after {
+    background: var(--key-well);
+    box-shadow:
+      inset 3px 4px 7px var(--key-cast),
+      inset 0 -4px 5px -3px var(--key-on-backlight),
+      inset -2px -2px 5px var(--key-light),
+      1px 1px 1px var(--key-light);
+    opacity: 0;
+  }
+
+  &:where(:focus-visible)::before { background-color: var(--key-hover); }
+
+  /* Not on touch screens. A browser that finds no mouse (some virtual machines,
+     CI) reports no pointer, but can still hover. */
+  @media (hover: hover) and (pointer: fine), (pointer: none) {
+    &:where(:hover) { --key-scale: var(--key-grow); }
+
+    &:where(:hover)::before {
+      background-color: var(--key-hover);
+      box-shadow:
+        inset 0 -6px 8px -4px var(--key-backlight),
+        inset 1px 1px 3px var(--key-light),
+        -4px -4px 9px var(--key-light),
+        6px 8px 15px var(--key-cast),
+        2px 3px 4px var(--key-cast),
+        0 0 18px var(--key-bloom);
+    }
+  }
+
+  &:where([aria-current="page"], [aria-current="true"], [aria-pressed="true"], .navbar__menu-button[aria-expanded="true"], .navbar__account-button[aria-expanded="true"]) {
+    /* A latched key stays down: it does not swell on hover. */
+    --key-scale: 1;
+    color: var(--key-on-ink);
+    text-shadow: 0 0 12px var(--key-on-backlight);
+  }
+
+  &:where(:active) {
+    --key-scale: 0.97;
+    --key-time: 100ms;
+  }
+
+  /* Pressed, but not latched: the well is unlit. */
+  &:where(:active):where(:not([aria-current="page"], [aria-current="true"], [aria-pressed="true"], .navbar__menu-button[aria-expanded="true"], .navbar__account-button[aria-expanded="true"])) { --key-on-backlight: transparent; }
+
+  &:where(:active, [aria-current="page"], [aria-current="true"], [aria-pressed="true"], .navbar__menu-button[aria-expanded="true"], .navbar__account-button[aria-expanded="true"])::before {
+    box-shadow:
+      inset 0 0 0 transparent,
+      inset 0 0 0 transparent,
+      0 0 0 transparent,
+      0 0 0 transparent,
+      0 0 0 transparent,
+      0 0 0 transparent;
+  }
+
+  &:where(:active, [aria-current="page"], [aria-current="true"], [aria-pressed="true"], .navbar__menu-button[aria-expanded="true"], .navbar__account-button[aria-expanded="true"])::after { opacity: 1; }
+
+  &:where(:disabled, [aria-disabled="true"]) { --key-scale: 1; }
+
+  &:where(:disabled, [aria-disabled="true"])::before {
+    background-color: var(--key);
+    box-shadow: inset 1px 1px 2px var(--key-light);
+  }
+
+  &:where(:disabled, [aria-disabled="true"]):where(:not([aria-current="page"], [aria-current="true"], [aria-pressed="true"], .navbar__menu-button[aria-expanded="true"], .navbar__account-button[aria-expanded="true"]))::after { opacity: 0; }
+
+  @media (prefers-reduced-motion: reduce) {
+    &::before,
+    &::after { scale: none; }
+  }
+}
+
+/* Round keys keep their shape. */
+:where(
+  .hero-content__playback button,
+  .modal__close,
+  .navbar__menu-button,
+  .navbar__account-button,
+  .gw-icon-btn
+) { --key-inset: 1px; }
+
+/* A share of a full-width button is more pixels, so it grows less. */
+:where(.ds-button--block) { --key-grow: 1.01; }
+
+/* Backlit rubber: the navbar's way in. The same blue skin, with gold light
+   behind it and through its lettering. */
+:where(.navbar__button-guildweaver, .navbar:not(.navbar--holdfast) .navbar__sign-in-button) {
+  --key-ink: #f6d88f;
+  --key-backlight: rgba(236, 190, 88, 0.75);
+  --key-bloom: rgba(236, 190, 88, 0.14);
+  --key-on-ink: #ffe6a8;
+  --key-on-backlight: rgba(236, 190, 88, 0.85);
+  text-shadow: 0 0 12px rgba(232, 188, 92, 0.4);
+}
+
+/* Matte gold rubber: a page's one primary action. */
+:where(
+  .hero-content__primary,
+  .founding-mission__action,
+  .founding-callout__action,
+  .public-join-callout__action,
+  .join-action--primary,
+  .guildweaver-download__primary,
+  .guildweaver-connect-button,
+  .quests-page__command-actions .quests-page__create,
+  .quests-page__empty-create,
+  .member-profile__action--primary,
+  .ds-button--primary,
+  .gw-btn--primary
+) {
+  --key: #cdac62;
+  --key-hover: #d9ba74;
+  --key-well: #b8964c;
+  --key-ink: #171105;
+  --key-light: rgba(255, 236, 184, 0.2);
+  --key-cast: rgba(20, 14, 6, 0.5);
+  --key-on-ink: #171105;
+  --key-on-backlight: rgba(255, 236, 184, 0.3);
+}
+
+:where(.ds-button--danger) {
+  --key: #43201f;
+  --key-hover: #592927;
+  --key-well: #351918;
+  --key-ink: #ffc2b6;
+  --key-light: rgba(255, 196, 184, 0.14);
+}

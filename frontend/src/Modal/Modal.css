@@ -41,25 +41,10 @@
   height: 2.75rem;
   padding: 0;
   place-items: center;
-  border: var(--border-subtle);
-  border-radius: 50%;
-  background: rgba(3, 8, 15, 0.45);
-  color: var(--color-text-muted);
   font-family: inherit;
   font-size: 1.35rem;
   line-height: 1;
   cursor: pointer;
-  transition:
-    border-color var(--duration-fast) var(--ease-standard),
-    background var(--duration-fast) var(--ease-standard),
-    color var(--duration-fast) var(--ease-standard);
-}
-
-.modal__close:hover,
-.modal__close:focus-visible {
-  border-color: var(--color-accent-bright);
-  background: rgba(11, 27, 48, 0.82);
-  color: var(--color-text-strong);
 }
 
 .modal__header {

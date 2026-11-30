@@ -133,15 +133,13 @@
   --control-padding-x: 1.125rem;
   --control-radius: var(--radius-button);
 
-  /* Buttons: one solid gold primary, one quiet outlined secondary. */
-  --button-primary: #d2b674;
-  --button-primary-hover: #dec58a;
-  --button-primary-border: #e0c990;
-  --button-primary-text: #10161f;
-  --button-secondary: rgba(12, 18, 28, 0.72);
-  --button-secondary-hover: rgba(30, 38, 50, 0.85);
-  --button-secondary-border: rgba(223, 229, 236, 0.2);
-  --button-secondary-border-hover: rgba(221, 193, 125, 0.55);
+  /* Midnight rubber, shared by the navbar and the keys molded into it
+     (theme/buttons.css). Light falls from the upper left. */
+  --rubber: #182d4a;
+  --rubber-lit: #1f3858;
+  --rubber-well: #11223a;
+  --rubber-light: rgba(138, 182, 244, 0.12);
+  --rubber-cast: rgba(2, 8, 20, 0.5);
 
   /* Faction palettes. Read through the --faction-* aliases below. */
   --faction-alliance: #4a7fd4;
