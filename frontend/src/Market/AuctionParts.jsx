@@ -8,7 +8,7 @@ import { marketWrite } from './useMarket.js'
 // An item as the auction house lists it: the icon in its quality border and
 // the name in its quality color, one hover area for both (no flicker between
 // them), with the game's tooltip. Keyboard focus shows the same tooltip.
-export function AuctionItem({ item, size = 28, variantName = '', showName = true, className = '', tooltip = true, onClick }) {
+export function AuctionItem({ item, size = 28, variantName = '', isVariant = false, showName = true, className = '', tooltip = true, onClick }) {
   if (!item) return null
   const quality = Number.isFinite(Number(item.qualityId)) ? Number(item.qualityId) : 1
   const name = variantName || item.name || `Item ${item.itemId}`
@@ -21,7 +21,7 @@ export function AuctionItem({ item, size = 28, variantName = '', showName = true
       {showName ? <span className="ah-item__name">{name}</span> : null}
     </Element>
   )
-  return tooltip ? <GameTooltipHover item={tooltipItem(item, { variantName })}>{label}</GameTooltipHover> : label
+  return tooltip ? <GameTooltipHover item={tooltipItem(item, { variantName, isVariant })}>{label}</GameTooltipHover> : label
 }
 
 // The favorite star of a row or an item window (auctionhouse-icon-favorite).

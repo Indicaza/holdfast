@@ -51,31 +51,7 @@
 }
 
 .founding-mission__action {
-  display: inline-flex;
   min-width: 12rem;
-  min-height: 3rem;
-  align-items: center;
-  justify-content: center;
-  padding-inline: var(--space-5);
-  border: var(--border-accent);
-  background: var(--color-accent-bright);
-  color: var(--color-background);
-  font-family: inherit;
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-semibold);
-  letter-spacing: var(--letter-spacing-caps);
-  text-transform: uppercase;
-  cursor: pointer;
-  transition:
-    background var(--duration-fast) var(--ease-standard),
-    color var(--duration-fast) var(--ease-standard),
-    transform var(--duration-fast) var(--ease-standard);
-}
-
-.founding-mission__action:hover,
-.founding-mission__action:focus-visible {
-  background: transparent;
-  color: var(--color-accent-bright);
 }
 
 @media (max-width: 48rem) {

@@ -11,7 +11,7 @@ import Home from './Home/Home.jsx'
 import PageLoading from './PageLoading/PageLoading.jsx'
 import { DASHBOARD_VIEWS } from './Player/playerModel.js'
 import SEO from './SEO/SEO.jsx'
-import { guildFeaturesEnabled, guildFeaturesMode } from './Features/guildFeatures.js'
+import { guildFeaturesEnabled, guildFeaturesMode, holdfastOnly } from './Features/guildFeatures.js'
 import {
   HOLDFAST_SLUG,
   guildNameFromSlug,
@@ -75,7 +75,9 @@ const platformPages = {
     robots: (route) => ['items', 'about'].includes(route.section) ? defaultRobots : 'noindex,nofollow',
     props: (url, route) => ({ section: route.section, aliasView: route.view, itemId: route.itemId, queryString: url.search, hash: url.hash || route.anchor }),
     key: () => 'dashboard',
-    navbar: false,
+    // Holdfast's navbar stays mounted above the app; elsewhere the app's own
+    // frame is the only one.
+    navbar: holdfastOnly,
   },
   register: {
     component: RegisterGuild,

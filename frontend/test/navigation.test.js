@@ -33,7 +33,7 @@ test('with guild features on, the platform navbar finds guilds, items and the ad
 })
 
 test('the account action says how the player signs in', () => {
-  assert.equal(signInNavigationLabel, 'Sign in with Discord')
+  assert.equal(signInNavigationLabel, 'Sign in')
 })
 
 test('the avatar menu links real views of the player\'s own data', () => {

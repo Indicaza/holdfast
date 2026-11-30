@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { authenticate } from '../helpers/auth.js'
 
 const account = (page) => page.getByRole('button', { name: 'Account menu for Mira Member' })
-const signIn = (page) => page.locator('.navbar').getByRole('button', { name: 'Sign in with Discord', exact: true })
+const signIn = (page) => page.locator('.navbar').getByRole('button', { name: 'Sign in', exact: true })
 
 test('the member session is checked once and survives every page change', async ({ page, context }) => {
   await authenticate(context, 'member')

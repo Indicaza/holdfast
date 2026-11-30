@@ -30,15 +30,12 @@ body {
   min-height: 100svh;
 }
 
-a {
+:where(a) {
   color: inherit;
   text-decoration: none;
 }
 
-button,
-input,
-select,
-textarea {
+:where(button, input, select, textarea) {
   font: inherit;
 }
 
@@ -143,6 +140,88 @@ textarea {
   filter: saturate(0.72);
   opacity: 0.58;
   cursor: not-allowed;
+}
+
+/* The site's action buttons. Components set only their layout; the shared
+   Button (DesignSystem) and the app's gw-btn use the same tokens. Hover and
+   focus change color only, so a button never moves or resizes. */
+:where(
+  .hero-content__primary,
+  .founding-mission__action,
+  .founding-callout__action,
+  .public-join-callout__action,
+  .join-action--primary,
+  .guildweaver-download__primary,
+  .guildweaver-connect-button,
+  .quests-page__create,
+  .quests-page__empty-create,
+  .navbar__sign-in-button,
+  .member-profile__action--primary,
+  .hero-content__secondary,
+  .join-action--secondary,
+  .guildweaver-download__secondary,
+  .quests-page__command-actions button:not(.quests-page__create),
+  .member-profile__action:not(.member-profile__action--primary)
+) {
+  display: inline-flex;
+  min-height: var(--control-height-sm);
+  align-items: center;
+  justify-content: center;
+  padding: 0 var(--space-5);
+  border: 1px solid var(--button-secondary-border);
+  background: var(--button-secondary);
+  color: var(--color-text-strong);
+  font-family: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.01em;
+  line-height: 1.2;
+  text-align: center;
+}
+
+:where(
+  .hero-content__primary,
+  .founding-mission__action,
+  .founding-callout__action,
+  .public-join-callout__action,
+  .join-action--primary,
+  .guildweaver-download__primary,
+  .guildweaver-connect-button,
+  .quests-page__create,
+  .quests-page__empty-create,
+  .navbar__sign-in-button,
+  .member-profile__action--primary
+) {
+  border-color: var(--button-primary-border);
+  background: var(--button-primary);
+  color: var(--button-primary-text);
+}
+
+:where(
+  .hero-content__primary,
+  .founding-mission__action,
+  .founding-callout__action,
+  .public-join-callout__action,
+  .join-action--primary,
+  .guildweaver-download__primary,
+  .guildweaver-connect-button,
+  .quests-page__create,
+  .quests-page__empty-create,
+  .navbar__sign-in-button,
+  .member-profile__action--primary
+):where(:hover, :focus-visible):where(:not(:disabled)) {
+  background: var(--button-primary-hover);
+}
+
+:where(
+  .hero-content__secondary,
+  .join-action--secondary,
+  .guildweaver-download__secondary,
+  .quests-page__command-actions button:not(.quests-page__create),
+  .member-profile__action:not(.member-profile__action--primary)
+):where(:hover, :focus-visible):where(:not(:disabled)) {
+  border-color: var(--button-secondary-border-hover);
+  background: var(--button-secondary-hover);
 }
 
 img,

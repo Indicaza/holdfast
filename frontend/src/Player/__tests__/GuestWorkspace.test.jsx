@@ -107,7 +107,7 @@ test('a deep link stays put, and signing in returns to it', () => {
   const path = '/dashboard/auctions?item=2589'
   open(path, 'auctions')
   expect(`${window.location.pathname}${window.location.search}`).toBe(path)
-  fireEvent.click(screen.getByRole('button', { name: 'Sign in with Discord' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
   expect(guest.signIn).toHaveBeenCalledWith(path)
 })
 
@@ -160,7 +160,7 @@ function servePublicMarket() {
 test('a guest searches, opens prices and history, and changes realm using public reads only', async () => {
   servePublicMarket()
   open('/dashboard/auctions', 'auctions')
-  expect(await screen.findByText(/Last checked.*Collecting/)).toBeTruthy()
+  expect(await screen.findByText(/^Updated .* ago$/)).toBeTruthy()
   fireEvent.change(screen.getByRole('combobox', { name: 'Name' }), { target: { value: 'Linen' } })
   fireEvent.click(screen.getByRole('button', { name: 'Search', exact: true }))
   expect(await screen.findByText('Results for “Linen”')).toBeTruthy()
@@ -175,7 +175,7 @@ test('a guest searches, opens prices and history, and changes realm using public
   fireEvent.click(linen.closest('tr'))
   fireEvent.keyDown(document, { key: 'f' })
   fireEvent.change(screen.getByRole('combobox', { name: 'Auction house' }), { target: { value: rp } })
-  expect(await screen.findByText(/out of date.*Collection paused by an administrator/)).toBeTruthy()
+  expect(await screen.findByText(/Updated .* · Updates paused/)).toBeTruthy()
   await waitFor(() => expect(screen.queryByRole('button', { name: 'Linen Cloth' })).toBeNull())
   expect(requests()).toContain(`${marketApi}/items/2589/history`)
   expect(requests().every((path) => path.startsWith(`${marketApi}/`))).toBe(true)
@@ -188,7 +188,7 @@ test('a public auction history link keeps its selected house and opens within th
   open(path, 'auctions')
   expect(await screen.findByRole('tabpanel', { name: 'History' })).toBeTruthy()
   await waitFor(() => expect(globalThis.fetch.mock.calls.some(([url]) => String(url).includes('range=1y'))).toBe(true))
-  fireEvent.click(screen.getByRole('button', { name: 'Sign in with Discord' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
   expect(guest.signIn).toHaveBeenCalledWith(path)
 })
 

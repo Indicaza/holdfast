@@ -42,7 +42,7 @@
 
 .gw-btn,
 .gw-icon-btn,
-.gw-search-trigger { --interactive-radius: 10px; }
+.gw-search-trigger { --interactive-radius: var(--radius-button); }
 .gw-seg button { --interactive-radius: 7px; }
 .gw-side__collapse { --interactive-radius: 8px; }
 .gw-row-button,
@@ -53,14 +53,22 @@
 /* ---------------------------------------------------------------- Frame */
 
 .gw {
-  /* The app draws its own frame: no site navbar above it. */
-  --nav-height: 0px;
+  --gw-sticky-top: calc(var(--nav-height) + var(--gw-top-height));
   display: grid;
   grid-template-columns: var(--gw-side-width) minmax(0, 1fr);
-  min-height: 100svh;
+  min-height: calc(100svh - var(--nav-height));
   background: var(--gw-bg);
   font-size: 14px;
   line-height: 1.5;
+}
+
+/* Without the site navbar above it, the app draws its own frame. */
+.gw:not(.navbar + .gw) {
+  --nav-height: 0px;
+}
+
+:where(.gw [id]) {
+  scroll-margin-top: calc(var(--gw-sticky-top) + 1rem);
 }
 
 .gw--collapsed {
@@ -74,7 +82,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.85rem;
-  height: 100svh;
+  height: calc(100svh - var(--nav-height));
   padding: 0 0.6rem 0.6rem;
   border-right: 1px solid var(--gw-line);
   background: #0b0d11;
@@ -425,7 +433,7 @@
 
 .gw-top {
   position: sticky;
-  top: 0;
+  top: var(--nav-height);
   z-index: 20;
   display: flex;
   align-items: center;
@@ -553,8 +561,7 @@
   place-items: center;
   width: 2.5rem;
   height: 2.5rem;
-  border: 1px solid var(--gw-line-2);
-  border-radius: 10px;
+  border: 1px solid var(--button-secondary-border);
   background: var(--gw-panel);
   color: var(--gw-dim);
   cursor: pointer;
@@ -562,7 +569,7 @@
 
 .gw-icon-btn:hover {
   color: var(--gw-text);
-  border-color: var(--gw-accent-line);
+  border-color: var(--button-secondary-border-hover);
 }
 
 .gw-icon-btn.gw-icon-btn--quiet {
@@ -672,29 +679,30 @@
   gap: 0.4rem;
   min-height: 2.5rem;
   padding: 0 1rem;
-  border: 1px solid var(--gw-line-2);
-  border-radius: 10px;
+  border: 1px solid var(--button-secondary-border);
   background: var(--gw-raise);
   color: var(--gw-text);
   font-size: 13px;
   font-weight: 600;
+  letter-spacing: 0.01em;
   white-space: nowrap;
   cursor: pointer;
-  transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease, filter 120ms ease;
 }
 
-.gw-btn:hover {
-  border-color: var(--gw-accent-line);
-}
-
-.gw-btn:not(:disabled):active {
-  filter: brightness(0.95);
+.gw-btn:not(:disabled):hover {
+  border-color: var(--button-secondary-border-hover);
+  background: var(--button-secondary-hover);
 }
 
 .gw-btn--primary {
-  border-color: transparent;
-  background: linear-gradient(180deg, var(--gw-accent-2), var(--gw-accent));
-  color: #1b1405;
+  border-color: var(--button-primary-border);
+  background: var(--button-primary);
+  color: var(--button-primary-text);
+}
+
+.gw-btn--primary:not(:disabled):hover {
+  border-color: var(--button-primary-border);
+  background: var(--button-primary-hover);
 }
 
 .gw-btn--ghost {
@@ -703,7 +711,8 @@
   color: var(--gw-dim);
 }
 
-.gw-btn--ghost:hover {
+.gw-btn--ghost:not(:disabled):hover {
+  border-color: transparent;
   background: var(--gw-hover);
   color: var(--gw-text);
 }
@@ -713,7 +722,7 @@
   color: var(--gw-dim);
 }
 
-.gw-btn--ghost.gw-btn--danger:hover {
+.gw-btn--ghost.gw-btn--danger:not(:disabled):hover {
   border-color: rgba(242, 131, 107, 0.4);
   background: rgba(242, 131, 107, 0.08);
   color: var(--gw-bad);

@@ -39,7 +39,7 @@ test('phone navigation, account, recruitment, and footer controls have usable to
   await page.setViewportSize({ width: 320, height: 568 })
   await page.goto('/holdfast')
   const controls = [
-    page.locator('.navbar').getByRole('button', { name: 'Sign in with Discord', exact: true }),
+    page.locator('.navbar').getByRole('button', { name: 'Sign in', exact: true }),
     page.getByRole('button', { name: 'Toggle navigation' }),
     page.locator('footer').getByRole('link', { name: 'Privacy' }),
   ]

@@ -200,10 +200,10 @@ export const QUALITY_NAMES = ['Poor', 'Common', 'Uncommon', 'Rare', 'Epic', 'Leg
 // its base item's lines under its own name and says its own bonuses are not
 // included: another version's bonuses are never borrowed.
 const NOTE = { r: 0.5, g: 0.5, b: 0.5 }
-export function tooltipItem(item, { variantName = '' } = {}) {
+export function tooltipItem(item, { variantName = '', isVariant = false } = {}) {
   if (!item) return null
   const name = variantName || item.name || `Item ${item.itemId}`
-  const variant = Boolean(variantName && variantName !== item.name)
+  const variant = isVariant || Boolean(variantName && variantName !== item.name)
   const withVariant = (lines) => (variant ? [{ ...lines[0], left: name }, ...lines.slice(1), { left: "This version's own bonuses are not shown.", leftColor: NOTE }] : lines)
   if (Array.isArray(item.tooltipLines) && item.tooltipLines.length > 1) return { ...item, name, tooltipLines: withVariant(item.tooltipLines) }
   const quality = Number.isFinite(Number(item.qualityId)) ? Number(item.qualityId) : null

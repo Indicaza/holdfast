@@ -18,7 +18,8 @@
   position: relative;
   display: grid;
   width: min(100%, var(--layout-max-width));
-  min-height: var(--nav-height);
+  /* The border is part of the navbar's height. */
+  min-height: calc(var(--nav-height) - 1px);
   margin-inline: auto;
   padding-inline: var(--layout-gutter);
   grid-template-columns: minmax(0, 1fr) auto;
@@ -169,7 +170,6 @@
     var(--color-accent-bright),
     transparent
   );
-  box-shadow: 0 0 0.45rem rgba(221, 193, 125, 0.42);
   opacity: 0;
   transition: opacity var(--duration-fast) var(--ease-standard);
 }
@@ -200,7 +200,6 @@
     inset 0 0 0 1px rgba(196, 166, 103, 0.035),
     0 0.35rem 1rem rgba(0, 0, 0, 0.18);
   color: var(--color-accent-bright);
-  text-shadow: 0 0 0.6rem rgba(221, 193, 125, 0.14);
 }
 
 .navbar__link--my-guild {
@@ -268,9 +267,7 @@
     linear-gradient(145deg, rgba(29, 55, 86, 0.98), rgba(10, 24, 42, 0.98));
   box-shadow:
     inset 0 0 0 1px rgba(196, 166, 103, 0.1),
-    0 0.4rem 1rem rgba(0, 0, 0, 0.34),
-    0 0 0 0.2rem rgba(196, 166, 103, 0.055),
-    0 0 1.1rem rgba(221, 193, 125, 0.1);
+    0 0.4rem 1rem rgba(0, 0, 0, 0.34);
 }
 
 .navbar__account-button img {
@@ -281,55 +278,31 @@
 
 .navbar__sign-in-button {
   position: relative;
-  display: inline-flex;
-  min-height: var(--control-height-sm);
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  padding-inline: var(--space-4);
-  border: 1px solid rgba(221, 193, 125, 0.6);
-  background:
-    linear-gradient(180deg, rgba(247, 245, 239, 0.08), transparent 48%),
-    linear-gradient(135deg, #dfc67f, #bd9b56);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.18),
-    inset 0 -1px 0 rgba(7, 17, 31, 0.2),
-    0 0.45rem 1.15rem rgba(0, 0, 0, 0.24),
-    0 0 0 rgba(221, 193, 125, 0);
-  color: #091321;
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-semibold);
-  letter-spacing: var(--letter-spacing-caps);
-  text-shadow: 0 1px rgba(255, 255, 255, 0.12);
-  text-transform: uppercase;
-  cursor: pointer;
-}
-
-.navbar__sign-in-button:hover,
-.navbar__sign-in-button:focus-visible {
-  border-color: #f1d995;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.14), transparent 52%),
-    linear-gradient(135deg, #efd792, #c9a85e);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.24),
-    inset 0 -1px 0 rgba(7, 17, 31, 0.18),
-    0 0.6rem 1.35rem rgba(0, 0, 0, 0.28),
-    0 0 1.25rem rgba(221, 193, 125, 0.16);
-  color: #07111f;
 }
 
 /* Beside the Guildweaver button, signing in is the quieter action. */
 .navbar--holdfast .navbar__sign-in-button:not(.navbar__button-guildweaver) {
-  border-color: rgba(196, 166, 103, 0.3);
-  background: rgba(7, 17, 31, 0.7);
-  color: var(--color-accent-bright);
-  text-shadow: none;
+  border-color: var(--button-secondary-border);
+  background: var(--button-secondary);
+  color: var(--color-text-strong);
 }
 
 .navbar--holdfast .navbar__sign-in-button:not(.navbar__button-guildweaver):is(:hover, :focus-visible) {
-  border-color: var(--color-accent);
-  background-color: rgba(196, 166, 103, 0.1);
+  border-color: var(--button-secondary-border-hover);
+  background: var(--button-secondary-hover);
+}
+
+/* Inside Guildweaver its button says where you are, not where to go. */
+.navbar__button-guildweaver[aria-current] {
+  border-color: var(--button-secondary-border-hover);
+  background: rgba(196, 166, 103, 0.1);
+  color: var(--color-accent-bright);
+}
+
+/* The brand sits in the corner, above the app's sidebar. */
+.navbar--holdfast .navbar__inner {
+  width: 100%;
+  padding-inline: clamp(1rem, 1.6vw, 1.5rem);
 }
 
 .navbar__account-menu {
@@ -478,7 +451,6 @@
   .navbar__sign-in-button {
     min-height: var(--control-height-sm);
     padding-inline: var(--space-3);
-    font-size: 0.65rem;
   }
 
   .navbar__menu-button,
@@ -517,8 +489,7 @@
     linear-gradient(145deg, rgba(31, 55, 84, 0.98), rgba(10, 24, 42, 0.98));
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.04),
-    0 0.35rem 0.9rem rgba(0, 0, 0, 0.3),
-    0 0 0.85rem rgba(221, 193, 125, 0.09);
+    0 0.35rem 0.9rem rgba(0, 0, 0, 0.3);
 }
 
 .navbar__menu-button span {

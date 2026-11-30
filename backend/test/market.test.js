@@ -296,7 +296,8 @@ test("variants are priced on their own and never borrow another's price", () => 
   assert.equal(byKey.minUnitBuyout, 9000, "a tooltip can ask for the exact variant");
   const detail = readItemMarket({ itemId: 15210, marketKey: API_MARKET.marketKey, itemKey: "i:15210:s-1082", now: NOW });
   assert.equal(detail.itemKey, "i:15210:s-1082");
-  assert.deepEqual(detail.variants.map((entry) => entry.label).sort(), ["Raider's Chestpiece of the Bear", "suffix -1082"]);
+  assert.deepEqual(detail.variants.map((entry) => entry.label).sort(), ["Raider's Chestpiece of the Bear", "Unnamed version (suffix -1082)"]);
+  assert.equal(detail.variants.find((entry) => entry.itemKey === "i:15210:s-1082").variantName, null, "ids are never shown as the item's name");
   assert.ok(detail.evidence.every((entry) => entry.itemKey === "i:15210:s-1082"), "evidence of the selected variant only");
   const series = readItemSeries({ itemId: 15210, marketKey: API_MARKET.marketKey, range: "24h", now: NOW });
   assert.equal(series.itemKey, "i:15210:s-1081", "without a key: the most listed variant, alone");

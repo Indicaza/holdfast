@@ -6,11 +6,11 @@ import { formatDateTime } from './marketFormat.js'
 
 // auctionhouse-itemheaderframe: the big icon and name (its tooltip on
 // hover) and the favorite star.
-export function ItemHeader({ item, variantName = '', favorite, onFavoritesChange, size = 52 }) {
+export function ItemHeader({ item, variantName = '', isVariant = false, favorite, onFavoritesChange, size = 52 }) {
   const publicData = usePublicData()
   return (
     <div className="ah-item-header">
-      <AuctionItem item={item} variantName={variantName && variantName !== item.name ? variantName : ''} size={size} />
+      <AuctionItem item={item} variantName={variantName && variantName !== item.name ? variantName : ''} isVariant={isVariant} size={size} />
       <span className="ah-spacer" />
       {!publicData ? <FavoriteStar itemId={item.itemId} favorite={favorite} onChange={onFavoritesChange} /> : null}
     </div>

@@ -214,6 +214,9 @@ test('tooltips show what the game showed, else the known facts said to be incomp
     { variantName: "Raider's Chestpiece of the Bear" }).tooltipLines
   assert.equal(bear[0].left, "Raider's Chestpiece of the Bear")
   assert.match(bear.at(-1).left, /own bonuses are not shown/, "never another version's bonuses")
+  const unnamed = tooltipItem({ itemId: 10329, name: 'Scarlet Belt', tooltipLines: [{ left: 'Scarlet Belt' }, { left: 'Waist' }] }, { isVariant: true }).tooltipLines
+  assert.equal(unnamed[0].left, 'Scarlet Belt', 'a version without a name keeps the item name')
+  assert.match(unnamed.at(-1).left, /own bonuses are not shown/)
   assert.ok(!fallback.some((line) => /Requires Level 0/.test(line.left)), 'nothing invented')
   assert.equal(itemFacts({ qualityId: 2, itemLevel: 20, requiredLevel: 15, bindType: 2, itemClass: 'Armor', itemSubclass: 'Mail' }),
     'Uncommon · Item Level 20 · Requires Level 15 · Binds when equipped · Armor · Mail')

@@ -75,7 +75,7 @@
 
   --radius-sm: 0.25rem;
   --radius-md: 0.5rem;
-  --radius-button: 0.625rem;
+  --radius-button: 0.5rem;
   --radius-lg: 0.875rem;
   --radius-xl: 1.25rem;
   --radius-pill: 999px;
@@ -132,6 +132,16 @@
   --control-font-size-lg: 1rem;
   --control-padding-x: 1.125rem;
   --control-radius: var(--radius-button);
+
+  /* Buttons: one solid gold primary, one quiet outlined secondary. */
+  --button-primary: #d2b674;
+  --button-primary-hover: #dec58a;
+  --button-primary-border: #e0c990;
+  --button-primary-text: #10161f;
+  --button-secondary: rgba(12, 18, 28, 0.72);
+  --button-secondary-hover: rgba(30, 38, 50, 0.85);
+  --button-secondary-border: rgba(223, 229, 236, 0.2);
+  --button-secondary-border-hover: rgba(221, 193, 125, 0.55);
 
   /* Faction palettes. Read through the --faction-* aliases below. */
   --faction-alliance: #4a7fd4;

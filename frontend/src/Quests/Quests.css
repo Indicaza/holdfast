@@ -70,40 +70,6 @@
   gap: var(--space-2);
 }
 
-.quests-page__command-actions button,
-.quests-page__empty-create {
-  min-height: 2.8rem;
-  padding-inline: var(--space-4);
-  border: var(--border-subtle);
-  background: rgba(3, 8, 15, 0.46);
-  color: var(--color-text-muted);
-  font: inherit;
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-semibold);
-  letter-spacing: var(--letter-spacing-wide);
-  text-transform: uppercase;
-  cursor: pointer;
-}
-
-.quests-page__command-actions button:hover,
-.quests-page__command-actions button:focus-visible,
-.quests-page__empty-create:hover,
-.quests-page__empty-create:focus-visible {
-  border-color: var(--color-accent-bright);
-  color: var(--color-text-strong);
-}
-
-.quests-page__command-actions .quests-page__create,
-.quests-page__empty-create {
-  border-color: rgba(196, 166, 103, 0.6);
-  background: linear-gradient(
-    135deg,
-    var(--color-accent-bright),
-    var(--color-accent)
-  );
-  color: var(--color-background);
-}
-
 .quests-page__create > span {
   margin-right: var(--space-1);
 }

@@ -129,7 +129,7 @@ const InspectorContent = memo(function InspectorContent({ itemId, itemKey, marke
   const item = data.item
   return (
     <div className="ah-insp">
-      <ItemHeader item={item} variantName={here?.variantName || ''} favorite={favorite} onFavoritesChange={onFavoritesChange} />
+      <ItemHeader item={item} variantName={here?.variantName || ''} isVariant={Boolean(here?.variant)} favorite={favorite} onFavoritesChange={onFavoritesChange} />
       <p className="ah-facts">{itemFacts(item)}</p>
       <p className="ah-insp__house"><span title={marketKey}>{marketName}</span>{here && here.quantity > 0 ? <> · <Freshness price={here} /></> : null}</p>
       <nav className="ah-insp__tabs" role="tablist" aria-label="Item window sections">
