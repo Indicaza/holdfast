@@ -160,11 +160,17 @@ export function readFarmingMap({ discipline = "", source = "", item = "", realm 
     const where = clauses.join(" AND ");
     const cappedLimit = Math.min(20000, Math.max(1, Math.trunc(Number(limit)) || 8000));
 
+    // Every source's busiest spots first, then their next ones, so a common
+    // resource never uses up a rare one's.
     const points = db.prepare(`
-      SELECT map_id, source_key, ROUND(x * ${MAP_GRID}) / ${MAP_GRID}.0 AS px, ROUND(y * ${MAP_GRID}) / ${MAP_GRID}.0 AS py, COUNT(*) AS observations
-      FROM economic_observations WHERE ${where}
-      GROUP BY map_id, source_key, px, py
-      ORDER BY observations DESC, map_id, source_key, px, py LIMIT ?
+      WITH spots AS (
+        SELECT map_id, source_key, ROUND(x * ${MAP_GRID}) / ${MAP_GRID}.0 AS px, ROUND(y * ${MAP_GRID}) / ${MAP_GRID}.0 AS py, COUNT(*) AS observations
+        FROM economic_observations WHERE ${where}
+        GROUP BY map_id, source_key, px, py
+      )
+      SELECT map_id, source_key, px, py, observations FROM (
+        SELECT *, ROW_NUMBER() OVER (PARTITION BY source_key ORDER BY observations DESC, map_id, px, py) AS source_rank FROM spots
+      ) ORDER BY source_rank, observations DESC, map_id, source_key, px, py LIMIT ?
     `).all(...params, cappedLimit + 1);
 
     const zones = new Map();

@@ -62,8 +62,9 @@ function Privacy() {
           and pooled gathering and loot observations. They never include player,
           character, guild, account, device or installation identities, bags or
           gold. Community maps show where gathers happened without saying who
-          gathered or when; the public game-data API only shows coarse map areas
-          seen by at least three contributors.
+          gathered or when. The public game-data API only shows coarse map
+          areas. Herbs, ore and fishing pools can appear after one report;
+          creatures and open-water fishing need at least three contributors.
         </li>
         <li>
           <strong>Site administrators</strong> can inspect raw uploads to keep

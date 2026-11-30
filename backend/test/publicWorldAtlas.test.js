@@ -22,7 +22,7 @@ function seed(db, { contributor, x = 0.1234, y = 0.4567, map = 1436, loot = fals
   db.prepare('INSERT INTO game_loot_outputs (observation_id, item_id, quantity) VALUES (?, ?, 1)').run(row.lastInsertRowid, item);
 }
 
-test('guest map and source details publish only coarse, independently contributed world evidence', () => withHttpApp(async ({ request }) => {
+test('guest map and source details publish coarse world evidence, and creatures only with enough contributors', () => withHttpApp(async ({ request }) => {
   withGuildDatabase((db) => {
     for (const contributor of ['PRIVATE_A', 'PRIVATE_A', 'PRIVATE_B']) seed(db, { contributor });
     for (const contributor of ['PRIVATE_A', 'PRIVATE_B', 'PRIVATE_C']) {
@@ -40,8 +40,14 @@ test('guest map and source details publish only coarse, independently contribute
   assert.equal(map.status, 200);
   assert.match(map.headers.get('cache-control'), /^public/);
   assert.deepEqual(Object.keys(map.json).sort(), ['coordinateSystem', 'grid', 'points', 'schemaVersion', 'sources', 'truncated', 'zones']);
-  assert.deepEqual(map.json.points, [{ sourceKey: herb, mapId: 1436, x: 0.13, y: 0.45, observations: 6 }]);
-  assert.deepEqual(map.json.zones, [{ mapId: 1436, zone: 'Westfall', observations: 6, sources: 1 }]);
+  assert.deepEqual([...map.json.points].sort((left, right) => right.observations - left.observations), [
+    { sourceKey: herb, mapId: 1436, x: 0.13, y: 0.45, observations: 6 },
+    { sourceKey: herb, mapId: 1437, x: 0.13, y: 0.45, observations: 3 },
+    { sourceKey: herb, mapId: 1436, x: 0.99, y: 0.01, observations: 1 },
+  ]);
+  assert.deepEqual([...map.json.zones].sort((left, right) => left.mapId - right.mapId), [
+    { mapId: 1436, zone: 'Westfall', observations: 7, sources: 1 }, { mapId: 1437, zone: 'Westfall', observations: 3, sources: 1 },
+  ]);
   assert.deepEqual(map.json.sources.map((row) => [row.sourceKey, row.observations]), [[herb, 10], [creature, 3]]);
   const signedIn = await request(`${base}/map`, { persona: 'owner' });
   assert.deepEqual(signedIn.json, map.json);
@@ -50,11 +56,12 @@ test('guest map and source details publish only coarse, independently contribute
   assert.deepEqual(filtered.json.sources.map((row) => row.sourceKey), [creature]);
   assert.deepEqual(filtered.json.points, []);
   assert.deepEqual((await request(`${base}/map?item=name:linen-cloth`)).json, filtered.json);
-  assert.deepEqual((await request(`${base}/map?item=999`)).json.sources, []);
+  assert.deepEqual((await request(`${base}/map?item=999`)).json.sources.map((row) => [row.sourceKey, row.observations]), [[herb, 4]]);
   const plants = await request(`${base}/sources/${herb}?map=1436`);
   assert.deepEqual(plants.json.summary, { observations: 7 });
-  assert.deepEqual(plants.json.outputs.map((row) => [row.itemKey, row.drops, row.rate]), [['item:2447', 6, 6 / 7]]);
-  assert.equal((await request(`${base}/sources/${herb}?map=1437`)).status, 404);
+  assert.deepEqual(plants.json.outputs.map((row) => [row.itemKey, row.drops, row.rate]), [['item:2447', 6, 6 / 7], ['item:999', 1, 1 / 7]]);
+  assert.equal((await request(`${base}/sources/${herb}?map=1437`)).json.summary.observations, 3);
+  assert.equal((await request(`${base}/sources/${herb}?map=1438`)).status, 404);
 
   const drops = await request(`${base}/sources/${creature}`);
   assert.equal(drops.json.source.name, 'Creature 123');
@@ -83,12 +90,19 @@ test('public World Atlas validates filters, bounds database work and leaves priv
 
   withGuildDatabase((db) => {
     for (const contributor of ['a', 'b', 'c']) seed(db, { contributor });
-    db.exec(`WITH RECURSIVE numbered(n) AS (VALUES(1) UNION ALL SELECT n + 1 FROM numbered WHERE n < 25000)
+    const pad = (discipline, kind) => db.exec(`WITH RECURSIVE numbered(n) AS (VALUES(1) UNION ALL SELECT n + 1 FROM numbered WHERE n < 25000)
       INSERT INTO game_loot_observations
         (observation_key, contributor_key, game_build, locale, activity, discipline, source_kind, source_name, instance_name, zone, position_kind, captured_at)
-      SELECT 'padding-' || n, 'a', '70338', 'en_US', 'gathering', 'other', 'other', '', '', '', 'player_at_cast', '' FROM numbered`);
+      SELECT 'padding-${discipline}-' || n, 'a', '70338', 'en_US', 'gathering', '${discipline}', '${kind}', 'Padding', '', '', 'player_at_cast', '' FROM numbered`);
+    pad('other', 'other');
+    pad('mining', 'ore-vein');
   });
-  assert.deepEqual((await request(`${base}/map?source=${herb}`)).json.sources, []);
+  const unaffected = (await request(`${base}/map?source=${herb}`)).json;
+  assert.deepEqual([unaffected.sources.map((row) => row.sourceKey), unaffected.truncated], [[herb], false]);
+  // A discipline still reads only its newest 25,000.
+  withGuildDatabase((db) => db.exec(`UPDATE game_loot_observations SET discipline = 'herbalism', source_kind = 'herb-node' WHERE discipline = 'mining'`));
+  const beyond = (await request(`${base}/map?source=${herb}`)).json;
+  assert.deepEqual([beyond.sources, beyond.truncated], [[], false]);
 }));
 
 test('world and source responses enforce deterministic result caps', () => withHttpApp(async ({ request }) => {
@@ -99,13 +113,13 @@ test('world and source responses enforce deterministic result caps', () => withH
       db.prepare(`WITH RECURSIVE items(n) AS (VALUES(1) UNION ALL SELECT n + 1 FROM items WHERE n < 101)
         INSERT INTO game_loot_outputs (observation_id, item_id, quantity) SELECT ?, n, 1 FROM items`).run(observationId);
     }
-    db.exec(`WITH RECURSIVE numbered(n) AS (VALUES(1) UNION ALL SELECT n + 1 FROM numbered WHERE n < 151),
+    db.exec(`WITH RECURSIVE numbered(n) AS (VALUES(1) UNION ALL SELECT n + 1 FROM numbered WHERE n < 301),
       contributors(value) AS (VALUES('a'), ('b'), ('c'))
       INSERT INTO game_loot_observations
         (observation_key, contributor_key, game_build, locale, activity, discipline, source_kind, source_name, instance_name, zone, position_kind, captured_at)
       SELECT 'resource-' || n || value, value, '70338', 'en_US', 'gathering', 'herbalism', 'herb-node', 'Herb ' || n,
         '', '', 'player_at_cast', '' FROM numbered CROSS JOIN contributors`);
-    db.exec(`WITH RECURSIVE cells(n) AS (VALUES(0) UNION ALL SELECT n + 1 FROM cells WHERE n < 2500),
+    db.exec(`WITH RECURSIVE cells(n) AS (VALUES(0) UNION ALL SELECT n + 1 FROM cells WHERE n < 5000),
       contributors(value) AS (VALUES('a'), ('b'), ('c'))
       INSERT INTO game_loot_observations
         (observation_key, contributor_key, game_build, locale, activity, discipline, source_kind, source_name,
@@ -114,15 +128,15 @@ test('world and source responses enforce deterministic result caps', () => withH
         '', 1436 + n / 2500, '', (n % 50 + 0.2) / 50.0, (n / 50 % 50 + 0.2) / 50.0, 'player_at_cast', ''
       FROM cells CROSS JOIN contributors`);
   });
-  const map = (await request(`${base}/map`)).json;
-  assert.equal(map.sources.length, 150);
+  const map = (await request(`${base}/map?discipline=herbalism`)).json;
+  assert.equal(map.sources.length, 300);
   assert.equal(map.truncated, true);
   assert.equal(map.sources[0].sourceKey, 'herbalism:herb-node:spotted-herb');
   assert.equal(map.sources[1].sourceKey, 'herbalism:herb-node:herb-1');
   const onlySpots = (await request(`${base}/map?source=herbalism:herb-node:spotted-herb`)).json;
-  assert.equal(onlySpots.points.length, 2500);
+  assert.equal(onlySpots.points.length, 5000);
   assert.equal(onlySpots.truncated, true);
-  assert.equal(onlySpots.zones[0].observations, 7500);
+  assert.equal(onlySpots.zones.reduce((sum, zone) => sum + zone.observations, 0), 15000);
   const source = (await request(`${base}/sources/${herb}`)).json;
   assert.equal(source.outputs.length, 100);
   assert.equal(source.truncated, true);
