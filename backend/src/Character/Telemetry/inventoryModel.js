@@ -6,6 +6,7 @@
 // what each distinct item is (items), and how many of each itemId are carried
 // (totals). Unknown or malformed values become null rather than being guessed.
 
+import { withoutAddonRows } from "../../Items/tooltipRows.js";
 import { array, listOrMissing } from "./luaList.js";
 
 export const INVENTORY_MODEL_VERSION = 1;
@@ -64,7 +65,7 @@ function color(value) {
 function tooltip(value) {
   if (!isObject(value)) return null;
   const lines = [];
-  for (const line of array(value.lines).filter(isObject)) {
+  for (const line of withoutAddonRows(array(value.lines)).filter(isObject)) {
     if (line.blank === true) {
       if (lines.length && !lines.at(-1).blank) lines.push({ blank: true });
       continue;

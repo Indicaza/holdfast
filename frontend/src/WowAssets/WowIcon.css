@@ -50,6 +50,14 @@
   overflow: hidden;
 }
 
+.wow-text__coin {
+  display: inline-block;
+  width: 1.05em;
+  height: 1.05em;
+  margin-left: .16em;
+  vertical-align: -.15em;
+}
+
 .item-tooltip {
   position: absolute;
   z-index: 80;
@@ -83,7 +91,7 @@
 
 .item-tooltip__client-line {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(4rem, 1fr) fit-content(60%);
   gap: .8rem;
   align-items: baseline;
   min-width: 0;
@@ -97,7 +105,6 @@
 
 .item-tooltip__client-line > span:last-child:not(:first-child) {
   text-align: right;
-  white-space: nowrap;
 }
 
 .item-tooltip__stats {

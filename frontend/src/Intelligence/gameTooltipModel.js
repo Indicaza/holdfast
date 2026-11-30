@@ -1,5 +1,7 @@
 // Pure tooltip helpers, kept out of the JSX so they can be unit tested.
 
+import { wowTooltipLines } from '../WowAssets/wowText.js'
+
 function object(value) {
   return value && typeof value === 'object' && !Array.isArray(value) ? value : {}
 }
@@ -44,15 +46,7 @@ export function capturedLines(item) {
       ? item.tooltipLines
       : []
 
-  return source.map((line) => {
-    const entry = object(line)
-    return {
-      ...entry,
-      left: entry.left ?? entry.leftText ?? entry.text ?? '',
-      right: entry.right ?? entry.rightText ?? '',
-      leftColor: entry.leftColor ?? entry.color,
-    }
-  }).filter((line) => line.blank || line.sellPrice || line.left || line.right)
+  return wowTooltipLines(source)
 }
 
 export function isItem(item) {

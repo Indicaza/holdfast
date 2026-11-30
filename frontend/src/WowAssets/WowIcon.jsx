@@ -4,6 +4,8 @@ import { createPortal } from 'react-dom'
 import { usePublicData } from '../Api/publicData.js'
 import { wowAssetDescriptor } from './assetResolver.js'
 import { placeFloating } from './floatingPlacement.js'
+import { WowText } from './WowText.jsx'
+import { plainWowText, wowTooltipLines } from './wowText.js'
 import './WowIcon.css'
 
 function fallbackText(label, descriptor) {
@@ -132,9 +134,9 @@ function clientTooltipLines(item) {
   const name = String(item?.name || '').trim().toLowerCase()
   const itemLevel = Number(item?.itemLevel)
 
-  return source.filter((line) => {
-    const left = String(line?.left || line?.leftText || line?.text || '').trim()
-    const right = String(line?.right || line?.rightText || '').trim()
+  return wowTooltipLines(source).filter((line) => {
+    const left = plainWowText(line.left)
+    const right = plainWowText(line.right)
     if (!left && !right) return false
     if (name && !right && left.toLowerCase() === name) return false
     if (itemLevel && !right && new RegExp(`^item level\\s+${itemLevel}$`, 'i').test(left)) return false
@@ -159,12 +161,11 @@ function ClientTooltip({ item, limit = 40 }) {
   return (
     <div className="item-tooltip__client-lines">
       {lines.map((line, index) => {
-        const left = String(line?.left || line?.leftText || line?.text || '').trim()
-        const right = String(line?.right || line?.rightText || '').trim()
+        const { left, right } = line
         return (
           <div className="item-tooltip__client-line" key={`${left}:${right}:${index}`}>
-            <span style={tooltipColorStyle(line?.leftColor || line?.color)}>{left}</span>
-            {right ? <span style={tooltipColorStyle(line?.rightColor)}>{right}</span> : null}
+            <span style={tooltipColorStyle(line.leftColor)}><WowText text={left} /></span>
+            {right ? <span style={tooltipColorStyle(line.rightColor)}><WowText text={right} /></span> : null}
           </div>
         )
       })}
@@ -260,7 +261,7 @@ export function ItemDetailCard({ item, compact = false }) {
       {richLines.length ? <ClientTooltip item={item} /> : (
         <>
           <StatLines item={item} />
-          {item.description ? <p className="item-detail__description">{item.description}</p> : null}
+          {item.description ? <p className="item-detail__description"><WowText text={item.description} /></p> : null}
         </>
       )}
       <dl>

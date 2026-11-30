@@ -1,6 +1,7 @@
 import { parseTelemetryJson } from "../Character/Telemetry/telemetryJson.js";
 import { withGuildDatabase } from "../Data/database.js";
 import { describeItems, tooltipLineCount } from "../Items/describeItems.js";
+import { withoutAddonTooltipRows } from "../Items/tooltipRows.js";
 import { ECONOMIC_EVENT_TYPES } from "./economicObservationModel.js";
 import { SKILL_BUCKET_SIZE, observedRate, skillBucket } from "./farmingStatistics.js";
 
@@ -45,7 +46,7 @@ function itemCatalog(db) {
     const itemKey = text(payload?.itemKey, 200);
     const item = payload?.item;
     if (!itemKey || !item || typeof item !== "object" || Array.isArray(item) || catalog.has(itemKey)) continue;
-    catalog.set(itemKey, item);
+    catalog.set(itemKey, { ...item, tooltip: withoutAddonTooltipRows(item.tooltip) });
   }
   return catalog;
 }

@@ -1,3 +1,5 @@
+import { withoutAddonTooltipRows } from "../Items/tooltipRows.js";
+
 
 function array(value) {
   return Array.isArray(value) ? value : [];
@@ -23,7 +25,7 @@ function optionalBoolean(value) {
 function normalizeEquipmentItem(raw) {
   const itemClass = object(raw?.itemClass);
   const itemSubclass = object(raw?.itemSubclass);
-  const tooltip = object(raw?.tooltip);
+  const tooltip = object(withoutAddonTooltipRows(raw?.tooltip));
   const enchantId = number(raw?.enchantId);
   const gemIds = array(raw?.gemItemIds).map((value) => number(value)).filter(Number.isFinite);
   const bonusIds = array(raw?.bonusIds).map((value) => number(value)).filter(Number.isFinite);

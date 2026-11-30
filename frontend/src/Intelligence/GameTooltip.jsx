@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react'
 
 import { FloatingTooltip } from '../WowAssets/WowIcon.jsx'
+import { WowText } from '../WowAssets/WowText.jsx'
 import { coins } from './inventoryModel.js'
 import { capturedLines, gameTooltipItem, isItem, itemTooltipPending } from './gameTooltipModel.js'
 import './GameTooltip.css'
@@ -58,8 +59,8 @@ function CapturedRows({ lines, quality, price }) {
     const style = line.offset ? { paddingLeft: `${line.offset}px` } : undefined
     return (
       <div key={`${index}:${line.left}:${line.right || ''}`} className={`game-tooltip__line${title ? ` game-tooltip__title item-quality-${quality}` : ''}`} style={style}>
-        <span style={color(line.leftColor)}>{line.left}</span>
-        {line.right ? <span className="game-tooltip__right" style={color(line.rightColor)}>{line.right}</span> : null}
+        <span style={color(line.leftColor)}><WowText text={line.left} /></span>
+        {line.right ? <span className="game-tooltip__right" style={color(line.rightColor)}><WowText text={line.right} /></span> : null}
       </div>
     )
   })
@@ -113,7 +114,7 @@ export function GameTooltipBody({ item: value, reference = null }) {
         <div className={`game-tooltip__line game-tooltip__title item-quality-${quality}`}>
           <span>{item.name || 'Tooltip'}</span>
         </div>
-        {item.description ? <div className="game-tooltip__line"><span>{String(item.description)}</span></div> : null}
+        {item.description ? <div className="game-tooltip__line"><span><WowText text={item.description} /></span></div> : null}
       </>
     )
   }

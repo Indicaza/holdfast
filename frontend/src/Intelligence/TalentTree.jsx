@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import WowIcon from '../WowAssets/WowIcon.jsx'
+import { WowText } from '../WowAssets/WowText.jsx'
+import { wowTooltipLines } from '../WowAssets/wowText.js'
 import catalog from './talentCatalog.json'
 import { buildTalentLayout } from './talentLayout.js'
 import './TalentTree.css'
@@ -29,7 +31,7 @@ function TalentTooltip({ hover }) {
   if (!hover || typeof document === 'undefined' || typeof window === 'undefined') return null
   const { talent, panelName, rect } = hover
   const { entry, node, rank, maxRank, state, requirements, currentRankText, nextRankText } = talent
-  const rawLines = Array.isArray(entry?.tooltipLines) ? entry.tooltipLines : Array.isArray(entry?.tooltip?.lines) ? entry.tooltip.lines : []
+  const rawLines = wowTooltipLines(Array.isArray(entry?.tooltipLines) ? entry.tooltipLines : entry?.tooltip?.lines).filter((line) => line.left || line.right)
   const rankText = rank > 0 ? currentRankText : nextRankText
   const lines = rawLines
     .filter((line, index) => !(index === 0 && String(line?.left || '').trim().toLowerCase() === String(entry?.name || '').trim().toLowerCase()))
@@ -41,7 +43,7 @@ function TalentTooltip({ hover }) {
   const top = Math.max(12, Math.min(rect.top - 6, window.innerHeight - 340))
 
   return createPortal(
-    <aside className={`talent-tooltip talent-tooltip--${state}`} style={{ left, top, width }} role="tooltip">
+    <aside className={`talent-tooltip talent-tooltip--${state}`} style={{ left, top, width, maxHeight: `calc(100vh - ${Math.round(top)}px - 12px)` }} role="tooltip">
       <header className="talent-tooltip__heading">
         <strong>{entry?.name || `Talent node ${node.id}`}</strong>
         <span className="talent-tooltip__rank">Rank {rank}/{maxRank}</span>
@@ -50,13 +52,13 @@ function TalentTooltip({ hover }) {
         <div className="talent-tooltip__lines">
           {lines.map((line, index) => (
             <div className="talent-tooltip__line" key={`${line?.left || ''}-${line?.right || ''}-${index}`}>
-              <span style={{ color: tooltipTextColor(line?.leftColor) }}>{line?.left || ''}</span>
-              {line?.right ? <span className="talent-tooltip__right" style={{ color: tooltipTextColor(line.rightColor) }}>{line.right}</span> : null}
+              <span style={{ color: tooltipTextColor(line.leftColor) }}><WowText text={line.left} /></span>
+              {line?.right ? <span className="talent-tooltip__right" style={{ color: tooltipTextColor(line.rightColor) }}><WowText text={line.right} /></span> : null}
             </div>
           ))}
         </div>
       ) : null}
-      {description ? <p className="talent-tooltip__description">{description}</p> : null}
+      {description ? <p className="talent-tooltip__description"><WowText text={description} /></p> : null}
       {!lines.length && !description ? <p className="talent-tooltip__muted">No client tooltip was included in this snapshot.</p> : null}
       {rank > 0 && nextRankText ? (
         <div className="talent-tooltip__next">

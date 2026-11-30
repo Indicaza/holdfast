@@ -1,3 +1,4 @@
+import { withoutAddonRows } from "../Items/tooltipRows.js";
 import { gameBuildKey } from "./gameDataCatalog.js";
 
 // Resources found at their own fixed spots. Where one is says nothing about
@@ -49,14 +50,20 @@ function tooltipColor(value) {
 // Only a base-item hyperlink render becomes public item knowledge. Other
 // add-ons can decorate that tooltip, so keep game facts but not their footer,
 // transmog replacement, vendor estimates or inventory/character listings.
+// Line breaks become the game's own "|n": gameText would join the words on
+// either side of them.
+function tooltipText(value, limit) {
+  return gameText(typeof value === "string" ? value.replace(/\r\n?|\n/g, "|n") : value, limit);
+}
+
 function publicTooltipLines(raw) {
   const source = Array.isArray(raw?.tooltip?.lines) ? raw.tooltip.lines : Array.isArray(raw?.tooltipLines) ? raw.tooltipLines : [];
   const lines = [];
   let skipTransmogName = false;
-  for (const line of source.slice(0, 40)) {
+  for (const line of withoutAddonRows(source.slice(0, 40))) {
     if (!line || typeof line !== "object") continue;
-    const left = gameText(line.left ?? line.leftText ?? line.text, 600);
-    const right = gameText(line.right ?? line.rightText, 300);
+    const left = tooltipText(line.left ?? line.leftText ?? line.text, 600);
+    const right = tooltipText(line.right ?? line.rightText, 300);
     if (/^transmogrified to:?\s*$/i.test(left)) {
       skipTransmogName = true;
       continue;

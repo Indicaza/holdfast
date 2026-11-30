@@ -323,6 +323,8 @@
   display: grid;
   gap: .45rem;
   max-width: calc(100vw - 24px);
+  overflow: hidden;
+  overflow-wrap: anywhere;
   padding: .7rem .85rem .65rem;
   border: 1px solid rgba(132, 150, 186, .45);
   border-radius: .4rem;
@@ -372,6 +374,7 @@
 }
 
 .talent-tooltip__right {
+  max-width: 60%;
   flex: 0 0 auto;
   text-align: right;
 }
