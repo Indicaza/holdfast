@@ -33,7 +33,7 @@ function parseInputs(values, inputs) {
   return parsed;
 }
 
-export function publicRead(name, { params = {}, query = {}, read }) {
+export function publicRead(name, { params = {}, query = {}, read, missingError = `${name}_not_found` }) {
   return (req, res) => {
     res.set("Cache-Control", "no-store");
     const path = parseInputs({ ...req.params }, params);
@@ -45,7 +45,7 @@ export function publicRead(name, { params = {}, query = {}, read }) {
     try {
       const result = read({ ...path, ...search });
       if (result === null) {
-        res.status(404).json({ error: `${name}_not_found` });
+        res.status(404).json({ error: missingError });
         return;
       }
       res.set("Cache-Control", PUBLIC_CACHE);

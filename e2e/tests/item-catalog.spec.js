@@ -44,9 +44,9 @@ test('public search → dungeon source → crafting use → ingredient, with rel
   await usedIn.getByRole('link', { name: 'Brown Linen Pants' }).click()
   await expect(page).toHaveURL(/\/items\/4343/)
   await expect(page.locator('.catalog-panel').filter({ has: page.getByRole('heading', { name: 'Created by' }) })).toContainText('Tailoring')
-  await page.reload()
-  await expect(page.getByRole('heading', { level: 1, name: 'Brown Linen Pants' })).toBeVisible()
   await page.goBack()
+  await expect(page.getByRole('heading', { level: 1, name: 'Linen Cloth' })).toBeVisible()
+  await page.reload()
   await expect(page.getByRole('heading', { level: 1, name: 'Linen Cloth' })).toBeVisible()
   await page.screenshot({ path: testInfo.outputPath('item-catalog.png'), fullPage: true })
 })
@@ -73,4 +73,43 @@ test('empty catalog gives public visitors a clear starting point', async ({ page
   await page.goto('/items')
   await expect(page.getByText(/No game facts have synced yet/)).toBeVisible()
   await expect(page.getByRole('button', { name: 'Search', exact: true })).toBeDisabled()
+})
+
+test('guest quality filter survives paging and detail navigation without private API calls', async ({ page }) => {
+  const privateRequests = []
+  page.on('request', (request) => {
+    if (/\/api\/(player|intelligence|market)\//.test(request.url())) privateRequests.push(request.url())
+  })
+  await mockCatalog(page)
+  await page.route('**/api/game-data/v1/items?**', (route) => {
+    const params = new URL(route.request().url()).searchParams
+    if (!params.has('quality')) return route.fallback()
+    if (params.get('quality') !== '1') return route.fulfill({ status: 400 })
+    return route.fulfill({ json: params.has('after')
+      ? { items: [robe], nextAfter: null }
+      : { items: [cloth], nextAfter: cloth.itemId } })
+  })
+  await page.route('**/api/game-data/v1/items/4343?**', (route) => route.fulfill({ json: {
+    ...detail(robe),
+    item: { ...robe, referenceOnly: true },
+    referenceSources: [{ instanceId: 36, dungeonName: 'The Deadmines', bossName: 'Reference boss' }],
+  } }))
+
+  await page.goto('/items?q=Linen')
+  await page.getByLabel('Quality').selectOption('1')
+  await expect(page).toHaveURL(/q=Linen&quality=1/)
+  await page.getByRole('link', { name: /Next items/ }).click()
+  await expect(page).toHaveURL(/quality=1&after=2589/)
+  await page.locator('.catalog-result').click()
+  await expect(page.getByRole('heading', { name: 'Dungeon reference sources' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'The Deadmines' })).toHaveAttribute('href', '/dashboard/dungeons?open=36')
+  await expect(page.getByText('No item definition has been observed for the selected game version.')).toBeVisible()
+  await page.getByRole('link', { name: '← Browse items' }).click()
+  await expect(page).toHaveURL(/q=Linen&quality=1&after=2589/)
+  await expect(page.getByLabel('Quality')).toHaveValue('1')
+  await page.goto('/items?build=70338&locale=en_US&quality=invalid')
+  await expect(page.getByRole('alert')).toContainText('these filters')
+  await page.getByRole('link', { name: 'Clear filters' }).click()
+  await expect(page.getByLabel('Quality')).toHaveValue('')
+  expect(privateRequests).toEqual([])
 })

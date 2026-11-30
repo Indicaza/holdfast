@@ -343,6 +343,7 @@ const Legend = memo(function Legend({
         </div>
       ) : null}
 
+      {publicData && variant === 'full' ? <a className="gw-link" href="/items">Browse the Item Catalog</a> : null}
       {expanded && (publicData || totalSources > 6) ? (
         <label className="gw-rmap__legend-search">
           <Icon name="search" size={14} />
