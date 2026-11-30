@@ -134,7 +134,9 @@
 
   &:where(:focus-visible)::before { background-color: var(--key-hover); }
 
-  @media (hover: hover) and (pointer: fine) {
+  /* Not on touch screens. A browser that finds no mouse (some virtual machines,
+     CI) reports no pointer, but can still hover. */
+  @media (hover: hover) and (pointer: fine), (pointer: none) {
     &:where(:hover) { --key-scale: var(--key-grow); }
 
     &:where(:hover)::before {
