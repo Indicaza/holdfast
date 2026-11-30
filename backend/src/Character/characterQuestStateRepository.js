@@ -1,3 +1,4 @@
+import { effectiveCaptureTimeSql } from "./captureTime.js";
 import { parseTelemetryJson } from "./Telemetry/telemetryJson.js";
 import { QUEST_STATE_EVENT } from "./Telemetry/handlers/questState.js";
 import { readCharacterState } from "../Atlas/atlasReadiness.js";
@@ -40,16 +41,16 @@ export function readCharacterQuestStateInDatabase(db, { memberId, characterId, r
   if (!memberId || !characterId || !tableExists(db, "guildweaver_telemetry_latest_state")) return null;
   const raw = [...new Set([characterId, ...rawCharacterIds].map(String).filter(Boolean))];
   const row = db.prepare(`
-    SELECT payload_json, captured_at, received_at
+    SELECT payload_json, received_at, ${effectiveCaptureTimeSql("captured_at", "received_at")} AS effective_captured_at
     FROM guildweaver_telemetry_latest_state
     WHERE member_id = ? AND event_type = ?
       AND (canonical_character_id = ? OR raw_character_id IN (${raw.map(() => "?").join(", ")}))
-    ORDER BY captured_at DESC, received_at DESC
+    ORDER BY effective_captured_at DESC, received_at DESC
     LIMIT 1
   `).get(String(memberId), QUEST_STATE_EVENT, String(characterId), ...raw);
   if (!row) return null;
   const payload = parseTelemetryJson(row.payload_json, null);
   const state = characterStateFromQuestPayload(payload);
   if (!state) return null;
-  return { state, questLog: payload.questLog, capturedAt: isoTime(row.captured_at), receivedAt: isoTime(row.received_at) };
+  return { state, questLog: payload.questLog, capturedAt: isoTime(row.effective_captured_at), receivedAt: isoTime(row.received_at) };
 }

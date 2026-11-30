@@ -1,8 +1,13 @@
 import { withGuildDatabase } from "../../Data/database.js";
+import { effectiveCaptureTimeSql } from "../captureTime.js";
 import { encodeTelemetryJson, parseTelemetryJson } from "./telemetryJson.js";
 
 const RAW_RECORDS_PER_STREAM = 20;
 const RAW_RECORDS_GLOBAL = 5000;
+const STORED_CAPTURE_TIME = effectiveCaptureTimeSql(
+  "guildweaver_telemetry_latest_state.captured_at",
+  "guildweaver_telemetry_latest_state.received_at",
+);
 // Recipe books make some states close to a megabyte, so a stream's raw history
 // is also capped by size. The newest record is always kept.
 const RAW_BYTES_PER_STREAM = 2 * 1024 * 1024;
@@ -121,9 +126,9 @@ export function storeLatestTelemetryState({
         envelope_json = excluded.envelope_json,
         payload_json = excluded.payload_json
       WHERE
-        excluded.captured_at > guildweaver_telemetry_latest_state.captured_at OR
+        excluded.captured_at > (${STORED_CAPTURE_TIME}) OR
         (
-          excluded.captured_at = guildweaver_telemetry_latest_state.captured_at AND
+          excluded.captured_at = (${STORED_CAPTURE_TIME}) AND
           excluded.received_at >= guildweaver_telemetry_latest_state.received_at
         )
     `).run(

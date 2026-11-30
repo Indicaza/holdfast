@@ -2,6 +2,7 @@ import { projectPublicGameDataInDatabase } from "../../GameData/publicGameDataPr
 import { withGuildDatabase, withGuildTransaction } from "../../Data/database.js";
 import { projectTelemetryStateInDatabase } from "../ReadModel/readModelWriter.js";
 import { ensureCharacterReadModelCurrent } from "../ReadModel/rebuildReadModel.js";
+import { isPlausibleCaptureTime } from "../captureTime.js";
 import { associateTelemetryRecordCharacter } from "../telemetryCharacterAssociation.js";
 import { recordTelemetry } from "../telemetryRecordRepository.js";
 import { canonicalTelemetryPayload, validateTelemetryDomain } from "./handlerRegistry.js";
@@ -71,6 +72,12 @@ function storeTelemetry({ deviceId, memberId, incoming, domainValidation, receiv
       envelope: persistedEnvelope,
       eventType,
     };
+    // A resent upload keeps its record's first receipt time, so sending a
+    // future-dated one again never makes it newer.
+    const { record } = recordResult;
+    const capturedAt = isPlausibleCaptureTime(record.capturedAt, record.receivedAt)
+      ? persistedEnvelope.capturedAt
+      : record.receivedAt;
     const canonicalPayload = canonicalTelemetryPayload(persistedRecord);
     const latestState = storeLatestTelemetryState({
       memberId,
@@ -83,7 +90,7 @@ function storeTelemetry({ deviceId, memberId, incoming, domainValidation, receiv
       revision: incoming.revision,
       envelopeSchemaVersion: persistedEnvelope.schemaVersion,
       payloadSchemaVersion: incoming.payloadSchemaVersion,
-      capturedAt: persistedEnvelope.capturedAt,
+      capturedAt,
       receivedAt,
       recordId: recordResult.record.id,
       envelope: persistedEnvelope,
@@ -106,7 +113,7 @@ function storeTelemetry({ deviceId, memberId, incoming, domainValidation, receiv
       rawCharacterId,
       eventType,
       payload: canonicalPayload,
-      capturedAt: persistedEnvelope.capturedAt,
+      capturedAt,
       receivedAt,
       recordId: recordResult.record.id,
       revision: incoming.revision,

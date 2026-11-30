@@ -4,6 +4,7 @@
 // Runs once per READ_MODEL_VERSION (and on demand), inside one transaction.
 
 import { guildDatabaseFile, withGuildTransaction } from "../../Data/database.js";
+import { effectiveCaptureTimeSql, firstSnapshotReceiptSql } from "../captureTime.js";
 import { ensureCharacterSnapshotObservabilitySchema } from "../characterSnapshotRepository.js";
 import { parseTelemetryJson } from "../Telemetry/telemetryJson.js";
 import { sectionsFromCharacterSnapshot } from "./projectors.js";
@@ -15,25 +16,30 @@ import {
   projectTelemetryStateInDatabase,
 } from "./readModelWriter.js";
 
+const snapshotCaptureTimeSql = (snapshots) => effectiveCaptureTimeSql(
+  `${snapshots}.captured_at`,
+  firstSnapshotReceiptSql(`${snapshots}.character_id`, `${snapshots}.captured_at`),
+);
+
 export function rebuildCharacterReadModelInDatabase(db) {
   dropCharacterReadModelTables(db);
   ensureCharacterReadModelSchema(db);
   ensureCharacterSnapshotObservabilitySchema(db);
 
   const snapshots = db.prepare(`
-    SELECT s.character_id, s.id, s.captured_at, s.payload_json, MAX(i.received_at) AS received_at
+    SELECT s.character_id, s.id, ${snapshotCaptureTimeSql("s")} AS effective_captured_at, s.payload_json, MAX(i.received_at) AS received_at
     FROM character_snapshots s
     JOIN characters c ON c.id = s.character_id
     LEFT JOIN character_snapshot_ingests i ON i.snapshot_id = s.id
     WHERE s.id = (
       SELECT latest.id FROM character_snapshots latest
       WHERE latest.character_id = s.character_id
-      ORDER BY latest.captured_at DESC, latest.id DESC LIMIT 1
+      ORDER BY ${snapshotCaptureTimeSql("latest")} DESC, latest.id DESC LIMIT 1
     )
     GROUP BY s.id
   `).all();
   for (const row of snapshots) {
-    const capturedAt = captureTime(row.captured_at);
+    const capturedAt = captureTime(row.effective_captured_at);
     applySectionsInDatabase(db, {
       characterId: row.character_id,
       sections: sectionsFromCharacterSnapshot(parseTelemetryJson(row.payload_json, {})),
