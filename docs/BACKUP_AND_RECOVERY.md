@@ -10,6 +10,10 @@ A pre-migration snapshot is written to `/data/deploy-backups/` **only when the r
 
 Retention keeps the newest `STARTUP_BACKUP_KEEP` (default 2) snapshots that have sidecars. Snapshots from before this policy have no sidecar; they are listed in the startup log (`startup_backups`) but are **never deleted automatically**. Remove them by hand only after a newer verified recovery point exists. A failed cleanup is logged and retried on the next migration; it does not stop startup.
 
+**Index-only migrations take no snapshot.** A migration marked `indexOnly: true` may only add non-unique indexes. The migration runner rolls it back, and startup fails, if it changes rows, tables or existing indexes. The snapshot is skipped only when **every** pending migration is marked and no data conversion is pending. This also skips the snapshot's `quick_check` and free-space check.
+
+**Expect downtime for any other migration.** Render stops the old release before starting the new one, and the copy and check take about 6 minutes for a 1.7 GB database. While they run, `startup_backup` log lines report the stage (`copying` or `checking`) and elapsed time at least every 30 seconds. Don't cancel a deploy that is still logging these: the next attempt starts the snapshot again. The check runs in a worker thread, so the server still answers health checks. It can't be interrupted: a process told to stop mid-check waits for it to finish, or until Render kills it.
+
 `MIGRATION_BACKUP=skip` lets migrations run without a local snapshot. Use it only when the disk cannot hold a copy **and** a verified off-site backup newer than the last write exists. Unset it right after the deploy.
 
 Telemetry compaction at startup never runs `VACUUM`. Rebuilding the file needs free disk equal to the database and blocks all access while it runs, so returning freed pages to the filesystem is a planned operator task.

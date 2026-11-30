@@ -3,6 +3,7 @@
 export const worldAtlasIndexMigration = {
   version: 31,
   name: "world_atlas_index",
+  indexOnly: true,
   up(db) {
     db.exec(`CREATE INDEX IF NOT EXISTS game_loot_observations_world_idx
       ON game_loot_observations(discipline, id) WHERE instance_id IS NULL`);
