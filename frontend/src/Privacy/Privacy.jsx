@@ -1,17 +1,15 @@
-import { guildFeaturesEnabled } from '../Features/guildFeatures.js'
+import { guildFeaturesEnabled, holdfastOnly } from '../Features/guildFeatures.js'
 import PageShell from '../PageShell/PageShell.jsx'
 
-// The guild-era sections (Holdfast membership, quests, Rep) apply only while
-// guild features are on.
 function GuildSections() {
   return (
     <>
       <h2>Guilds</h2>
       <p>
-        If you join a guild on Guildweaver, its members and leaders can see
+        If you join {holdfastOnly ? 'Holdfast' : 'a guild on Guildweaver'}, its members and leaders can see
         your guild profile (BattleTag if provided, timezone, availability,
-        bio), your rank, Rep, Service Marks, quest assignments and service
-        history. Holdfast membership is verified through Holdfast&apos;s Discord
+        bio), your rank, Reputation, quest assignments and service
+        history, including historical rewards. Holdfast membership is verified through Holdfast&apos;s Discord
         server; if Discord reports that you left, your guild access ends and
         you are hidden from the active roster. Guild leaders and authorized
         editors can manage quests, assignments, rewards and member records.
@@ -73,7 +71,7 @@ function Privacy() {
         </li>
       </ul>
 
-      {guildFeaturesEnabled ? <GuildSections /> : null}
+      {guildFeaturesEnabled || holdfastOnly ? <GuildSections /> : null}
 
       <h2>Stopping and removal</h2>
       <p>

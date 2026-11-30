@@ -21,14 +21,13 @@ function RewardSummary({ reward, objective }) {
   const items = reward?.items || []
   const approval = rewardApprovalStatus(objective)
 
-  if (!rewardHasValue(reward)) {
-    return <span className="quest-modal__no-reward">No reward</span>
+  if (!(Number(reward?.rep) > 0 || items.length)) {
+    return <span className="quest-modal__no-reward">No Rep or item rewards</span>
   }
 
   return (
     <div className="quest-modal__reward-summary">
       {Number(reward.rep) > 0 ? <span><strong>{reward.rep}</strong> Rep</span> : null}
-      {Number(reward.marks) > 0 ? <span><strong>{reward.marks}</strong> Marks</span> : null}
       {items.map((item) => (
         <span key={item.id || `${item.name}-${item.quantity}`}>
           <strong>{item.quantity}×</strong> {item.name}
@@ -223,20 +222,6 @@ function RewardEditor({ objective, limits, onChange }) {
             }
           />
           <small>Guild max {limits?.rep?.max ?? 1000}</small>
-        </label>
-        <label>
-          <span>Marks</span>
-          <input
-            type="number"
-            min="0"
-            max={limits?.marks?.max ?? 1000}
-            step="1"
-            value={reward.marks}
-            onChange={(event) =>
-              changeReward({ ...reward, marks: Number(event.target.value) || 0 })
-            }
-          />
-          <small>Guild max {limits?.marks?.max ?? 1000}</small>
         </label>
       </div>
 

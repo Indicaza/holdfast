@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { apiJson } from '../Api/apiClient.js'
 import { useLiveRefresh } from '../Live/liveUpdatesContext.js'
 import { runAuthenticatedMutation } from '../Auth/authenticatedMutation.js'
+import { signInReturnTo } from '../Auth/returnTo.js'
 import { useSession } from '../Auth/sessionContext.js'
+import { hasGuildPageAccess } from '../Features/guildFeatures.js'
 import Home from '../Home/Home.jsx'
 import MemberAccessModal from '../Members/MemberAccessModal.jsx'
 import PageShell from '../PageShell/PageShell.jsx'
@@ -53,10 +55,9 @@ function questRewardTotals(quest) {
       }
 
       totals.rep += Number(objective.reward?.rep) || 0
-      totals.marks += Number(objective.reward?.marks) || 0
       return totals
     },
-    { rep: 0, marks: 0, pending: 0 },
+    { rep: 0, pending: 0 },
   )
 }
 
@@ -73,7 +74,6 @@ function questSearchText(quest) {
       objective.need,
       objective.priority,
       objective.reward?.rep,
-      objective.reward?.marks,
       ...(objective.reward?.items || []).map((item) => item.name),
       ...(objective.assignments || []).map((assignment) => assignment.name),
     ]),
@@ -123,12 +123,6 @@ function QuestCard({ quest, featured, creatorName, onOpen }) {
             Rep
           </span>
         ) : null}
-        {rewards.marks > 0 ? (
-          <span>
-            <strong>{rewards.marks}</strong>
-            Marks
-          </span>
-        ) : null}
         {rewards.pending > 0 ? (
           <span className="quests-page__pending">
             <strong>{rewards.pending}</strong>
@@ -148,6 +142,7 @@ function QuestCard({ quest, featured, creatorName, onOpen }) {
 
 function Quests() {
   const session = useSession()
+  const canAccessGuild = hasGuildPageAccess(session)
   const guildPath = useGuildHref()
   const initialSearch =
     new URLSearchParams(window.location.search).get('q') || ''
@@ -172,7 +167,7 @@ function Quests() {
 
   const loadData = useCallback(
     async (signal) => {
-      if (!session.authenticated) return
+      if (!canAccessGuild) return
 
       try {
         const requests = [
@@ -201,7 +196,7 @@ function Quests() {
         setStatus('error')
       }
     },
-    [canManage, session.authenticated],
+    [canManage, canAccessGuild],
   )
 
   useEffect(() => {
@@ -234,7 +229,7 @@ function Quests() {
   }, [loadData])
 
   // Quest changes by anyone else arrive as live events.
-  useLiveRefresh(['quests'], () => void loadData(), { enabled: session.authenticated })
+  useLiveRefresh(['quests'], () => void loadData(), { enabled: canAccessGuild })
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -418,12 +413,8 @@ function Quests() {
         (total, award) => total + (Number(award.rep) || 0),
         0,
       )
-      const marks = (result.awards || []).reduce(
-        (total, award) => total + (Number(award.marks) || 0),
-        0,
-      )
       setModalMessage(
-        `Objective complete. Issued ${rep} Rep and ${marks} Marks across ${people} member${people === 1 ? '' : 's'}.`,
+        `Objective complete. Issued ${rep} Rep across ${people} member${people === 1 ? '' : 's'}.`,
       )
       announceChanged()
     } catch (error) {
@@ -569,14 +560,6 @@ function Quests() {
           )
         }
 
-        if (sortBy === 'marks') {
-          return (
-            right.rewards.marks - left.rewards.marks ||
-            Number(right.featured) - Number(left.featured) ||
-            left.index - right.index
-          )
-        }
-
         if (sortBy === 'title') {
           return left.quest.title.localeCompare(right.quest.title)
         }
@@ -611,11 +594,11 @@ function Quests() {
 
   if (session.status === 'loading') return <PageLoading label="Checking your membership…" />
 
-  if (session.status === 'error' || !session.authenticated) {
+  if (!canAccessGuild) {
     return (
       <Home
         overlay={
-          <MemberAccessModal returnTo={guildPath('/quests')} onClose={closeGate} />
+          <MemberAccessModal returnTo={signInReturnTo()} onClose={closeGate} />
         }
       />
     )
@@ -706,7 +689,6 @@ function Quests() {
             >
               <option value="featured">Featured first</option>
               <option value="rep">Most Rep</option>
-              <option value="marks">Most Marks</option>
               <option value="title">Title</option>
             </select>
           </label>

@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { signInReturnTo } from '../../Auth/returnTo.js'
 import { useSession } from '../../Auth/sessionContext.js'
-import { guildFeaturesEnabled, holdfastOnly } from '../../Features/guildFeatures.js'
+import { guildFeaturesEnabled, hasGuildPageAccess, holdfastOnly } from '../../Features/guildFeatures.js'
 import { useGuild } from '../../Guild/guildContext.js'
 import { GuildCrest } from '../../Guilds/GuildCrest.jsx'
+import JoinLink from '../../Join/JoinLink.jsx'
+import { currentReturnTo } from '../../Join/joinDestination.js'
 import { subscribeLocation } from '../../Navigation/navigation.js'
 import NotificationBell from '../../Notifications/NotificationBell.jsx'
 import {
@@ -204,14 +206,19 @@ function Navbar({ variant = 'platform' }) {
   const menuContainerRef = useRef(null)
   const menuButtonRef = useRef(null)
   const pathname = window.location.pathname.replace(/\/+$/, '') || '/'
-  const { status, authenticated, user, guild: memberGuild, signIn, signOut, refresh, hasPermission } = useSession()
+  const session = useSession()
+  const { status, authenticated, user, guild: memberGuild, signIn, signOut, refresh, hasPermission } = session
   const { slug, guild } = useGuild()
   const inGuild = variant === 'guild'
   const holdfastSite = inGuild && holdfastOnly
-  const links = holdfastSite ? holdfastNavigationLinks
+  const holdfastMember = holdfastSite && hasGuildPageAccess(session)
+  const showJoin = holdfastSite && status === 'ready' && !holdfastMember
+  const signInDestination = holdfastSite ? currentReturnTo() : signInReturnTo()
+  const links = holdfastSite ? holdfastNavigationLinks(holdfastMember)
     : inGuild ? guildNavigationLinks(slug, authenticated) : primaryNavigationLinks(guildFeaturesEnabled)
   const myGuild = guildFeaturesEnabled && !inGuild && authenticated ? myGuildLink(memberGuild) : null
   const accountLinks = accountMenuLinks(memberGuild, { guildFeatures: guildFeaturesEnabled, admin: hasPermission('site.admin') })
+  if (holdfastMember) accountLinks.unshift({ label: 'My Profile', href: '/holdfast/members/me' })
   useDismiss(menuOpen, setMenuOpen, { containerRef: menuContainerRef, buttonRef: menuButtonRef })
 
   return (
@@ -241,6 +248,7 @@ function Navbar({ variant = 'platform' }) {
                 </a>
               )
             })}
+            {showJoin ? <JoinLink className="navbar__link">Join Holdfast</JoinLink> : null}
             {myGuild ? (
               <a className="navbar__link navbar__link--my-guild" href={myGuild.href}>
                 {myGuild.label} <span aria-hidden="true">→</span>
@@ -259,7 +267,7 @@ function Navbar({ variant = 'platform' }) {
             ) : status === 'error' ? (
               <button className="navbar__sign-in-button" type="button" onClick={refresh}>Retry connection</button>
             ) : !authenticated ? (
-              <button className="navbar__sign-in-button" type="button" onClick={() => signIn(signInReturnTo())}>
+              <button className="navbar__sign-in-button" type="button" onClick={() => signIn(signInDestination)}>
                 {signInNavigationLabel}
               </button>
             ) : (
@@ -300,6 +308,7 @@ function Navbar({ variant = 'platform' }) {
               {link.label}
             </a>
           ))}
+          {showJoin ? <JoinLink className="navbar__mobile-link" onClick={() => setMenuOpen(false)}>Join Holdfast</JoinLink> : null}
           {myGuild ? (
             <a className="navbar__mobile-link" href={myGuild.href} onClick={() => setMenuOpen(false)}>{myGuild.label} →</a>
           ) : null}
@@ -307,7 +316,7 @@ function Navbar({ variant = 'platform' }) {
             <a key={link.href} className="navbar__mobile-link" href={link.href} aria-current={isActiveLink(pathname, link) ? 'page' : undefined} onClick={() => setMenuOpen(false)}>{link.label}</a>
           )) : null}
           {holdfastSite && status === 'ready' && !authenticated ? (
-            <button className="navbar__mobile-link" type="button" onClick={() => signIn(signInReturnTo())}>{signInNavigationLabel}</button>
+            <button className="navbar__mobile-link" type="button" onClick={() => signIn(signInDestination)}>{signInNavigationLabel}</button>
           ) : null}
           {inGuild && !holdfastSite ? (
             <a className="navbar__mobile-link navbar__mobile-link--platform" href="/" onClick={() => setMenuOpen(false)}>← Guildweaver · Find guilds</a>

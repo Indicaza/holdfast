@@ -262,11 +262,8 @@ function App() {
   useEffect(() => interceptLinkClicks(), [])
   const url = new URL(href)
   const requestedPathname = normalizePathname(url.pathname)
-  // While guild features are off, guild pages are hidden and send the
-  // player to the landing page or their dashboard instead.
-  const redirectPathname = guildFeaturesEnabled
-    ? legacyRedirectPathname(requestedPathname)
-    : hiddenGuildPathname(requestedPathname, guildFeaturesMode)
+  const hiddenGuildRedirect = guildFeaturesEnabled ? null : hiddenGuildPathname(requestedPathname, guildFeaturesMode)
+  const redirectPathname = hiddenGuildRedirect || legacyRedirectPathname(requestedPathname, guildFeaturesMode)
   // Signed in, the app is one frame: the site's own pages a player uses open
   // inside the dashboard instead of a second, marketing-style navbar.
   const signedInTarget = signedInHome(requestedPathname, guildFeaturesMode)
@@ -284,9 +281,10 @@ function App() {
   useEffect(() => {
     if (!redirectPathname) return
     const current = new URL(window.location.href)
-    const kept = guildFeaturesEnabled ? `${current.search}${current.hash}` : ''
+    const kept = hiddenGuildRedirect ? '' : `${current.search}${current.hash}`
     window.history.replaceState(null, '', `${redirectPathname}${kept}`)
-  }, [redirectPathname])
+    setHref(window.location.href)
+  }, [redirectPathname, hiddenGuildRedirect])
 
   useEffect(() => {
     if (!signedInPathname || redirectPathname) return

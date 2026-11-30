@@ -1,6 +1,6 @@
 import { useRef } from 'react'
 import { useSession } from '../Auth/sessionContext.js'
-import { holdfastOnly } from '../Features/guildFeatures.js'
+import { hasGuildPageAccess } from '../Features/guildFeatures.js'
 import { GuildCrest } from '../Guilds/GuildCrest.jsx'
 import { useGuild } from '../Guild/guildContext.js'
 import { guildHeroActions, guildHomeContent } from '../Guild/guildHomeContent.js'
@@ -17,7 +17,7 @@ import './Home.css'
 // motto, crest and faction.
 function Home({ overlay = null }) {
   const { slug, guild } = useGuild()
-  const { authenticated, guild: memberGuild } = useSession()
+  const session = useSession()
   const { isOpen: joinOpen, openJoin } = useRecruitment()
   const heroRef = useRef(null)
   const content = guildHomeContent(slug, guild)
@@ -26,7 +26,8 @@ function Home({ overlay = null }) {
     blocked: Boolean(overlay) || joinOpen,
     slides: content.slideSet === 'holdfast' ? heroSlides : defaultHeroSlides,
   })
-  const actions = guildHeroActions({ slug, guild, authenticated, memberSlug: memberGuild?.slug, holdfastOnly })
+  const member = hasGuildPageAccess(session)
+  const actions = guildHeroActions({ slug, guild, authenticated: member, memberSlug: session.guild?.slug })
   const crest = content.holdfast || !guild
     ? null
     : <GuildCrest name={guild.name} accentColor={guild.accentColor} faction={guild.faction} size={72} />
@@ -45,7 +46,7 @@ function Home({ overlay = null }) {
           </section>
 
           <RecruitmentSnapshot content={content.snapshot} />
-          <QuestBoard onJoin={openJoin} />
+          <QuestBoard key={member ? session.user?.id : 'public'} onJoin={openJoin} />
         </main>
 
         <Footer />

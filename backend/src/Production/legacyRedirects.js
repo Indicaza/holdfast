@@ -12,10 +12,12 @@ import { guildFeaturesMode } from "../Features/guildFeatures.js";
 // and every other guild page to the front page. Those redirects are
 // temporary (302), so browsers do not remember them once guilds return.
 
+export const HOLDFAST_SECTION_PATH = /^\/holdfast\/(?:charter|ranks|quests|members(?:\/[^/]+)?)$/;
 const HOLDFAST_SECTIONS = new Set(["quests", "members", "charter", "ranks", "intelligence"]);
 
-export function legacyRedirectPathname(pathname) {
+export function legacyRedirectPathname(pathname, mode = "on") {
   const normalized = pathname.replace(/\/+$/, "") || "/";
+  if (mode === "holdfast" && normalized === "/holdfast") return "/";
   if (normalized === "/guildos" || normalized === "/guilds") return "/";
 
   const guild = normalized.match(/^\/guilds\/([^/]+)$/);
@@ -29,11 +31,15 @@ export function legacyRedirectPathname(pathname) {
 }
 
 // Where a guild page goes while guild features are off, or null when the
-// path is not one of them. Holdfast-only, its join flow (where Discord
-// returns a recruit) stays.
+// path is not one of them. Holdfast-only keeps the selected sections and
+// their legacy paths available.
 export function hiddenGuildPathname(pathname, mode = "off") {
   const normalized = pathname.replace(/\/+$/, "") || "/";
-  if (mode === "holdfast" && normalized === "/join") return null;
+  if (mode === "holdfast" && (
+    normalized === "/join" || normalized === "/holdfast" ||
+    HOLDFAST_SECTION_PATH.test(normalized) ||
+    HOLDFAST_SECTION_PATH.test(legacyRedirectPathname(normalized))
+  )) return null;
   if (["/guildos", "/intelligence", "/holdfast/intelligence"].includes(normalized)) return "/dashboard";
   if (["/guilds", "/register", "/join", "/holdfast"].includes(normalized)) return "/";
   if (/^\/(guilds|holdfast)\/.+/.test(normalized)) return "/";
@@ -48,7 +54,7 @@ export function redirectLegacyPaths(req, res, next) {
 
   const mode = guildFeaturesMode();
   const hidden = mode === "on" ? null : hiddenGuildPathname(req.path, mode);
-  const target = hidden || legacyRedirectPathname(req.path);
+  const target = hidden || legacyRedirectPathname(req.path, mode);
   if (!target) {
     next();
     return;

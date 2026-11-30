@@ -154,39 +154,58 @@ test('with guild features off, guild pages redirect temporarily and guild APIs a
   })
 })
 
-test('Holdfast-only: its homepage is the front page for everyone, and every other guild surface stays off', async () => {
-  for (const [from, to] of Object.entries(HIDDEN_PATHS)) {
-    const expected = from === '/join' ? null : to
-    assert.equal(hiddenGuildPathname(from, 'holdfast'), expected, from)
-    assert.equal(frontendHiddenGuildPathname(from, 'holdfast'), expected, from)
+test('Holdfast-only restores guild routes and keeps membership and multi-guild boundaries', async () => {
+  const served = ['/', '/join?auth=cancelled', '/holdfast/charter', '/holdfast/ranks', '/holdfast/quests', '/holdfast/members', '/holdfast/members/me']
+  const aliases = { '/holdfast': '/', '/quests': '/holdfast/quests', '/members/123': '/holdfast/members/123', '/charter': '/holdfast/charter', '/ranks': '/holdfast/ranks' }
+  const hidden = { '/guilds': '/', '/guilds/iron-vanguard': '/', '/register': '/', '/holdfast/about': '/', '/holdfast/intelligence': '/dashboard' }
+
+  for (const pathname of [...served.filter((path) => !path.includes('?')), '/join', ...Object.keys(aliases)]) {
+    assert.equal(hiddenGuildPathname(pathname, 'holdfast'), null, pathname)
+    assert.equal(frontendHiddenGuildPathname(pathname, 'holdfast'), null, pathname)
   }
 
   await withHttpApp(async ({ request }) => {
-    const html = { Accept: 'text/html' }
-    for (const options of [{ headers: html }, { headers: html, persona: 'member' }]) {
-      const front = await request('/', options)
-      assert.equal(front.status, 200)
-      assert.match(front.text, /<title>Holdfast \| Alliance WoW Forever Guild<\/title>/)
-      assert.match(front.text, /<meta name="guildweaver-guild-features" content="holdfast"/)
+    const headers = { Accept: 'text/html' }
+    for (const pathname of served) {
+      const response = await request(pathname, { headers })
+      assert.equal(response.status, 200, pathname)
+      assert.match(response.text, /<title>Holdfast \| Alliance WoW Forever Guild<\/title>/, pathname)
+      assert.match(response.text, /<meta name="guildweaver-guild-features" content="holdfast"/)
     }
-    // Where Discord returns a recruit, with the outcome in the query.
-    assert.equal((await request('/join?auth=cancelled', { headers: html })).status, 200)
+    assert.equal((await request('/', { headers, persona: 'member' })).status, 200)
     for (const pathname of ['/dashboard', '/dashboard/auctions', '/guildweaver/connect?code=ABCD-EFGH', '/items/2589', '/iron-vanguard']) {
-      const response = await request(pathname, { headers: html })
+      const response = await request(pathname, { headers })
       assert.equal(response.status, 200, pathname)
       assert.match(response.text, /<title>HTTP test frontend<\/title>/, pathname)
     }
-    for (const [from, to] of Object.entries(HIDDEN_PATHS).filter(([pathname]) => pathname !== '/join')) {
+    for (const [from, to] of Object.entries(aliases)) {
+      assert.equal(frontendLegacyRedirectPathname(from, 'holdfast'), to, from)
+      const response = await request(`${from}?q=linen&signupQuest=example`)
+      assert.equal(response.status, 301, from)
+      assert.equal(response.headers.get('location'), `${to}?q=linen&signupQuest=example`, from)
+    }
+    for (const [from, to] of Object.entries(hidden)) {
+      assert.equal(frontendHiddenGuildPathname(from, 'holdfast'), to, from)
       const response = await request(from)
       assert.equal(response.status, 302, from)
       assert.equal(response.headers.get('location'), to, from)
     }
 
     assert.deepEqual((await request('/api/site')).json, { guildFeatures: false, mode: 'holdfast' })
-    for (const route of ['/api/guilds', '/api/guilds/holdfast', '/api/g/holdfast/me']) {
-      assert.equal((await request(route, { persona: 'member' })).status, 404, route)
+    for (const route of ['/api/guilds', '/api/guilds/holdfast', '/api/g/holdfast/me', '/api/g/iron-vanguard/members']) {
+      assert.equal((await request(route, { persona: 'owner' })).status, 404, route)
     }
-    assert.equal((await request('/api/guilds', { method: 'POST', persona: 'member', body: { name: 'Hidden Guild' } })).status, 404)
+    assert.equal((await request('/api/guilds', { method: 'POST', persona: 'owner', body: { name: 'Hidden Guild' } })).status, 404)
+    assert.equal((await request('/api/quests')).status, 200)
+    for (const route of ['/api/quests/member', '/api/guild/members', '/api/guild/members/me', '/api/guild/authority']) {
+      assert.equal((await request(route)).status, 401, route)
+      assert.equal((await request(route, { persona: 'outsider' })).status, 403, route)
+      assert.equal((await request(route, { persona: 'member' })).status, 200, route)
+    }
+    for (const route of ['/api/quests/manage', '/api/admin/audit']) {
+      assert.equal((await request(route, { persona: 'member' })).status, 403, route)
+      assert.equal((await request(route, { persona: 'owner' })).status, 200, route)
+    }
     assert.equal((await request('/api/player/overview')).status, 401)
   }, { env: { GUILDWEAVER_GUILD_FEATURES: 'holdfast' } })
 })

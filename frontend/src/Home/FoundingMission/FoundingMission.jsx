@@ -1,13 +1,15 @@
 import { useSession } from '../../Auth/sessionContext.js'
-import { holdfastOnly } from '../../Features/guildFeatures.js'
+import { hasGuildPageAccess } from '../../Features/guildFeatures.js'
 import { foundingMission } from '../recruitmentContent.js'
 import { foundingMissionAction } from './foundingMissionAction.js'
 import { useGuildHref } from '../../Guild/guildContext.js'
 import './FoundingMission.css'
 
 function FoundingMission({ onJoin }) {
-  const { authenticated, status, refresh } = useSession()
-  const action = foundingMissionAction(authenticated, useGuildHref()('/quests'), { holdfastOnly })
+  const session = useSession()
+  const { status, refresh } = session
+  const member = hasGuildPageAccess(session)
+  const action = foundingMissionAction(member, useGuildHref()('/quests'))
 
   return (
     <section
@@ -28,7 +30,7 @@ function FoundingMission({ onJoin }) {
         <button className="founding-mission__action" type="button" disabled={status === 'loading'} onClick={refresh}>
           {status === 'loading' ? 'Checking session…' : 'Retry connection'}
         </button>
-      ) : authenticated ? (
+      ) : member ? (
         <a className="founding-mission__action" href={action.href}>
           {action.label}
         </a>

@@ -120,7 +120,7 @@ Never commit `.env`, tokens, session secrets, SQLite files, backups, or exported
 Guildweaver currently runs as a solo, personal product: the guild directory, registration, guild pages (including Holdfast's) and notifications are hidden, and old guild URLs redirect to the front page or the dashboard. Their code and data are kept.
 
 - `GUILDWEAVER_GUILD_FEATURES=true` in `backend/.env` turns the guild surfaces back on. The server tells the app through a meta tag it adds to `index.html`, so production needs no rebuild.
-- `GUILDWEAVER_GUILD_FEATURES=holdfast` shows only Holdfast's homepage at `/` (signed in or not) and its `/join` flow. Guild hosting, discovery, registration, their APIs and every guild section page stay off. The Dockerfile sets this for production; an environment variable on the host overrides it.
+- `GUILDWEAVER_GUILD_FEATURES=holdfast` serves Holdfast at `/` for everyone, including recruitment, charter and ranks. Holdfast members also get the roster and quest board. Guild hosting, discovery, registration, their APIs and the guild intelligence workspace stay off. The Dockerfile sets this for production; an environment variable on the host overrides it.
 - The Vite dev server serves its own `index.html`, so set `VITE_GUILD_FEATURES=true` (or `holdfast`) for the frontend as well when working on guild pages locally.
 
 ## Runtime data

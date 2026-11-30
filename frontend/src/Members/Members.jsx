@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import Home from '../Home/Home.jsx'
 import PageShell from '../PageShell/PageShell.jsx'
 import { useSession } from '../Auth/sessionContext.js'
+import { hasGuildPageAccess } from '../Features/guildFeatures.js'
 import { useLiveResource } from '../Live/useLiveResource.js'
 import CharacterLine from '../Intelligence/CharacterLine.jsx'
 import CharacterProfileModal from '../Intelligence/CharacterProfileModal.jsx'
@@ -160,6 +161,7 @@ function DirectorySummary({ members, syncedCount }) {
 
 function Members() {
   const session = useSession()
+  const canAccessGuild = hasGuildPageAccess(session)
   const guildPath = useGuildHref()
   const [searchInput, setSearchInput] = useState('')
   const [query, setQuery] = useState('')
@@ -202,7 +204,7 @@ function Members() {
   const { status: directoryStatus, data } = useLiveResource('/api/guild/members', {
     topics: ['members', 'ranks', 'authority'],
     select: normalizeDirectory,
-    enabled: session.authenticated,
+    enabled: canAccessGuild,
   })
   const directory = data || EMPTY_DIRECTORY
   const status = directoryStatus === 'idle' ? 'ready' : directoryStatus === 'missing' ? 'error' : directoryStatus
@@ -211,7 +213,7 @@ function Members() {
   const { data: intelligence, status: intelligenceStatus } = useLiveResource('/api/intelligence', {
     topics: ['intelligence', 'members'],
     select: normalizeIntelligence,
-    enabled: session.authenticated,
+    enabled: canAccessGuild,
   })
   const synced = useMemo(() => syncedCharacterIndex(intelligence?.characters), [intelligence])
   const charactersReady = intelligenceStatus !== 'loading'
@@ -291,20 +293,7 @@ function Members() {
 
   if (session.status === 'loading') return <PageLoading label="Checking your membership…" />
 
-  if (session.status === 'error') {
-    return (
-      <Home
-        overlay={
-          <MemberAccessModal
-            returnTo={guildPath('/members')}
-            onClose={closeGate}
-          />
-        }
-      />
-    )
-  }
-
-  if (!session.authenticated) {
+  if (!canAccessGuild) {
     return (
       <Home
         overlay={

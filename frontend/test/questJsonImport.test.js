@@ -87,6 +87,8 @@ test('import regenerates IDs and strips AI-owned server/member state', () => {
   assert.equal(imported.createdByMemberId, 'creator-one')
   assert.equal(imported.completed, false)
   assert.equal(objective.completed, false)
+  assert.equal(objective.reward.rep, 100)
+  assert.equal(objective.reward.marks, 0)
   assert.deepEqual(objective.assignments, [])
   assert.deepEqual(objective.rewardApproval, {
     approvedByMemberId: '',
@@ -98,6 +100,7 @@ test('import regenerates IDs and strips AI-owned server/member state', () => {
 
 test('import appends quests and never replaces existing workspace state', () => {
   const current = workspace()
+  current.quests[0].objectives = quest().objectives
   const result = importQuestJson(
     JSON.stringify([quest(), quest({ title: 'Second' })]),
     current,
@@ -105,7 +108,8 @@ test('import appends quests and never replaces existing workspace state', () => 
   )
 
   assert.equal(result.document.quests.length, 3)
-  assert.equal(result.document.quests[0].id, 'existing-quest')
+  assert.deepEqual(result.document.quests[0], current.quests[0])
+  assert.equal(result.document.quests[0].objectives[0].reward.marks, 10)
   assert.equal(result.importedCount, 2)
 })
 
@@ -194,7 +198,7 @@ test('multiple featured quests are rejected', () => {
   )
 })
 
-test('per-objective and per-quest reward caps are enforced locally', () => {
+test('per-objective Reputation caps are enforced locally', () => {
   const tooMuchRep = quest()
   tooMuchRep.objectives[0].reward.rep = 501
 
@@ -204,33 +208,12 @@ test('per-objective and per-quest reward caps are enforced locally', () => {
       error instanceof QuestImportError && /between 0 and 500/.test(error.message),
   )
 
-  const tooManyMarks = quest({
-    objectives: [
-      {
-        title: 'One',
-        priority: 'High',
-        reward: { rep: 0, marks: 40, items: [] },
-      },
-      {
-        title: 'Two',
-        priority: 'High',
-        reward: { rep: 0, marks: 40, items: [] },
-      },
-    ],
-  })
-
-  assert.throws(
-    () => importQuestJson(JSON.stringify(tooManyMarks), workspace()),
-    (error) =>
-      error instanceof QuestImportError && /75 Marks per quest/.test(error.message),
-  )
 })
 
 test('seed prompt reflects live economy limits and caller authority', () => {
   const draftPrompt = buildQuestImportPrompt(workspace().rewardLimits)
   assert.match(draftPrompt, /between 0 and 500/)
-  assert.match(draftPrompt, /between 0 and 50 per objective/)
-  assert.match(draftPrompt, /cannot exceed 75/)
+  assert.doesNotMatch(draftPrompt, /\bmarks\b/i)
   assert.match(draftPrompt, /"draft" only/)
   assert.doesNotMatch(draftPrompt, /featured": true/)
 

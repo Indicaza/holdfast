@@ -58,7 +58,7 @@ test.describe.serial('quest browser regression coverage', () => {
 
     await linen.getByRole('button', { name: 'Complete & award' }).click()
     await expect(
-      page.getByText(/Objective complete\. Issued 100 Rep and 5 Marks across 1 member/),
+      page.getByText(/Objective complete\. Issued 100 Rep across 1 member/),
     ).toBeVisible()
     await expect(linen.getByText('Complete', { exact: true })).toBeVisible()
 

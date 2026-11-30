@@ -23,11 +23,11 @@ function QuestEconomyModal({
     [limits, policy, workspace.rewardLimits, workspace.rewardPolicy],
   )
 
-  function updateRange(currency, key, value) {
+  function updateRepLimit(key, value) {
     setLimits((current) => ({
       ...current,
-      [currency]: {
-        ...current[currency],
+      rep: {
+        ...current.rep,
         [key]: Math.max(0, Number(value) || 0),
       },
     }))
@@ -37,7 +37,7 @@ function QuestEconomyModal({
     <Modal
       eyebrow="Guild economy"
       title="Reward policy"
-      intro="Guidance can be delegated. Hard Rep and Marks ceilings remain Commander-owned."
+      intro="Guidance can be delegated. Hard Reputation ceilings remain Commander-owned."
       size="wide"
       align="left"
       onClose={busy ? undefined : onClose}
@@ -73,83 +73,33 @@ function QuestEconomyModal({
             They can never grant more authority than the guild economy allows.
           </p>
 
-          <div className="quest-economy__grid">
-            <div className="quest-economy__range">
-              <strong>Rep / objective</strong>
-              <label>
-                <span>Minimum non-zero</span>
-                <input
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={limits.rep.min}
-                  disabled={!canEditLimits || busy}
-                  onChange={(event) =>
-                    updateRange('rep', 'min', event.target.value)
-                  }
-                />
-              </label>
-              <label>
-                <span>Absolute maximum</span>
-                <input
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={limits.rep.max}
-                  disabled={!canEditLimits || busy}
-                  onChange={(event) =>
-                    updateRange('rep', 'max', event.target.value)
-                  }
-                />
-              </label>
-            </div>
-
-            <div className="quest-economy__range">
-              <strong>Marks / objective</strong>
-              <label>
-                <span>Minimum non-zero</span>
-                <input
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={limits.marks.min}
-                  disabled={!canEditLimits || busy}
-                  onChange={(event) =>
-                    updateRange('marks', 'min', event.target.value)
-                  }
-                />
-              </label>
-              <label>
-                <span>Absolute maximum</span>
-                <input
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={limits.marks.max}
-                  disabled={!canEditLimits || busy}
-                  onChange={(event) =>
-                    updateRange('marks', 'max', event.target.value)
-                  }
-                />
-              </label>
-            </div>
-
-            <label className="quest-economy__quest-cap">
-              <span>Marks / quest</span>
+          <div className="quest-economy__range">
+            <strong>Rep / objective</strong>
+            <label>
+              <span>Minimum non-zero</span>
               <input
                 type="number"
                 min="0"
                 step="1"
-                value={limits.marksPerQuestMax}
+                value={limits.rep.min}
                 disabled={!canEditLimits || busy}
                 onChange={(event) =>
-                  setLimits((current) => ({
-                    ...current,
-                    marksPerQuestMax: Math.max(0, Number(event.target.value) || 0),
-                  }))
+                  updateRepLimit('min', event.target.value)
                 }
               />
-              <small>Total proposed Marks across every objective in one quest.</small>
+            </label>
+            <label>
+              <span>Absolute maximum</span>
+              <input
+                type="number"
+                min="0"
+                step="1"
+                value={limits.rep.max}
+                disabled={!canEditLimits || busy}
+                onChange={(event) =>
+                  updateRepLimit('max', event.target.value)
+                }
+              />
             </label>
           </div>
         </section>

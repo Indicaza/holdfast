@@ -105,15 +105,25 @@ test('section links stay lit on their sub-pages; home, the directory and My Over
   assert.equal(isActiveLink('/dashboard/characters', characters), true)
 })
 
-test('Holdfast-only: / is Holdfast whether signed in or not, and only its home and join flow route', () => {
+test('Holdfast-only: / is Holdfast whether signed in or not, and only its own guild pages route', () => {
   const shown = (pathname, mode) => guildRouteFor(matchRoute(pathname), mode)
   assert.deepEqual(shown('/', 'holdfast'), { name: 'guild', slug: 'holdfast', section: 'home' })
   assert.deepEqual(shown('/join', 'holdfast'), { name: 'guild', slug: 'holdfast', section: 'join' })
   assert.equal(signedInHome('/', 'holdfast'), null)
-  for (const pathname of ['/iron-vanguard', '/holdfast/quests', '/register', '/dashboard', '/guildweaver/connect']) {
+  for (const [pathname, section] of [
+    ['/holdfast/charter', 'charter'],
+    ['/holdfast/ranks', 'ranks'],
+    ['/holdfast/quests', 'quests'],
+    ['/holdfast/members', 'members'],
+    ['/holdfast/members/me', 'member'],
+  ]) {
+    assert.equal(shown(pathname, 'holdfast').section, section)
+  }
+  for (const pathname of ['/iron-vanguard', '/iron-vanguard/charter', '/holdfast/about', '/holdfast/intelligence', '/register', '/dashboard', '/guildweaver/connect']) {
     assert.equal(shown(pathname, 'holdfast'), null, pathname)
   }
-  assert.deepEqual(holdfastNavigationLinks, [{ label: 'Home', href: '/', exact: true }])
+  assert.deepEqual(hrefs(holdfastNavigationLinks(false)), ['/', '/holdfast/charter', '/holdfast/ranks'])
+  assert.deepEqual(hrefs(holdfastNavigationLinks(true)), ['/', '/holdfast/quests', '/holdfast/members', '/holdfast/charter', '/holdfast/ranks'])
   assert.deepEqual(matchRoute(guildweaverLink.href), { name: 'dashboard', section: 'overview' })
 })
 

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLiveResource } from '../Live/useLiveResource.js'
 import { useSession } from '../Auth/sessionContext.js'
+import { hasGuildPageAccess } from '../Features/guildFeatures.js'
 import PageShell from '../PageShell/PageShell.jsx'
 import RankInsignia from '../Members/RankInsignia.jsx'
 import PublicJoinCallout from '../PublicJoinCallout/PublicJoinCallout.jsx'
@@ -117,7 +118,7 @@ const billetDefinitions = [
 
 const systemDefinitions = [
   {
-    label: 'Rep',
+    label: 'Reputation',
     description: 'Permanent record of useful guild contribution. It only goes up.',
   },
   {
@@ -127,10 +128,6 @@ const systemDefinitions = [
   {
     label: 'Billet',
     description: 'A current guild job. Jobs rotate as people step forward or take breaks.',
-  },
-  {
-    label: 'Marks',
-    description: 'Spendable rewards used to ask something back from the guild.',
   },
 ]
 
@@ -206,9 +203,7 @@ function authoritySummary(scope) {
   )
 
   if (hasRewardAuthority && scope.rewardLimits) {
-    parts.push(
-      `${scope.rewardLimits.repPerObjective} Rep / ${scope.rewardLimits.marksPerObjective} Marks`,
-    )
+    parts.push(`${scope.rewardLimits.repPerObjective} Rep per objective`)
   }
 
   const grantsMemberManagement = permissions.some((permission) =>
@@ -241,6 +236,7 @@ function interactiveCardProps(editable, onEdit, label) {
 
 function Ranks() {
   const session = useSession()
+  const canAccessGuild = hasGuildPageAccess(session)
   const [editing, setEditing] = useState(null)
   const [creatingBillet, setCreatingBillet] = useState(false)
   const canManageAuthority = session.hasPermission('authority.manage')
@@ -254,17 +250,17 @@ function Ranks() {
   // in place, and this page's own edits apply at once (mutate).
   const authority = useLiveResource('/api/guild/authority', {
     topics: ['members', 'ranks', 'authority'],
-    enabled: session.authenticated,
+    enabled: canAccessGuild,
   })
-  const catalog = authority.data
+  const catalog = canAccessGuild ? authority.data : null
   const catalogStatus = authority.status === 'missing' ? 'error' : authority.status
   const setCatalog = authority.mutate
 
   useEffect(() => {
-    if (session.authenticated) return
+    if (canAccessGuild) return
     setEditing(null)
     setCreatingBillet(false)
-  }, [session.authenticated])
+  }, [canAccessGuild])
 
   const rankScopes = useMemo(
     () =>

@@ -19,7 +19,6 @@
 
 .quest-economy__policy > span,
 .quest-economy__range label > span,
-.quest-economy__quest-cap > span,
 .quest-economy__caps header span {
   color: var(--color-text-muted);
   font-size: var(--font-size-xs);
@@ -29,8 +28,7 @@
 }
 
 .quest-economy__policy textarea,
-.quest-economy__range input,
-.quest-economy__quest-cap input {
+.quest-economy__range input {
   box-sizing: border-box;
   width: 100%;
   min-height: 2.85rem;
@@ -47,15 +45,13 @@
 }
 
 .quest-economy__policy textarea:focus-visible,
-.quest-economy__range input:focus-visible,
-.quest-economy__quest-cap input:focus-visible {
+.quest-economy__range input:focus-visible {
   border-color: var(--color-accent-bright);
   outline: none;
 }
 
 .quest-economy__policy small,
 .quest-economy__range small,
-.quest-economy__quest-cap small,
 .quest-economy__caps > p,
 .quest-economy__actions > span {
   color: var(--color-text-muted);
@@ -98,14 +94,7 @@
   text-transform: uppercase;
 }
 
-.quest-economy__grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-4);
-}
-
-.quest-economy__range,
-.quest-economy__quest-cap {
+.quest-economy__range {
   display: grid;
   align-content: start;
   gap: var(--space-3);
@@ -122,10 +111,6 @@
 .quest-economy__range label {
   display: grid;
   gap: var(--space-2);
-}
-
-.quest-economy__quest-cap {
-  grid-column: 1 / -1;
 }
 
 .quest-economy__actions {
@@ -172,14 +157,6 @@
 }
 
 @media (max-width: 48rem) {
-  .quest-economy__grid {
-    grid-template-columns: 1fr;
-  }
-
-  .quest-economy__quest-cap {
-    grid-column: auto;
-  }
-
   .quest-economy__actions {
     align-items: stretch;
     flex-direction: column;

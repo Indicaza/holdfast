@@ -59,14 +59,24 @@ try {
     await page.getByRole('heading', { name: 'Member sign in', exact: true }).waitFor()
     await page.getByRole('button', { name: 'Sign in with Discord', exact: true }).waitFor()
   } else {
-    // The solo site, or Holdfast's homepage over it: personal data is private, guild pages are hidden.
+    // Keep the personal dashboard private and multi-guild discovery disabled.
     await api('/api/player/overview', 401)
     await api('/api/guilds', 404)
     for (const [route, title] of [['/', frontTitle], ['/download', /Guildweaver Addon/i], ['/privacy', /Privacy/i]]) {
       await rendersPage(route, title)
     }
     await page.goto('/holdfast', { waitUntil: 'domcontentloaded', timeout: 30_000 })
-    assert.equal(new URL(page.url()).pathname, '/', 'Hidden guild pages redirect to the front page')
+    assert.equal(new URL(page.url()).pathname, '/', 'Holdfast home lives at the front page')
+    if (site.mode === 'holdfast') {
+      await rendersPage('/holdfast/charter', /Holdfast Charter/i)
+      await rendersPage('/holdfast/ranks', /Ranks & Roles/i)
+      for (const route of ['/holdfast/quests', '/holdfast/members']) {
+        await page.goto(route)
+        await page.getByRole('dialog', { name: 'Member sign in' }).waitFor()
+      }
+      await api('/api/quests/member', 401)
+      await api('/api/guild/members', 401)
+    }
     await page.goto('/dashboard')
     await page.getByRole('heading', { name: 'Your dashboard', exact: true }).waitFor()
     await page.locator('main').getByRole('button', { name: 'Sign in with Discord', exact: true }).waitFor()

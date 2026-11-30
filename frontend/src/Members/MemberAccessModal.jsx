@@ -3,7 +3,7 @@ import Modal from '../Modal/Modal.jsx'
 import { useSession } from '../Auth/sessionContext.js'
 import './MemberAccessModal.css'
 
-function copyFor(status, authCode) {
+function copyFor(status, authCode, signedIn) {
   if (status === 'loading') {
     return {
       eyebrow: 'Holdfast',
@@ -19,6 +19,15 @@ function copyFor(status, authCode) {
       title: 'Connection problem',
       intro: 'Holdfast could not verify your member session. Try the connection again.',
       action: 'retry',
+    }
+  }
+
+  if (signedIn) {
+    return {
+      eyebrow: 'Holdfast',
+      title: 'Holdfast membership required',
+      intro: 'Join Holdfast with Discord to access the roster and quest board.',
+      action: null,
     }
   }
 
@@ -51,7 +60,7 @@ function copyFor(status, authCode) {
 function MemberAccessModal({ returnTo, onClose }) {
   const session = useSession()
   const authCode = new URLSearchParams(window.location.search).get('auth')
-  const copy = copyFor(session.status, authCode)
+  const copy = copyFor(session.status, authCode, session.authenticated)
 
   return (
     <Modal
@@ -76,7 +85,7 @@ function MemberAccessModal({ returnTo, onClose }) {
             >
               Retry
             </button>
-          ) : (
+          ) : copy.action === 'signin' ? (
             <button
               className="member-access__primary"
               type="button"
@@ -84,7 +93,7 @@ function MemberAccessModal({ returnTo, onClose }) {
             >
               Sign in with Discord
             </button>
-          )}
+          ) : null}
 
           <button
             className="member-access__secondary"

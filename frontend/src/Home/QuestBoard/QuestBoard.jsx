@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { apiJson } from '../../Api/apiClient.js'
 import { useSession } from '../../Auth/sessionContext.js'
-import { holdfastOnly } from '../../Features/guildFeatures.js'
+import { hasGuildPageAccess } from '../../Features/guildFeatures.js'
 import { useQuestSignup } from '../../Quests/QuestSignupFlow.jsx'
 import FoundingMission from '../FoundingMission/FoundingMission.jsx'
 import './QuestBoard.css'
@@ -134,7 +134,7 @@ function Reward({ reward, approval }) {
   const pending = approval?.status === 'pending'
   const approved = approval?.status === 'approved'
 
-  if (!reward || (!reward.rep && !reward.marks && !items.length)) {
+  if (!reward || (!reward.rep && !items.length)) {
     return null
   }
 
@@ -146,7 +146,6 @@ function Reward({ reward, approval }) {
     }>
       <div className="quest-board__reward-values">
         {reward.rep > 0 ? <span><strong>{reward.rep}</strong> Rep</span> : null}
-        {reward.marks > 0 ? <span><strong>{reward.marks}</strong> Marks</span> : null}
         {visibleItems.map((item) => (
           <span
             key={`${item.name}-${item.quantity}`}
@@ -189,6 +188,7 @@ function Reward({ reward, approval }) {
 
 function QuestBoard({ onJoin }) {
   const session = useSession()
+  const member = hasGuildPageAccess(session)
   const guildPath = useGuildHref()
   const [catalog, setCatalog] = useState(EMPTY_CATALOG)
   const [loaded, setLoaded] = useState(false)
@@ -207,7 +207,7 @@ function QuestBoard({ onJoin }) {
     async function loadCatalog() {
       try {
         const result = await apiJson(
-          session.authenticated ? '/api/quests/member' : '/api/quests',
+          member ? '/api/quests/member' : '/api/quests',
         )
         applyCatalog(result)
       } catch {
@@ -236,7 +236,7 @@ function QuestBoard({ onJoin }) {
       window.removeEventListener(QUESTS_CHANGED_KEY, loadCatalog)
       document.removeEventListener('visibilitychange', handleVisibilityChange)
     }
-  }, [session.authenticated, session.status])
+  }, [member, session.status])
 
   const featuredQuest = useMemo(() => {
     if (!catalog.focusedQuestId) return null
@@ -274,7 +274,7 @@ function QuestBoard({ onJoin }) {
             <strong>{completedObjectives}/{objectiveCount}</strong>
             <small>objectives complete</small>
           </div>
-          {session.authenticated && !holdfastOnly ? (
+          {member ? (
             <a className="quest-board__all-link" href={guildPath('/quests')}>
               View all quests
               <span aria-hidden="true">→</span>

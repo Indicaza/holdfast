@@ -125,7 +125,7 @@ function QuestJsonImportModal({
               </button>
             </div>
             <p>
-              The prompt includes the live Rep and Marks limits plus your current
+              The prompt includes the live Reputation limits plus your current
               publish authority. Add your quest description where it tells you to.
             </p>
             <details className="quest-import__prompt-preview">
