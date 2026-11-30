@@ -11,9 +11,33 @@ The first dataset journey is `/items` → item → observed sources → crafting
 | `/api/game-data/v1/items?build=70338&locale=en_US&q=linen` | Search names or an exact item ID |
 | `/api/game-data/v1/items/2589?build=70338&locale=en_US` | Base definition, sources, recipes, and approximate map cells |
 
-`build` and `locale` are required on item endpoints. Canonical locales look like `en_US`; `und` means language unknown. Search is case-insensitive, treats SQL wildcard characters literally, and accepts up to 100 characters. Results sort by item ID; `after` is the exclusive ID cursor and `nextAfter` is null at the end. Default page size is 40; `limit` is 1–100. Item pages cap sources and each recipe relationship at 50, with explicit truncation flags, and map cells at 100. Missing items return 404; invalid queries return 400. JSON responses use ETags and 60-second public cache headers. The API has a 120-request/minute/IP limiter and no public mutation routes.
+`build` and `locale` are required on item endpoints. Canonical locales look like `en_US`; `und` means language unknown. Search is case-insensitive, treats SQL wildcard characters literally, and accepts up to 100 characters. Results sort by item ID; `after` is the exclusive ID cursor and `nextAfter` is null at the end. Default page size is 40; `limit` is 1–100. Item pages cap sources and each recipe relationship at 50, with explicit truncation flags, and map cells at 100. Missing items return 404; invalid queries return 400. JSON responses use ETags and 60-second public cache headers. The API has a 120-request/minute/IP limiter (icons have their own, 600) and no public mutation routes.
 
 This API is usable by a future read-only chat integration without exposing a player profile. Public pages are client-rendered; providing a JSON endpoint does not automatically register a ChatGPT tool or guarantee crawler indexing.
+
+## Dungeon Atlas
+
+| Endpoint | Purpose |
+| --- | --- |
+| `/api/game-data/v1/dungeons` | Every dungeon, raid and wing (`dungeons`, `atlasDungeons`, `atlasWings`; `degraded` names a missing layer) |
+| `/api/game-data/v1/dungeons/{id}` | One dungeon: bosses, abilities, maps, loot, quests and published editorial content |
+| `/api/game-data/v1/dungeons/{id}/quests?include=default\|all` | The dungeon's quest catalog |
+
+`{id}` is an instance ID (`36`), a dungeon key (`deadmines`) or a wing key (`scarlet-monastery:library`). Responses have the shapes of [the atlas contract](dungeon-atlas-contract.md), so one interface draws both. Differences from the signed-in responses:
+
+- Item facts come only from `public_game_items` and the checked-in reference loot. The Auction House item index is never used: reading it writes to it, and its tooltips can come from one player's client.
+- `dungeon_runs` is not read, so `difficulties` is `{}` and it adds no boss names. `changes` is `[]`.
+- Evidence has only `provenance`, `status`, `evidenceCount`, `firstBuild` and `lastBuild`: no times. Measured drop rates (`observedLoot`) are left out; the checked-in reference rates are included.
+- `wishlisted`, editors' verification notes, publish times and drafts are left out. Readiness, plans, runs and wishlists have no public route.
+- At most 200 sources and 200 items per source come from the observed catalog; `truncated` says when there were more. The checked-in atlas itself is not cut.
+
+An undeclared, repeated or invalid input (including `character`) answers 400, an unknown dungeon 404, a failure 500 without details. Errors are `no-store`.
+
+### Adding another public resource
+
+1. Server: declare routes with `publicRead` (`backend/src/PublicApi/publicApi.js`), with a parser for every input. `read` gets only the parsed inputs, never the request, so an answer cannot depend on the session. Read public sources, and name each returned field with `pick`. Mount the router under `/api/game-data/v1`. `backend/src/Atlas/publicAtlas.js` is the example; lists that grow also need a cursor and limit, as `/items` has.
+2. Browser: in the tool's data hooks, use the public URL when `usePublicData()` (`frontend/src/Api/publicData.js`) is true, and send nothing for personal data. Item icons switch on their own. Then mount the tool in `GuestSection` (`frontend/src/Player/PlayerDashboard.jsx`).
+3. Tests: seed private data, then check that none of it is in the answer, reads write nothing, every session gets the same answer, and the private routes still answer 401 (`backend/test/publicAtlas.test.js`).
 
 ## Evidence contract
 

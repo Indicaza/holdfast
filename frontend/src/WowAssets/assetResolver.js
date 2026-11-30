@@ -9,21 +9,22 @@ function configuredTemplate() {
   return typeof runtime === 'string' && runtime ? runtime : typeof build === 'string' ? build : ''
 }
 
-function sameOriginMedia(fileDataId) {
+// publicData: the icon route that needs no session (Api/publicData.js).
+function sameOriginMedia(fileDataId, publicData = false) {
   const id = positiveInteger(fileDataId)
-  return id ? `/api/intelligence/media/icon/${id}` : null
+  return id ? `${publicData ? '/api/game-data/v1/icons' : '/api/intelligence/media/icon'}/${id}` : null
 }
 
 export function resolveWowFileAsset(fileDataId) {
   return sameOriginMedia(fileDataId)
 }
 
-export function resolveWowIconAsset({ iconFileId, itemId, spellId, recipeId, size = 64 } = {}) {
+export function resolveWowIconAsset({ iconFileId, itemId, spellId, recipeId, size = 64, publicData = false } = {}) {
   const normalizedIconFileId = positiveInteger(iconFileId)
   const template = configuredTemplate()
 
   if (!template) {
-    return sameOriginMedia(normalizedIconFileId)
+    return sameOriginMedia(normalizedIconFileId, publicData)
   }
 
   const id = normalizedIconFileId || positiveInteger(itemId) || positiveInteger(spellId) || positiveInteger(recipeId)
@@ -63,6 +64,6 @@ export function wowAssetDescriptor(input = {}) {
     itemId,
     spellId,
     recipeId,
-    src: resolveWowIconAsset({ iconFileId, itemId, spellId, recipeId, size: input.size }),
+    src: resolveWowIconAsset({ iconFileId, itemId, spellId, recipeId, size: input.size, publicData: input.publicData }),
   }
 }

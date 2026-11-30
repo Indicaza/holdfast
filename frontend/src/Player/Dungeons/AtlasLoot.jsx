@@ -5,6 +5,7 @@ import { GameTooltipCard, GameTooltipHover } from '../../Intelligence/GameToolti
 import { placeFloating } from '../../WowAssets/floatingPlacement.js'
 import { WowIcon } from '../../WowAssets/WowIcon.jsx'
 import BossPortrait from './BossPortrait.jsx'
+import { usePublicData } from '../../Api/publicData.js'
 import { acquisitionCopy, confidenceCopy, evidenceText } from '../lootModel.js'
 import { Icon } from '../ui.jsx'
 import { UNVERIFIED_LABEL, itemFacts, observedRateText, referenceRateText, referenceTooltip, revealSource, sourceAnchor } from './atlasModel.js'
@@ -63,13 +64,14 @@ const SOURCE_KIND_WORD = { boss: 'boss', rare: 'rare', trash: 'trash', shared: '
 
 // The wishlist button for one item: add, remove, or acquired.
 function WishButton({ row, wish, character, busyKey, onToggle }) {
+  const guest = usePublicData()
   const { item } = row
   const wanted = Boolean(wish && wish.state !== 'acquired')
   if (wish?.state === 'acquired') return <span className="gw-tag gw-tag--ok"><Icon name="check" size={12} /> {acquisitionCopy(wish).label}</span>
   const label = `${wanted ? 'Remove' : 'Add'} ${item.name} ${wanted ? 'from' : 'to'} ${character ? `${character.name}'s` : 'the'} wishlist`
   return (
     <button type="button" className={`gw-btn gw-btn--sm gw-loot-row__toggle${wanted ? ' is-on' : ''}`} aria-pressed={wanted} disabled={(Boolean(busyKey) && busyKey === item.itemKey) || !character}
-      title={character ? undefined : 'Choose a character to keep a wishlist'} aria-label={label} onClick={() => onToggle(item, wanted, row)}>
+      title={character ? undefined : guest ? 'Sign in to keep a wishlist' : 'Choose a character to keep a wishlist'} aria-label={label} onClick={() => onToggle(item, wanted, row)}>
       <Icon name={wanted ? 'check' : 'plus'} size={14} /> {wanted ? 'On wishlist' : 'Add to wishlist'}
     </button>
   )

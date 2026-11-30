@@ -25,6 +25,7 @@ import {
   wishlistTargets,
 } from './atlasModel.js'
 import PlanMyGear from './PlanMyGear.jsx'
+import { usePublicData } from '../../Api/publicData.js'
 import { useDungeonDetails, useDungeonList, useDungeonRuns, useWishlist } from './useAtlasData.js'
 
 // How many dungeons' details the cards load to count usable gear.
@@ -97,6 +98,7 @@ function DungeonCard({ card, character, href, gear = null, history, historyKnown
 }
 
 function Filters({ filters, options, characters, character, onChange, onCharacter, recommendedCount = 0 }) {
+  const guest = usePublicData()
   const set = (key) => (event) => onChange({ ...filters, [key]: event.target.type === 'checkbox' ? (event.target.checked ? '1' : '') : event.target.value })
   // The search box keeps its own text while typing; the URL follows.
   const [text, setText] = useState(filters.find)
@@ -120,7 +122,7 @@ function Filters({ filters, options, characters, character, onChange, onCharacte
       <label className="gw-filter">
         <span>Character</span>
         <select value={character?.id || ''} disabled={!characters.length} onChange={(event) => onCharacter(event.target.value)}>
-          {characters.length ? null : <option value="">No character synced</option>}
+          {characters.length ? null : <option value="">{guest ? 'Sign in to choose' : 'No character synced'}</option>}
           {characters.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}{entry.level ? ` · ${entry.level}` : ''}</option>)}
         </select>
       </label>

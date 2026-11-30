@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 
+import { usePublicData } from '../../Api/publicData.js'
 import { relativeTime } from '../playerModel.js'
 import { Icon } from '../ui.jsx'
 import {
@@ -423,6 +424,7 @@ const LOOT_KINDS = [['', 'All loot'], ['observed', 'Seen by Guildweaver'], ['ref
 
 // Loot, by source, with the character's gear and wishlist in the bar.
 export function LootSection({ groups, items, character, atlas, lootProps, selectedBossKey = '', focus = '', onFocused, wishCount = 0, planner = null, planning = false, onPlan = null }) {
+  const guest = usePublicData()
   const [kind, setKind] = useState('')
   const [usable, setUsable] = useState(false)
   const [wantedOnly, setWantedOnly] = useState(false)
@@ -453,7 +455,7 @@ export function LootSection({ groups, items, character, atlas, lootProps, select
         ) : null}
       </div>
       {planner}
-      {!character ? <p className="gw-muted">Choose a character to keep a wishlist.</p> : null}
+      {!character ? <p className="gw-muted">{guest ? 'Sign in' : 'Choose a character'} to keep a wishlist.</p> : null}
       {!all.length ? <p className="gw-muted">No loot recorded here yet.</p> : !matching ? <p className="gw-muted">No loot matches.</p> : (
         <SourceGroups groups={groups} filter={filter} lootProps={lootProps} onSource={lootProps.onSource} activeSourceKey={selectedBossKey ? `boss:${selectedBossKey}` : ''} />
       )}
@@ -476,13 +478,14 @@ export function LootSection({ groups, items, character, atlas, lootProps, select
 // as in the add-on), then the quest facts and rewards on demand. Without a
 // plan (no quest list for this dungeon) the readiness groups stand in.
 export function QuestsSection({ atlas, character, readiness, plan, lootProps }) {
+  const guest = usePublicData()
   const details = <QuestList quests={atlas.quests} rewardProps={lootProps} />
   return (
     <div className="gw-atlas-section gw-atlas-quests-section">
       <EditorialNotes editorial={atlas.editorial} lists={['preparation']} />
       {character ? (
         <QuestPlan resource={plan} character={character} readiness={readiness} fallback={<QuestReadiness resource={readiness} character={character} />} />
-      ) : atlas.quests.length ? <p className="gw-muted">Choose a character to get a preparation checklist from its synced quests.</p> : null}
+      ) : atlas.quests.length ? <p className="gw-muted">{guest ? 'Sign in to get a preparation checklist from your character\'s synced quests.' : 'Choose a character to get a preparation checklist from its synced quests.'}</p> : null}
       {atlas.wing && atlas.quests.length ? <p className="gw-muted">These are the whole dungeon's quests: no source ties a quest to one wing.</p> : null}
       {character && atlas.quests.length ? (
         <details className="gw-atlas-rgroup" data-group="details">

@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
+import { usePublicData } from '../Api/publicData.js'
 import { wowAssetDescriptor } from './assetResolver.js'
 import { placeFloating } from './floatingPlacement.js'
 import './WowIcon.css'
@@ -43,7 +44,8 @@ export function WowIcon({
   quality = null,
   className = '',
 }) {
-  const descriptor = wowAssetDescriptor({ iconFileId, itemId, spellId, recipeId, size })
+  const publicData = usePublicData()
+  const descriptor = wowAssetDescriptor({ iconFileId, itemId, spellId, recipeId, size, publicData })
   // Every source for this icon, tried in order: the image URL the data gave,
   // then the website's own icon route (stored copy, Blizzard's item image or
   // media search). Each is tried once; then the game's question mark.

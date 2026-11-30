@@ -16,6 +16,8 @@ import {
   unknownReason,
 } from './atlasModel.js'
 import { LootList, UnverifiedBadge } from './AtlasLoot.jsx'
+import { usePublicData } from '../../Api/publicData.js'
+import GuestPrompt from '../GuestPrompt.jsx'
 import { useDungeonRuns } from './useAtlasData.js'
 
 // Tank / Healer / Damage (or every role): orders the quick guides.
@@ -107,9 +109,11 @@ export function Runs({ entry, character, server, compact = false }) {
   // Runs carry the game's instance name; a wing's own name is the label.
   const name = entry?.instanceName || entry?.name || ''
   const label = entry?.name || name
+  const guest = usePublicData()
   const { status, data } = useDungeonRuns({ server, dungeon: name, character: character?.id || '' })
   const runs = useMemo(() => runsForEntry(data?.runs || [], entry), [data, entry])
   const summary = useMemo(() => runHistory(runs).get(isWingEntry(entry) ? entry : { name }), [runs, name, entry])
+  if (guest) return <GuestPrompt title="Your runs" icon="dungeon">Sign in to see your times, deaths and loot here.</GuestPrompt>
   if (status === 'loading') return <SkeletonRows rows={3} label="Loading your runs" />
   if (status === 'error' || status === 'missing') return <ErrorState>Your runs could not be loaded.</ErrorState>
   const all = dungeonHref({ filters: { dungeon: name, character: character?.id || '' }, server })

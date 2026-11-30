@@ -68,8 +68,8 @@ try {
     await page.goto('/holdfast', { waitUntil: 'domcontentloaded', timeout: 30_000 })
     assert.equal(new URL(page.url()).pathname, '/', 'Hidden guild pages redirect to the front page')
     await page.goto('/dashboard')
-    await page.getByRole('heading', { name: 'Dungeon Atlas', exact: true }).waitFor()
-    await page.locator('main').getByRole('button', { name: 'Sign in with Discord', exact: true }).waitFor()
+    await page.getByText(/\d+ of \d+ dungeons/).waitFor()
+    await page.locator('header').getByRole('button', { name: 'Sign in with Discord', exact: true }).waitFor()
   }
   assert.deepEqual(errors, [], 'Production browser errors')
   console.log(`Production smoke passed; release ${live.release || 'unreported'}, backups ${ready.offsiteBackup?.enabled ? 'verified' : 'disabled'}, storage ${ready.storage?.status || 'unreported'}.`)
