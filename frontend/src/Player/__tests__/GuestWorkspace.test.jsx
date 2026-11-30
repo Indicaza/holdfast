@@ -25,7 +25,7 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
-test.each([...DASHBOARD_VIEWS.map((view) => view.id).filter((id) => !['overview', 'dungeons'].includes(id)), 'map'])('a guest on %s sees the workspace and requests nothing', async (section) => {
+test.each(DASHBOARD_VIEWS.map((view) => view.id).filter((id) => !['overview', 'dungeons'].includes(id)))('a guest on %s sees the workspace and requests nothing', async (section) => {
   open(`/dashboard/${section}?character=someone&run=1&open=36`, section)
   expect(screen.getByRole('navigation', { name: 'Dashboard workspaces' })).toBeTruthy()
   expect(within(screen.getByRole('main')).getByRole('button', { name: 'Sign in with Discord' })).toBeTruthy()

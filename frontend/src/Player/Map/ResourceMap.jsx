@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import { apiJson } from '../../Api/apiClient.js'
+import { usePublicData } from '../../Api/publicData.js'
 import { disciplineLabel, formatCount } from '../../Intelligence/Farming/farmingModel.js'
 import { useLiveRefresh } from '../../Live/liveUpdatesContext.js'
 import WowIcon from '../../WowAssets/WowIcon.jsx'
@@ -20,21 +21,22 @@ function prefersReducedMotion() {
   return Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
 }
 
-function useMapData(url) {
+function useMapData(url, publicData) {
   const [state, setState] = useState({ status: 'loading', data: null, url })
   const [version, setVersion] = useState(0)
-  useLiveRefresh(MAP_TOPICS, () => setVersion((value) => value + 1), { debounceMs: 1500 })
+  useLiveRefresh(MAP_TOPICS, () => setVersion((value) => value + 1), { debounceMs: 1500, enabled: !publicData })
   useEffect(() => {
     const controller = new AbortController()
     apiJson(url, { signal: controller.signal })
       .then((data) => { if (!controller.signal.aborted) setState({ status: 'ready', data, url }) })
       .catch((error) => {
         if (controller.signal.aborted || error?.name === 'AbortError') return
-        setState((current) => ({ ...current, status: 'error' }))
+        setState((current) => ({ ...current, status: 'error', url, ...(publicData ? { data: null } : {}) }))
       })
     return () => controller.abort()
-  }, [url, version])
+  }, [url, version, publicData])
   const retry = useCallback(() => setVersion((value) => value + 1), [])
+  if (publicData && state.url !== url) return { status: 'loading', data: null, retry }
   return { ...state, status: state.url === url || state.status === 'error' ? state.status : 'loading', retry }
 }
 
@@ -270,7 +272,7 @@ function SourceIcon({ source, size = 18 }) {
 
 const Legend = memo(function Legend({
   mode, onMode, groups, colors, hidden, onToggle, onSolo, onGroup, onAll, onDetails, query, onQuery,
-  totalSources, shownSources, spots, spotZone, onSpot, sourcesByKey, unplaced, variant, art, entranceLayer = null,
+  totalSources, shownSources, spots, spotZone, onSpot, sourcesByKey, unplaced, variant, art, entranceLayer = null, publicData,
 }) {
   if (mode === 'hidden') return null
   // The folded sidebar: one icon per resource, each a toggle.
@@ -341,10 +343,10 @@ const Legend = memo(function Legend({
         </div>
       ) : null}
 
-      {expanded && totalSources > 6 ? (
+      {expanded && (publicData || totalSources > 6) ? (
         <label className="gw-rmap__legend-search">
           <Icon name="search" size={14} />
-          <input type="search" value={query} onChange={(event) => onQuery(event.target.value)} placeholder="Filter resources" aria-label="Filter resources" />
+          <input type="search" value={query} onChange={(event) => onQuery(event.target.value)} maxLength={publicData ? 100 : undefined} placeholder={publicData ? 'Find a resource or drop' : 'Filter resources'} aria-label={publicData ? 'Find a resource or drop' : 'Filter resources'} />
         </label>
       ) : null}
 
@@ -444,6 +446,8 @@ export default function ResourceMap({
   entranceLayer = null,
   openRequest = null,
   onDetailsChange,
+  initialQuery = '',
+  onSearchChange,
   // Extra clickable pins over the map (the Dungeon Entrances layer):
   // [{ key, label, world: { x, y }, kind }]. They never start a drag.
   pins = [],
@@ -453,8 +457,21 @@ export default function ResourceMap({
   const item = filter.item || ''
   const sourceList = filter.sources || []
   const sourceKey = sourceList.join(',')
-  const url = useMemo(() => mapUrl({ discipline, item, sources: sourceKey ? sourceKey.split(',') : [] }), [discipline, item, sourceKey])
-  const { status, data, retry } = useMapData(url)
+  const publicData = usePublicData()
+  const [query, setQuery] = useState(initialQuery)
+  const [search, setSearch] = useState(initialQuery.trim())
+  useEffect(() => { setQuery(initialQuery) }, [initialQuery])
+  useEffect(() => {
+    if (!publicData) return undefined
+    const timer = window.setTimeout(() => setSearch(query.trim()), 250)
+    return () => window.clearTimeout(timer)
+  }, [publicData, query])
+  const changeQuery = useCallback((value) => {
+    setQuery(value)
+    onSearchChange?.(value)
+  }, [onSearchChange])
+  const url = useMemo(() => mapUrl({ discipline, item, sources: sourceKey ? sourceKey.split(',') : [] }, { publicData, search }), [discipline, item, sourceKey, publicData, search])
+  const { status, data, retry } = useMapData(url, publicData)
 
   const rootRef = useRef(null)
   const layersRef = useRef(null)
@@ -519,7 +536,6 @@ export default function ResourceMap({
       document.removeEventListener('keydown', onEscape)
     }
   }, [legend, variant])
-  const [query, setQuery] = useState('')
   const [display, setDisplay] = useState('heat')
   const [hover, setHover] = useState(null)
   const [pinned, setPinned] = useState(null)
@@ -539,7 +555,7 @@ export default function ResourceMap({
   const maxObservations = useMemo(() => placed.reduce((max, point) => Math.max(max, point.observations), 1), [placed])
   const totals = useMemo(() => zoneTotals(placed), [placed])
   const maxZone = totals[0]?.observations || 1
-  const groups = useMemo(() => legendGroups(sources, query), [sources, query])
+  const groups = useMemo(() => legendGroups(sources, publicData ? '' : query), [sources, query, publicData])
   const atlas = getAtlas()
 
   const level = zoomLevel(view.k)
@@ -712,7 +728,12 @@ export default function ResourceMap({
   }, [openRequest, status])
 
   const detailsKey = details?.sourceKey || null
-  useEffect(() => { onDetailsChange?.(detailsKey) }, [detailsKey, onDetailsChange])
+  const lastDetailsKey = useRef(null)
+  useEffect(() => {
+    if (lastDetailsKey.current === detailsKey) return
+    lastDetailsKey.current = detailsKey
+    onDetailsChange?.(detailsKey)
+  }, [detailsKey, onDetailsChange])
 
   // ------------------------------------------------------------ Drawing
   const highlight = details?.spot || pinned || hover
@@ -1026,7 +1047,8 @@ export default function ResourceMap({
       onAll={setAll}
       onDetails={openDetails}
       query={query}
-      onQuery={setQuery}
+      onQuery={changeQuery}
+      publicData={publicData}
       totalSources={sources.length}
       shownSources={shownSources}
       spots={spots}
@@ -1195,22 +1217,25 @@ export default function ResourceMap({
               <span className="gw-rmap__tip-copy">
                 <strong>{sourcesByKey.get(hover.sourceKey)?.name}</strong>
                 <span>{hover.zone.name} · <code>{formatCoords(hover.x, hover.y)}</code></span>
-                <small>{formatCount(hover.observations)} gather{hover.observations === 1 ? '' : 's'} here · click for details</small>
+                <small>{formatCount(hover.observations)} {publicData ? 'observations' : hover.observations === 1 ? 'gather' : 'gathers'} here · click for details</small>
               </span>
             </div>
           ) : null}
 
           {hint ? <div className="gw-rmap__hint" role="status">Hold ⌘ or Ctrl and scroll to zoom</div> : null}
 
-          {status === 'loading' && !data ? <div className="gw-rmap__state" role="status"><span className="gw-rmap__spinner" />Charting gather spots…</div> : null}
+          {status === 'loading' && !data ? <div className="gw-rmap__state" role="status"><span className="gw-rmap__spinner" />{publicData ? 'Loading public observations…' : 'Charting gather spots…'}</div> : null}
           {status === 'error' ? (
             <div className="gw-rmap__state" role="alert">
               The map could not load.
               <button type="button" className="gw-btn gw-btn--sm" onClick={retry}>Try again</button>
             </div>
           ) : null}
+          {publicData && status === 'ready' && data?.truncated ? (
+            <div className="gw-rmap__state" role="status">Showing the most observed results. Search to narrow the map.</div>
+          ) : null}
           {status === 'ready' && !sources.length ? (
-            <div className="gw-rmap__state" role="status">No gather positions recorded{filter.item || filter.discipline || sourceKey ? ' for this filter' : ''} yet.</div>
+            <div className="gw-rmap__state" role="status">{publicData ? 'No public observations available' : 'No gather positions recorded'}{filter.item || filter.discipline || sourceKey || search ? ' for this filter' : ''} yet.</div>
           ) : null}
         </div>
 
@@ -1231,7 +1256,7 @@ export default function ResourceMap({
               </span>
             ))}
           </nav>
-          {variant === 'full' ? <span className="gw-rmap__scope">Community gathering · All realms</span> : null}
+          {variant === 'full' ? <span className="gw-rmap__scope">{publicData ? 'Community observations · Approximate locations' : 'Community gathering · All realms'}</span> : null}
         </div>
 
         <div className="gw-rmap__controls">

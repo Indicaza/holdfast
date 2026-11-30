@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 
+import { usePublicData } from '../../Api/publicData.js'
 import { SkillRateLine } from '../../Intelligence/Farming/FarmingCharts.jsx'
 import {
   EMPTY_FILTERS,
@@ -53,15 +54,16 @@ function CopyWay({ zone, x, y, copied, onCopy, compact = false }) {
 }
 
 function DropRows({ detail, selected, onSelect }) {
-  const max = rateScale(detail.outputs)
+  const rates = detail.evidence?.dropRatesAvailable !== false
+  const max = rates ? rateScale(detail.outputs) : 0
   return (
     <table className="gw-rmap__drops" aria-label="Drop table">
       <thead>
         <tr>
           <th scope="col">Item</th>
-          <th scope="col">Chance</th>
-          <th scope="col" className="gw-rmap__num">Drops</th>
-          <th scope="col"><span className="visually-hidden">Confidence</span></th>
+          {rates ? <th scope="col">Chance</th> : null}
+          <th scope="col" className="gw-rmap__num">{rates ? 'Drops' : 'Sightings'}</th>
+          {rates ? <th scope="col"><span className="visually-hidden">Confidence</span></th> : null}
         </tr>
       </thead>
       <tbody>
@@ -74,9 +76,9 @@ function DropRows({ detail, selected, onSelect }) {
                   <ItemLabel item={output} size={24} />
                 </button>
               </td>
-              <td><RateBar entry={output} max={max} compact /></td>
+              {rates ? <td><RateBar entry={output} max={max} compact /></td> : null}
               <td className="gw-rmap__num">{formatCount(output.drops)}</td>
-              <td><Confidence confidence={output.confidence} /></td>
+              {rates ? <td><Confidence confidence={output.confidence} /></td> : null}
             </tr>
           )
         })}
@@ -91,6 +93,7 @@ function DropRows({ detail, selected, onSelect }) {
 export default function ResourceDetails({
   source, spot = null, initialItemKey = '', placed, color, shown, onClose, onFlyToZone, onFlyToSpot, onSolo, onToggle,
 }) {
+  const publicData = usePublicData()
   const titleId = useId()
   const panelRef = useRef(null)
   const onCloseRef = useRef(onClose)
@@ -99,7 +102,7 @@ export default function ResourceDetails({
   const [itemKey, setItemKey] = useState(initialItemKey)
   const zoneFilter = scope === 'here' && spot ? spot.zone.name : ''
   const filters = useMemo(() => ({ ...EMPTY_FILTERS, zone: zoneFilter }), [zoneFilter])
-  const [{ status, detail }, retry] = useSourceDetail(source.sourceKey, filters, itemKey)
+  const [{ status, detail }, retry] = useSourceDetail(source.sourceKey, filters, itemKey, scope === 'here' ? spot?.zone.mapId : null)
   const [copied, copy] = useCopy()
 
   const zones = useMemo(() => sourceZones(placed, source.sourceKey), [placed, source.sourceKey])
@@ -143,19 +146,19 @@ export default function ResourceDetails({
   // common chance-based drop instead, unless the reader picked one.
   const autoPicked = useRef(Boolean(initialItemKey))
   useEffect(() => {
-    if (autoPicked.current || !detail?.outputs.length) return
+    if (publicData || autoPicked.current || !detail?.outputs.length) return
     autoPicked.current = true
     const current = detail.outputs.find((output) => output.itemKey === detail.selectedItemKey)
     if (current && current.rate < 0.995) return
     const chance = detail.outputs.filter((output) => output.rate < 0.995).sort((a, b) => b.drops - a.drops)[0]
     if (chance) setItemKey(chance.itemKey)
-  }, [detail])
+  }, [detail, publicData])
 
   const summary = detail?.summary
   const selected = detail?.outputs.find((output) => output.itemKey === (detail.selectedItemKey || itemKey)) || null
   const skillRows = detail?.bySkill || []
   const plotted = skillRows.filter((row) => row.bucket !== 'unknown' && row.observations > 0).length >= 2
-  const noun = observationLabel(source.discipline, 2)
+  const noun = publicData ? 'observations' : observationLabel(source.discipline, 2)
   // The header always speaks for every zone; the drop table can narrow.
   const totalObservations = source.observations || zones.reduce((sum, entry) => sum + entry.observations, 0) || summary?.observations || 0
   const zoneCount = zones.length || source.zones || 0
@@ -173,7 +176,7 @@ export default function ResourceDetails({
               <DisciplineTag discipline={source.discipline} />
               {kind ? <span className="gw-tag">{sourceKindLabel(kind)}</span> : null}
             </div>
-            <h2 id={titleId}>{source.name}</h2>
+            <h2 id={titleId}>{detail?.source?.name || source.name}</h2>
             <p>
               <strong>{formatCount(totalObservations)}</strong> {noun}
               {' · '}<strong>{formatCount(zoneCount)}</strong> zone{zoneCount === 1 ? '' : 's'}
@@ -190,7 +193,7 @@ export default function ResourceDetails({
             <span className="gw-rmap__modal-spot-pin"><Icon name="pin" size={16} /></span>
             <div>
               <strong>{spot.zone.name} <code>{formatCoords(spot.x, spot.y)}</code></strong>
-              <small>{formatCount(spot.observations)} {observationLabel(source.discipline, spot.observations)} at this spot</small>
+              <small>{formatCount(spot.observations)} {publicData ? 'observations around this spot' : `${observationLabel(source.discipline, spot.observations)} at this spot`}</small>
             </div>
             <CopyWay zone={spot.zone} x={spot.x} y={spot.y} copied={copied} onCopy={copy} />
           </div>
@@ -201,25 +204,28 @@ export default function ResourceDetails({
             <header>
               <h3 id={`${titleId}-drops`}>What it drops</h3>
               {spot ? (
-                <div className="gw-rmap__seg" role="group" aria-label="Drop rates from">
+                <div className="gw-rmap__seg" role="group" aria-label="Show drops from">
                   <button type="button" aria-pressed={scope === 'here'} onClick={() => setScope('here')}>{spot.zone.name}</button>
                   <button type="button" aria-pressed={scope === 'all'} onClick={() => setScope('all')}>All zones</button>
                 </div>
               ) : null}
             </header>
-            {status === 'loading' && !detail ? <div className="gw-rmap__modal-loading" role="status"><span className="gw-rmap__spinner" />Loading drop rates…</div> : null}
+            {status === 'loading' && !detail ? <div className="gw-rmap__modal-loading" role="status"><span className="gw-rmap__spinner" />{publicData ? 'Loading observations…' : 'Loading drop rates…'}</div> : null}
             {status === 'error' && !detail ? (
               <div className="gw-rmap__modal-loading" role="alert">
-                Drop rates could not load.
+                {publicData ? 'Observations could not load.' : 'Drop rates could not load.'}
                 <button type="button" className="gw-btn gw-btn--sm" onClick={retry}>Try again</button>
               </div>
             ) : null}
-            {status === 'missing' ? <p className="gw-rmap__modal-empty">No drops recorded for this resource yet.</p> : null}
+            {status === 'missing' ? <p className="gw-rmap__modal-empty">{publicData ? 'No public drops available for this resource yet.' : 'No drops recorded for this resource yet.'}</p> : null}
             {detail ? (
               <div className={status === 'refreshing' ? 'is-refreshing' : undefined}>
                 {detail.outputs.length ? (
                   <DropRows detail={detail} selected={selected?.itemKey} onSelect={setItemKey} />
                 ) : <p className="gw-rmap__modal-empty">Nothing recorded{zoneFilter ? ` in ${zoneFilter}` : ''} yet.</p>}
+                {publicData && selected ? (
+                  <p><a className="gw-link" href={`/map?item=item:${selected.itemId}`}>Show sources of {selected.name} on the map</a></p>
+                ) : null}
                 {selected && plotted ? (
                   <figure className="gw-rmap__modal-chart">
                     <figcaption>
@@ -231,8 +237,14 @@ export default function ResourceDetails({
                 ) : null}
                 {summary ? (
                   <p className="gw-rmap__modal-foot">
-                    From {formatCount(summary.observations)} {noun}{zoneFilter ? ` in ${zoneFilter}` : ' in every zone'} by {formatCount(summary.characters)} players
+                    From {formatCount(summary.observations)} {noun}{zoneFilter ? ` in ${zoneFilter}` : ' across zones'}{publicData ? '.' : ` by ${formatCount(summary.characters)} players`}
                   </p>
+                ) : null}
+                {publicData && detail.evidence?.dropRatesAvailable === false ? (
+                  <p className="gw-rmap__modal-foot">Corpse sightings count loot offered. A drop chance needs a count of all eligible kills.</p>
+                ) : null}
+                {publicData && detail.truncated ? (
+                  <p className="gw-rmap__modal-foot">Showing the most observed items.</p>
                 ) : null}
               </div>
             ) : null}
@@ -287,7 +299,7 @@ export default function ResourceDetails({
           <button type="button" className="gw-btn gw-btn--sm" onClick={onToggle} aria-pressed={!shown}>
             {shown ? 'Hide on map' : 'Show on map'}
           </button>
-          <span className="gw-rmap__modal-note">Pooled from every Guildweaver player, without names.</span>
+          <span className="gw-rmap__modal-note">{publicData ? 'Map points show approximate locations.' : 'Pooled from every Guildweaver player, without names.'}</span>
         </footer>
       </section>
     </div>

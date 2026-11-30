@@ -64,6 +64,7 @@ function ItemFacts({ data, scope }) {
     <ItemMarket itemId={item.itemId} />
     <section className="catalog-panel">
       <h2>Where it was observed</h2>
+      <p><a href={`/map?item=item:${item.itemId}`}>Find this item in the World Atlas</a></p>
       <p className="catalog-caption">{evidence.note}</p>
       {sources.length ? <div className="catalog-table-wrap"><table><thead><tr><th>Source</th><th>Location</th><th>Evidence</th></tr></thead><tbody>
         {sources.map((source, index) => <tr key={index}>

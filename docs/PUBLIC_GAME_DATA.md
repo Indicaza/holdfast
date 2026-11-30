@@ -33,6 +33,17 @@ This API is usable by a future read-only chat integration without exposing a pla
 
 An undeclared, repeated or invalid input (including `character`) answers 400, an unknown dungeon 404, a failure 500 without details. Errors are `no-store`.
 
+### World Atlas
+
+`/map` uses the existing maps and zone art. Signed-out requests read the same curated game-fact projection as the public item catalog.
+
+| Public endpoint | Contract |
+| --- | --- |
+| `/api/game-data/v1/world-atlas/map` | Sources, coarse cells, and zone totals. Optional `discipline`, comma-separated `source` keys (up to 50), `item` (ID or legacy item key), or `q` (up to 100 characters). |
+| `/api/game-data/v1/world-atlas/sources/{key}` | A source summary and item counts, optionally limited to one `map` ID. |
+
+The public atlas samples up to 25,000 projected observations in ingest order, then excludes instanced loot. It returns at most 150 sources, 2,500 map cells, and 100 outputs per source. Response caps set `truncated`. Sources, cells and item counts each need at least three distinct contributors in their respective aggregate. Locations are 2% cell centers, representing approximate positions at gather or loot time. Zone totals are sums of returned qualifying cells. Crowd-sourced gathering rates describe observed loot windows in this sample. Creature tables show sightings only because the data does not cover all eligible kills. Unsupported locations, sparse data and rows outside the sample may leave the map or a resource's details empty.
+
 ### Adding another public resource
 
 1. Server: declare routes with `publicRead` (`backend/src/PublicApi/publicApi.js`), with a parser for every input. `read` gets only the parsed inputs, never the request, so an answer cannot depend on the session. Read public sources, and name each returned field with `pick`. Mount the router under `/api/game-data/v1`. `backend/src/Atlas/publicAtlas.js` is the example; lists that grow also need a cursor and limit, as `/items` has.
