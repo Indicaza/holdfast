@@ -5,7 +5,7 @@ import { useSession } from './sessionContext.js'
 import { authResultMessage } from './authResult.js'
 import './AuthResultModal.css'
 
-function cleanAuthQuery() {
+function urlWithoutAuthResult() {
   const url = new URL(window.location.href)
   url.searchParams.delete('auth')
   return `${url.pathname}${url.search}${url.hash}`
@@ -20,22 +20,22 @@ function AuthResultModal() {
   const [authCode, setAuthCode] = useState(() => new URLSearchParams(window.location.search).get('auth'))
   const pathname = window.location.pathname.replace(/\/+$/, '') || '/'
   // The join flow owns its own modal and auth messaging.
-  const ownedElsewhere = pathname === '/join' || new URLSearchParams(window.location.search).get('signupQuest')
-  const confirmed = authCode === 'connected' && session.status === 'ready' && session.authenticated
+  const handledByAnotherFlow = pathname === '/join' || new URLSearchParams(window.location.search).get('signupQuest')
+  const signInConfirmed = authCode === 'connected' && session.status === 'ready' && session.authenticated
 
   function close() {
-    window.history.replaceState(null, '', cleanAuthQuery())
+    window.history.replaceState(null, '', urlWithoutAuthResult())
     setAuthCode(null)
   }
 
   useEffect(() => {
-    if (confirmed && !ownedElsewhere) {
-      window.history.replaceState(null, '', cleanAuthQuery())
+    if (signInConfirmed && !handledByAnotherFlow) {
+      window.history.replaceState(null, '', urlWithoutAuthResult())
       setAuthCode(null)
     }
-  }, [confirmed, ownedElsewhere])
+  }, [signInConfirmed, handledByAnotherFlow])
 
-  if (!authCode || ownedElsewhere || confirmed) return null
+  if (!authCode || handledByAnotherFlow || signInConfirmed) return null
   // Still confirming the new session: the navbar shows that it is checking.
   if (authCode === 'connected' && session.status === 'loading') return null
 

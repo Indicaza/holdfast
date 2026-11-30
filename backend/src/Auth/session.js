@@ -6,8 +6,11 @@ const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
 const OAUTH_STATE_MAX_AGE_SECONDS = 60 * 10;
 const MAX_COOKIE_HEADER_LENGTH = 16 * 1024;
 const MAX_SESSION_TOKEN_LENGTH = 3800;
+const MAX_USER_ID_LENGTH = 100;
+const MAX_PERMISSIONS = 50;
+const MAX_PERMISSION_LENGTH = 100;
 const MAX_SESSION_CLOCK_SKEW_MS = 5 * 60 * 1000;
-const BASE64URL = /^[A-Za-z0-9_-]+$/;
+const BASE64URL_PATTERN = /^[A-Za-z0-9_-]+$/;
 
 function readCookie(header, name) {
   if (typeof header !== "string" || header.length > MAX_COOKIE_HEADER_LENGTH) {
@@ -16,14 +19,14 @@ function readCookie(header, name) {
 
   for (const rawPart of header.split(";")) {
     const part = rawPart.trim();
-    const index = part.indexOf("=");
+    const separatorIndex = part.indexOf("=");
 
-    if (index <= 0 || part.slice(0, index).trim() !== name) {
+    if (separatorIndex <= 0 || part.slice(0, separatorIndex).trim() !== name) {
       continue;
     }
 
     try {
-      return decodeURIComponent(part.slice(index + 1));
+      return decodeURIComponent(part.slice(separatorIndex + 1));
     } catch {
       return null;
     }
@@ -32,17 +35,17 @@ function readCookie(header, name) {
   return null;
 }
 
-function cookie(name, value, maxAge) {
+function serializeCookie(name, value, maxAgeSeconds) {
   const secure = process.env.NODE_ENV === "production" ? "Secure" : "";
   const expires =
-    maxAge === 0 ? "Expires=Thu, 01 Jan 1970 00:00:00 GMT" : "";
+    maxAgeSeconds === 0 ? "Expires=Thu, 01 Jan 1970 00:00:00 GMT" : "";
 
   return [
     `${name}=${encodeURIComponent(value)}`,
     "Path=/",
     "HttpOnly",
     "SameSite=Lax",
-    `Max-Age=${maxAge}`,
+    `Max-Age=${maxAgeSeconds}`,
     "Priority=High",
     expires,
     secure,
@@ -51,7 +54,7 @@ function cookie(name, value, maxAge) {
     .join("; ");
 }
 
-function sessionSecret(env = process.env) {
+function requireSessionSecret(env = process.env) {
   const secret = env.SESSION_SECRET;
 
   if (!secret) {
@@ -72,7 +75,7 @@ function sessionSecret(env = process.env) {
 
 export function signWithSessionSecret(payload, env = process.env) {
   return crypto
-    .createHmac("sha256", sessionSecret(env))
+    .createHmac("sha256", requireSessionSecret(env))
     .update(payload)
     .digest("base64url");
 }
@@ -82,14 +85,14 @@ export function secureEqual(left, right) {
     return false;
   }
 
-  const a = Buffer.from(left);
-  const b = Buffer.from(right);
+  const leftBytes = Buffer.from(left);
+  const rightBytes = Buffer.from(right);
 
-  if (a.length !== b.length) {
+  if (leftBytes.length !== rightBytes.length) {
     return false;
   }
 
-  return crypto.timingSafeEqual(a, b);
+  return crypto.timingSafeEqual(leftBytes, rightBytes);
 }
 
 function encodeSession(session) {
@@ -104,7 +107,7 @@ function encodeSession(session) {
 }
 
 function decodeBase64Url(value) {
-  if (!value || !BASE64URL.test(value)) {
+  if (!value || !BASE64URL_PATTERN.test(value)) {
     return null;
   }
 
@@ -112,7 +115,28 @@ function decodeBase64Url(value) {
   return decoded.toString("base64url") === value ? decoded : null;
 }
 
-function validatedSession(session) {
+function isValidUserId(userId) {
+  return (
+    typeof userId === "string" &&
+    Boolean(userId.trim()) &&
+    userId.length <= MAX_USER_ID_LENGTH
+  );
+}
+
+function areValidPermissions(permissions) {
+  return (
+    Array.isArray(permissions) &&
+    permissions.length <= MAX_PERMISSIONS &&
+    !permissions.some(
+      (permission) =>
+        typeof permission !== "string" ||
+        !permission ||
+        permission.length > MAX_PERMISSION_LENGTH,
+    )
+  );
+}
+
+function validateSession(session) {
   if (!session || typeof session !== "object" || Array.isArray(session)) {
     return null;
   }
@@ -121,23 +145,12 @@ function validatedSession(session) {
     !session.user ||
     typeof session.user !== "object" ||
     Array.isArray(session.user) ||
-    typeof session.user.id !== "string" ||
-    !session.user.id.trim() ||
-    session.user.id.length > 100
+    !isValidUserId(session.user.id)
   ) {
     return null;
   }
 
-  if (
-    !Array.isArray(session.permissions) ||
-    session.permissions.length > 50 ||
-    session.permissions.some(
-      (permission) =>
-        typeof permission !== "string" ||
-        !permission ||
-        permission.length > 100,
-    )
-  ) {
+  if (!areValidPermissions(session.permissions)) {
     return null;
   }
 
@@ -171,16 +184,16 @@ function validatedSession(session) {
   };
 }
 
-function decodeSession(value) {
+function decodeSession(token) {
   if (
-    typeof value !== "string" ||
-    !value ||
-    value.length > MAX_SESSION_TOKEN_LENGTH
+    typeof token !== "string" ||
+    !token ||
+    token.length > MAX_SESSION_TOKEN_LENGTH
   ) {
     return null;
   }
 
-  const parts = value.split(".");
+  const parts = token.split(".");
 
   if (parts.length !== 2) {
     return null;
@@ -198,7 +211,7 @@ function decodeSession(value) {
   }
 
   try {
-    return validatedSession(JSON.parse(decodedPayload.toString("utf8")));
+    return validateSession(JSON.parse(decodedPayload.toString("utf8")));
   } catch {
     return null;
   }
@@ -209,34 +222,24 @@ export function attachSession(req, res, next) {
   next();
 }
 
-export function setSession(res, data) {
-  if (
-    typeof data?.user?.id !== "string" ||
-    !data.user.id.trim() ||
-    data.user.id.length > 100
-  ) {
+export function setSession(res, sessionData) {
+  if (!isValidUserId(sessionData?.user?.id)) {
     throw new Error("A session requires a user ID");
   }
 
-  const permissions = Array.isArray(data.permissions) ? data.permissions : [];
+  const permissions = Array.isArray(sessionData.permissions)
+    ? sessionData.permissions
+    : [];
 
-  if (
-    permissions.length > 50 ||
-    permissions.some(
-      (permission) =>
-        typeof permission !== "string" ||
-        !permission ||
-        permission.length > 100,
-    )
-  ) {
+  if (!areValidPermissions(permissions)) {
     throw new Error("Session permissions are invalid");
   }
 
   const session = {
-    ...data,
+    ...sessionData,
     user: {
-      ...data.user,
-      id: data.user.id.trim(),
+      ...sessionData.user,
+      id: sessionData.user.id.trim(),
     },
     permissions: [...new Set(permissions)],
     exp: Date.now() + SESSION_MAX_AGE_SECONDS * 1000,
@@ -244,18 +247,18 @@ export function setSession(res, data) {
 
   res.append(
     "Set-Cookie",
-    cookie(SESSION_COOKIE, encodeSession(session), SESSION_MAX_AGE_SECONDS),
+    serializeCookie(SESSION_COOKIE, encodeSession(session), SESSION_MAX_AGE_SECONDS),
   );
 }
 
 export function clearSession(res) {
-  res.append("Set-Cookie", cookie(SESSION_COOKIE, "", 0));
+  res.append("Set-Cookie", serializeCookie(SESSION_COOKIE, "", 0));
 }
 
 export function setOAuthState(res, state) {
   res.append(
     "Set-Cookie",
-    cookie(OAUTH_STATE_COOKIE, state, OAUTH_STATE_MAX_AGE_SECONDS),
+    serializeCookie(OAUTH_STATE_COOKIE, state, OAUTH_STATE_MAX_AGE_SECONDS),
   );
 }
 
@@ -264,5 +267,5 @@ export function readOAuthState(req) {
 }
 
 export function clearOAuthState(res) {
-  res.append("Set-Cookie", cookie(OAUTH_STATE_COOKIE, "", 0));
+  res.append("Set-Cookie", serializeCookie(OAUTH_STATE_COOKIE, "", 0));
 }

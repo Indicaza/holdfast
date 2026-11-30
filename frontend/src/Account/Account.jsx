@@ -34,10 +34,10 @@ export default function Account({ embedded = false }) {
   }
 
   const user = session.user || {}
-  const name = playerDisplayName(user)
+  const displayName = playerDisplayName(user)
   const devices = overview.data?.devices || []
-  const connected = devices.filter((device) => device.status === 'connected').length
-  const characters = overview.data?.characters?.length || 0
+  const connectedDeviceCount = devices.filter((device) => device.status === 'connected').length
+  const characterCount = overview.data?.characters?.length || 0
 
   async function signOut() {
     setSignOutState('working')
@@ -48,14 +48,14 @@ export default function Account({ embedded = false }) {
     }
   }
 
-  const body = (
+  const accountDetails = (
       <div className="account-grid">
         <section className="account-card" aria-labelledby="account-identity">
           <h2 id="account-identity">Signed in with Discord</h2>
           <div className="account-identity">
-            {user.avatarUrl ? <img src={user.avatarUrl} alt="" width="64" height="64" /> : <span className="account-identity__initial" aria-hidden="true">{name.slice(0, 1).toUpperCase()}</span>}
+            {user.avatarUrl ? <img src={user.avatarUrl} alt="" width="64" height="64" /> : <span className="account-identity__initial" aria-hidden="true">{displayName.slice(0, 1).toUpperCase()}</span>}
             <div>
-              <strong>{name}</strong>
+              <strong>{displayName}</strong>
               {user.username ? <span>@{user.username}</span> : null}
             </div>
           </div>
@@ -69,8 +69,8 @@ export default function Account({ embedded = false }) {
         <section className="account-card account-card--data" aria-labelledby="account-data">
           <h2 id="account-data">Your data</h2>
           <dl className="account-facts">
-            <div><dt>Characters synced</dt><dd>{overview.status === 'ready' ? characters : '…'}</dd></div>
-            <div><dt>Computers connected</dt><dd>{overview.status === 'ready' ? connected : '…'}</dd></div>
+            <div><dt>Characters synced</dt><dd>{overview.status === 'ready' ? characterCount : '…'}</dd></div>
+            <div><dt>Computers connected</dt><dd>{overview.status === 'ready' ? connectedDeviceCount : '…'}</dd></div>
           </dl>
           <ul className="account-list">
             <li><strong>Private to you:</strong> your characters, equipment, stats, talents, bags, gold, professions, recipes, farming history, farming runs and devices. The dashboard shows them only to you; other signed-in players cannot open them, even with a direct link.</li>
@@ -90,10 +90,10 @@ export default function Account({ embedded = false }) {
       </div>
   )
 
-  if (embedded) return <div className="account-page account-page--embedded">{body}</div>
+  if (embedded) return <div className="account-page account-page--embedded">{accountDetails}</div>
   return (
     <PageShell eyebrow="Account" title="Account & Privacy" intro="Your sign-in, what Guildweaver stores about you, and who can see it." className="account-page" compact>
-      {body}
+      {accountDetails}
     </PageShell>
   )
 }
