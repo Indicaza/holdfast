@@ -4,7 +4,7 @@ export const recruitmentFacts = [
     label: 'Founding now',
     value: 'Launch crew forming',
     detail:
-      'Holdfast plays Alliance on a North American RP-PvP realm in WoW Forever.',
+      'Holdfast plays Alliance on a North American PvP realm in WoW Forever.',
   },
   {
     id: 'region',
