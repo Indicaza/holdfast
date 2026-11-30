@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import { withGuildDatabase } from "../Data/database.js";
+import { effectiveCaptureTime } from "./captureTime.js";
 import { applyTalentDefinitionInDatabase } from "./ReadModel/sectionStore.js";
 import { decodeTelemetryJson, encodeTelemetryJson, parseTelemetryJson } from "./Telemetry/telemetryJson.js";
 
@@ -195,11 +196,13 @@ export function recordTelemetry({
     // at a taken revision is that reset: newer content replaces the old row
     // instead of being dropped as a duplicate.
     const recordAtSameRevision = db.prepare(`
-      SELECT id, captured_at FROM guildweaver_telemetry_records
+      SELECT id, captured_at, received_at FROM guildweaver_telemetry_records
       WHERE device_id = ? AND stream_key = ? AND revision = ? AND idempotency_key <> ?
     `).get(boundedText(deviceId, 160), normalizedStreamKey, normalizedRevision, normalizedIdempotencyKey);
     if (recordAtSameRevision) {
-      if (normalizeCapturedAt(sanitizedEnvelope?.capturedAt) < recordAtSameRevision.captured_at) {
+      const incomingCapturedAt = effectiveCaptureTime(normalizeCapturedAt(sanitizedEnvelope?.capturedAt), receivedAt);
+      const storedCapturedAt = effectiveCaptureTime(recordAtSameRevision.captured_at, recordAtSameRevision.received_at);
+      if (incomingCapturedAt < storedCapturedAt) {
         return { status: "conflict", error: "telemetry_revision_conflict" };
       }
       db.prepare("DELETE FROM guildweaver_telemetry_records WHERE id = ?").run(recordAtSameRevision.id);

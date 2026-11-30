@@ -4,6 +4,7 @@ import { publishCharacterChanged } from "../Live/characterChangeEvents.js";
 import { publishLiveUpdate } from "../Live/liveUpdateBus.js";
 import { publishPlayerChanged } from "../Live/playerChangeEvents.js";
 import { HOLDFAST_GUILD_ID } from "../Guild/guildScope.js";
+import { effectiveCaptureTime, firstSnapshotReceiptSql, isPlausibleCaptureTime } from "./captureTime.js";
 import {
   ensureCharacterSnapshotObservabilitySchema,
   recordCharacterSnapshotInDatabase,
@@ -20,8 +21,10 @@ import {
 } from "./characterSnapshotIntegrity.js";
 import { sectionsFromCharacterSnapshot } from "./ReadModel/projectors.js";
 import { applySectionsInDatabase, replayPendingTelemetryInDatabase } from "./ReadModel/readModelWriter.js";
+import { readCharacterSectionsInDatabase } from "./ReadModel/sectionStore.js";
 import { ensureCharacterReadModelCurrent } from "./ReadModel/rebuildReadModel.js";
 import { projectionSnapshot } from "./schemaV3Projection.js";
+import { sanitizeTelemetryValue } from "./telemetryRecordRepository.js";
 import {
   ensureTelemetryProjectionSchema,
   projectTelemetrySnapshotInDatabase,
@@ -108,6 +111,25 @@ function readProjectionState(db, characterId) {
     .get(characterId);
 }
 
+// A snapshot's capture time for ordering. A future-dated one counts from when
+// it was first received, so sending it again never makes it newer, even once
+// its date has passed.
+function snapshotOrderTime(db, characterId, reportedCapturedAt, receivedAt) {
+  const firstReceipt = db
+    .prepare(`SELECT ${firstSnapshotReceiptSql("?", "?")} AS received_at`)
+    .get(characterId, reportedCapturedAt);
+  return effectiveCaptureTime(reportedCapturedAt, firstReceipt?.received_at || receivedAt);
+}
+
+// When the character was last seen. A future time stored before capture times
+// were checked is replaced by its newest section's, so older uploads are
+// still recognised.
+function knownLastSeenAt(db, characterId, storedLastSeenAt, receivedAt) {
+  if (isPlausibleCaptureTime(storedLastSeenAt, receivedAt)) return storedLastSeenAt;
+  const sections = Object.values(readCharacterSectionsInDatabase(db, characterId));
+  return sections.map((section) => section.capturedAt).sort().at(-1) || "";
+}
+
 function findDuplicateSnapshot(db, characterId, capturedAt, payload) {
   return db
     .prepare(`
@@ -170,12 +192,16 @@ function currentCharacterResult(db, characterId, incomingNames) {
 
 export async function syncGuildweaverCharacter({
   memberId,
-  snapshot,
+  snapshot: uploadedSnapshot,
   source = "guildweaver",
   deviceId = "",
   bridgeRevision = null,
   receivedAt = new Date().toISOString(),
 }) {
+  // Everything stored comes from the sanitized copy. Only the ids that find
+  // the character use the upload: redacting a GUID would merge every
+  // character identified by one.
+  const snapshot = sanitizeTelemetryValue(uploadedSnapshot);
   const normalizedMemberId = text(memberId, 96);
   const incomingNames = characterNames(snapshot);
   const incomingName = incomingNames.fullName;
@@ -196,8 +222,8 @@ export async function syncGuildweaverCharacter({
     ensureTelemetryProjectionSchema(db);
     ensureCharacterSnapshotObservabilitySchema(db);
 
-    const preferredId = preferredCharacterId(snapshot);
-    const rawCharacterId = text(snapshot?.characterId, 200);
+    const preferredId = preferredCharacterId(uploadedSnapshot);
+    const rawCharacterId = text(uploadedSnapshot?.characterId, 200);
     const realm = text(snapshot?.realm ?? snapshot?.realmName, 120);
     const region = text(snapshot?.region, 32);
     const existingCharacter = resolveGuildweaverCharacterIdentityInDatabase({
@@ -230,7 +256,8 @@ export async function syncGuildweaverCharacter({
 
     const isMain = existingCharacter ? Boolean(existingCharacter.is_main) : existingCount === 0;
     const sortOrder = existingCharacter ? Number(existingCharacter.sort_order) : nextSortOrder;
-    const capturedAt = snapshotCapturedAt(snapshot);
+    const reportedCapturedAt = snapshotCapturedAt(snapshot);
+    const capturedAt = snapshotOrderTime(db, characterId, reportedCapturedAt, receivedAt);
     const readModelUpdate = {
       characterId,
       memberId: normalizedMemberId,
@@ -241,12 +268,16 @@ export async function syncGuildweaverCharacter({
     };
     const currentProjection = existingCharacter ? readProjectionState(db, characterId) : null;
 
-    if (existingCharacter && currentProjection?.last_seen_at && isOlderSnapshot(capturedAt, currentProjection.last_seen_at)) {
+    const lastSeenAt = currentProjection?.last_seen_at
+      ? knownLastSeenAt(db, characterId, currentProjection.last_seen_at, receivedAt)
+      : "";
+
+    if (existingCharacter && isOlderSnapshot(capturedAt, lastSeenAt)) {
       const staleSnapshot = recordCharacterSnapshotInDatabase({
         db,
         characterId,
         source,
-        capturedAt,
+        capturedAt: reportedCapturedAt,
         receivedAt,
         deviceId,
         bridgeRevision,
@@ -276,7 +307,9 @@ export async function syncGuildweaverCharacter({
       };
     }
 
-    const previousPayload = parsePayload(currentProjection?.payload_json);
+    // Snapshots stored before this was sanitized can still hold private fields,
+    // and merging keeps fields the new one does not have.
+    const previousPayload = sanitizeTelemetryValue(parsePayload(currentProjection?.payload_json));
     const mergeResult = mergeCharacterSnapshot(previousPayload, snapshot);
     const materializedSnapshot = mergeResult.snapshot;
     const names = characterNames(materializedSnapshot);
@@ -337,7 +370,7 @@ export async function syncGuildweaverCharacter({
       WHERE id = ?
     `).run(updatedAt, updatedAt, normalizedMemberId);
 
-    const duplicate = findDuplicateSnapshot(db, characterId, capturedAt, materializedSnapshot);
+    const duplicate = findDuplicateSnapshot(db, characterId, reportedCapturedAt, materializedSnapshot);
     let storedSnapshot;
     let status = existingCharacter ? "updated" : "created";
 
@@ -349,7 +382,7 @@ export async function syncGuildweaverCharacter({
         db,
         characterId,
         source,
-        capturedAt,
+        capturedAt: reportedCapturedAt,
         receivedAt,
         deviceId,
         bridgeRevision,
@@ -363,12 +396,12 @@ export async function syncGuildweaverCharacter({
       characterId,
       snapshotId: storedSnapshot.id,
       snapshot: projectedSnapshot,
-      capturedAt: storedSnapshot.capturedAt,
+      capturedAt,
     });
 
     learnGameDataFromSnapshotInDatabase(db, projectedSnapshot, {
       source: "telemetry",
-      observedAt: storedSnapshot.capturedAt,
+      observedAt: capturedAt,
     });
     const changedSections = projectReadModel(db, readModelUpdate);
 

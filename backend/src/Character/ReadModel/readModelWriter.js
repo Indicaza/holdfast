@@ -8,6 +8,7 @@
 // finder's profession and recipe rows) are refreshed from the sections
 // whenever one changes.
 
+import { effectiveCaptureTime } from "../captureTime.js";
 import {
   realmCharacterIdInDatabase,
   readGuildweaverCharacterAliasInDatabase,
@@ -48,7 +49,8 @@ export function captureTime(value, fallback = new Date().toISOString()) {
 }
 
 function isNewer(incoming, existing) {
-  if (incoming.capturedAt !== existing.captured_at) return incoming.capturedAt > existing.captured_at;
+  const existingCapturedAt = effectiveCaptureTime(existing.captured_at, existing.received_at);
+  if (incoming.capturedAt !== existingCapturedAt) return incoming.capturedAt > existingCapturedAt;
   return incoming.receivedAt >= existing.received_at;
 }
 
@@ -56,8 +58,9 @@ function isNewer(incoming, existing) {
  * Applies projected sections to a character. Returns the names of the
  * sections that changed.
  */
-export function applySectionsInDatabase(db, { characterId, sections, capturedAt, receivedAt, source, sourceRecordId = null, sourceRevision = null }) {
+export function applySectionsInDatabase(db, { characterId, sections, capturedAt: reportedCapturedAt, receivedAt, source, sourceRecordId = null, sourceRevision = null }) {
   if (!characterId || !sections?.length) return [];
+  const capturedAt = effectiveCaptureTime(reportedCapturedAt, receivedAt);
   ensureCharacterReadModelSchema(db);
   const read = db.prepare("SELECT captured_at, received_at, payload_json FROM character_sections WHERE character_id = ? AND section = ?");
   const write = db.prepare(`

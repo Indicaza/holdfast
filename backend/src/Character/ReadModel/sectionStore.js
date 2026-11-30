@@ -1,3 +1,4 @@
+import { effectiveCaptureTime } from "../captureTime.js";
 import { encodeTelemetryJson, parseTelemetryJson } from "../Telemetry/telemetryJson.js";
 import { ensureCharacterReadModelSchema } from "./readModelSchema.js";
 
@@ -9,7 +10,7 @@ export function readCharacterSectionsInDatabase(db, characterId) {
     FROM character_sections WHERE character_id = ?
   `).all(characterId);
   return Object.fromEntries(rows.map((row) => [row.section, {
-    capturedAt: row.captured_at,
+    capturedAt: effectiveCaptureTime(row.captured_at, row.received_at),
     receivedAt: row.received_at,
     source: row.source,
     sourceRecordId: row.source_record_id === null ? null : Number(row.source_record_id),
