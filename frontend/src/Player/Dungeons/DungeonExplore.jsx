@@ -176,6 +176,7 @@ function Filters({ filters, options, characters, character, onChange, onCharacte
 
 // Explore: every dungeon the catalog knows, as a searchable grid of cards.
 export default function DungeonExplore({ server, queryString = '', characters = [] }) {
+  const guest = usePublicData()
   const query = useMemo(() => readAtlasQuery(queryString), [queryString])
   const mine = useMemo(() => characters.filter((entry) => onServerKey(entry, server)), [characters, server])
   const character = resolveCharacter(mine, query.character)
@@ -240,7 +241,7 @@ export default function DungeonExplore({ server, queryString = '', characters = 
       {list.fixtures ? <p className="gw-callout gw-callout--warning" role="note">Development fixture data is merged in (?atlasFixtures=1). Not real game data.</p> : null}
       <div className="gw-atlas__bar">
         <Filters filters={query.filters} options={options} characters={mine} character={character} onChange={setFilters} onCharacter={(id) => go({ character: id })} recommendedCount={recommendedCount} />
-        {character ? <button type="button" className={`gw-btn gw-btn--sm${planning ? '' : ' gw-btn--primary'}`} aria-expanded={planning} onClick={() => setPlanning((open) => !open)}>
+        {!guest ? <button type="button" className={`gw-btn gw-btn--sm${planning ? '' : ' gw-btn--primary'}`} disabled={!character} aria-expanded={planning} onClick={() => setPlanning((open) => !open)}>
           <Icon name="sparkle" size={14} /> Plan my gear
         </button> : null}
       </div>
