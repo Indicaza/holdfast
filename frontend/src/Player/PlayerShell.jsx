@@ -31,8 +31,8 @@ function Brand({ onNavigate }) {
   )
 }
 
-// Every section as a labelled link, grouped Explore / You.
-function SideNav({ views, activeView, collapsed, guest, onNavigate }) {
+// Every section as a labelled link, in its groups.
+function SideNav({ views, activeView, collapsed, onNavigate }) {
   return (
     <nav className="gw-side__nav" aria-label="Dashboard workspaces">
       {DASHBOARD_GROUPS.map((group) => {
@@ -44,17 +44,16 @@ function SideNav({ views, activeView, collapsed, guest, onNavigate }) {
             {items.map((view) => {
               const active = view.id === activeView
               return (
-                <Tip key={view.id} label={guest && view.personal ? `${view.label} · Sign-in required` : view.label} side="right" disabled={!collapsed}>
+                <Tip key={view.id} label={view.label} side="right" disabled={!collapsed}>
                   <a
                     href={view.href}
                     className={`gw-side__link${active ? ' is-active' : ''}`}
-                    aria-label={guest && view.personal ? `${view.label} (sign-in required)` : view.label}
+                    aria-label={view.label}
                     aria-current={active ? 'page' : undefined}
                     onClick={onNavigate}
                   >
                     <Icon name={view.icon} />
                     <span>{view.label}</span>
-                    {guest && view.personal ? <Icon name="lock" size={14} className="gw-side__locked" /> : null}
                   </a>
                 </Tip>
               )
@@ -103,7 +102,6 @@ export default function PlayerShell({
   syncStatus,
   account,
   returnLink,
-  guest = false,
   collapsed,
   mobileOpen,
   onToggleCollapsed,
@@ -150,7 +148,7 @@ export default function PlayerShell({
             {sidebar}
           </>
         ) : (
-          <SideNav views={views} activeView={activeView} collapsed={collapsed} guest={guest} onNavigate={closeMobile} />
+          <SideNav views={views} activeView={activeView} collapsed={collapsed} onNavigate={closeMobile} />
         )}
 
         <div className="gw-side__foot">

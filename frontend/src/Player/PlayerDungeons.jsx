@@ -546,7 +546,7 @@ function RunDetail({ runId, filters, server }) {
 // player's runs (?view=runs), and dungeon loot beside a character's
 // wishlist (?view=loot). An open run shows alone; an open dungeon
 // (?open=36) is a page of its own in place of the tab it was opened from.
-export default function PlayerDungeons({ server, queryString = '', characters = [] }) {
+export default function PlayerDungeons({ server, queryString = '', characters = [], guest: signedOut = false }) {
   const guest = usePublicData()
   const query = useMemo(() => readLootQuery(queryString), [queryString])
   const view = dungeonsView(queryString)
@@ -556,11 +556,11 @@ export default function PlayerDungeons({ server, queryString = '', characters = 
   if (journalFillsPage(queryString)) return <AtlasPageSwitch server={server} queryString={queryString} characters={characters} />
   return (
     <div className="gw-stack">
-      <nav className="gw-seg gw-dcc-tabs" aria-label="Dungeon views">
+      {!signedOut ? <nav className="gw-seg gw-dcc-tabs" aria-label="Dungeon views">
         <a href={exploreHref({ server, character: query.character })} aria-current={view === 'explore' ? 'page' : undefined}><Icon name="search" size={14} /> Explore</a>
         <a href={dungeonHref({ server })} aria-current={view === 'runs' ? 'page' : undefined}><Icon name="dungeon" size={14} /> My runs</a>
         <a href={lootHref({ server, character: query.character })} aria-current={view === 'loot' ? 'page' : undefined}><Icon name="loot" size={14} /> Wishlist</a>
-      </nav>
+      </nav> : null}
       <AtlasPageSwitch server={server} queryString={queryString} characters={characters}>
         {view === 'explore' ? <DungeonExplore server={server} queryString={queryString} characters={characters} /> : null}
         {guest && view === 'loot' ? <GuestPrompt title="Wishlist" icon="loot">Sign in to keep a gear wishlist for each character.</GuestPrompt> : null}

@@ -70,7 +70,7 @@ const platformPages = {
   } : landingPage,
   dashboard: {
     component: PlayerDashboard,
-    title: (route) => `${workspaceViews[route.section].label} | Guildweaver`,
+    title: (route) => `${route.anchor === '#install' ? 'Download Guildweaver' : workspaceViews[route.section].label} | Guildweaver`,
     description: (route) => workspaceViews[route.section].description,
     robots: (route) => ['items', 'about'].includes(route.section) ? defaultRobots : 'noindex,nofollow',
     props: (url, route) => ({ section: route.section, aliasView: route.view, itemId: route.itemId, queryString: url.search, hash: url.hash || route.anchor }),

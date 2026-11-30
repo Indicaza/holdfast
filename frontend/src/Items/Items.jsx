@@ -10,7 +10,8 @@ import './Items.css'
 import { useSession } from '../Auth/sessionContext.js'
 import '../Player/PlayerApp.css'
 import { ItemMarketPanel } from '../Market/MarketComponents.jsx'
-import { auctionHref, storedMarket } from '../Market/marketFormat.js'
+import { storedMarket } from '../Market/marketFormat.js'
+import { useMarkets } from '../Market/useMarket.js'
 import { QUALITY_NAMES } from '../Intelligence/inventoryModel.js'
 
 const catalogApi = '/api/game-data/v1'
@@ -35,19 +36,27 @@ function RecipeList({ title, recipes, references, scope, truncated }) {
   </section>
 }
 
-// The item's Auction House price, for signed-in players (market data is
-// part of the signed-in app). Uses the market they last looked at.
+// A guest's prices come from the public Auction House's default market.
+function GuestItemMarket({ itemId }) {
+  const { status, marketKey, market, reload } = useMarkets()
+  if (status === 'loading') return <p>Loading prices…</p>
+  if (status === 'error') return <p>Prices could not be loaded. <button type="button" className="gw-btn gw-btn--xs" onClick={reload}>Retry</button></p>
+  if (!marketKey) return <p>No Auction House data has been recorded yet.</p>
+  return <>
+    <p className="catalog-caption">{market.name}</p>
+    <ItemMarketPanel key={itemId} itemId={itemId} marketKey={marketKey} showHistory={false} />
+  </>
+}
+
+// The item's Auction House price. A signed-in player sees the market they
+// last looked at; anyone else sees the public one.
 function ItemMarket({ itemId }) {
   const session = useSession()
-  const marketKey = storedMarket()
   return (
     <section className="catalog-panel gw-embed catalog-market">
       <h2>Auction House</h2>
-      {!session.authenticated ? <p>Sign in to see this item's Auction House prices.</p>
-        : <>
-          <ItemMarketPanel itemId={itemId} marketKey={marketKey} showHistory={false} />
-          <p><a href={auctionHref({ tab: 'history', item: itemId, market: marketKey })}>Price history and all markets →</a></p>
-        </>}
+      {session.authenticated ? <ItemMarketPanel itemId={itemId} marketKey={storedMarket()} showHistory={false} />
+        : <PublicDataContext.Provider value={true}><GuestItemMarket itemId={itemId} /></PublicDataContext.Provider>}
     </section>
   )
 }
@@ -76,7 +85,7 @@ function ItemFacts({ data, scope }) {
           <td><strong>{source.name || (source.sourceId ? `${source.kind === 'creature' ? 'NPC' : 'Object'} ${source.sourceId}` : 'Unknown source')}</strong>
             <span>{source.activity === 'corpse_loot' ? 'Corpse loot' : source.discipline}{source.sourceId ? ` · ID ${source.sourceId}` : ''}</span></td>
           <td>{[source.instanceName || source.zone, source.mapId ? `Map ${source.mapId}` : '', source.difficultyId > 0 ? `Difficulty ${source.difficultyId}` : ''].filter(Boolean).join(' · ') || 'Not recorded'}</td>
-          <td>{source.observations.toLocaleString()} sightings<span>{source.observedQuantity.toLocaleString()} units offered{source.questLootObserved ? ' · Includes quest loot' : ''}</span></td>
+          <td>{source.observations.toLocaleString()} sighting{source.observations === 1 ? '' : 's'}<span>{source.observedQuantity.toLocaleString()} unit{source.observedQuantity === 1 ? '' : 's'} offered{source.questLootObserved ? ' · Includes quest loot' : ''}</span></td>
         </tr>)}
       </tbody></table></div> : <p>No sources observed yet. Seeing an item in a bag does not tell us where it came from.</p>}
       {data.truncated.sources ? <p>Showing the first 50 sources.</p> : null}

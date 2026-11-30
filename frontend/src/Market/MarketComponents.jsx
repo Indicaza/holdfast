@@ -1,5 +1,6 @@
 import { useState } from 'react'
 
+import { usePublicData } from '../Api/publicData.js'
 import { ItemLabel } from '../Player/ui.jsx'
 import { MarketCharts } from './MarketCharts.jsx'
 import {
@@ -112,16 +113,18 @@ export function PriceLadder({ points = [], stack = 1 }) {
 }
 
 // Current price, recent median, change, supply and confidence in one strip.
+// Public prices come without the analysis behind the median and 24 h change.
 export function MarketSummary({ summary, metrics }) {
+  const publicData = usePublicData()
   if (!summary) return null
   const median = metrics?.median7d?.value ?? null
   return (
     <dl className="gw-msum">
       <div><dt>Lowest ask</dt><dd><Coins value={summary.minUnitBuyout} /></dd>{summary.minQuantity ? <small>{summary.minQuantity.toLocaleString('en-US')} at this price</small> : null}</div>
       <div><dt>Typical ask</dt><dd><Coins value={summary.typicalUnitBuyout} /></dd></div>
-      <div><dt>7-day median</dt><dd>{median === null ? <span className="gw-muted" title={metrics?.median7d?.reason}>not enough data</span> : <Coins value={median} />}</dd>
+      {!publicData ? <><div><dt>7-day median</dt><dd>{median === null ? <span className="gw-muted" title={metrics?.median7d?.reason}>not enough data</span> : <Coins value={median} />}</dd>
         {median !== null ? <small>{metrics.median7d.samples} hours observed</small> : null}</div>
-      <div><dt>24 h</dt><dd><Change pct={metrics?.change24h?.pct ?? summary.change24hPct} /></dd>{metrics?.change24h?.reason ? <small title={metrics.change24h.reason}>no comparison</small> : null}</div>
+      <div><dt>24 h</dt><dd><Change pct={metrics?.change24h?.pct ?? summary.change24hPct} /></dd>{metrics?.change24h?.reason ? <small title={metrics.change24h.reason}>no comparison</small> : null}</div></> : null}
       <div><dt>Listed</dt><dd>{summary.quantity.toLocaleString('en-US')}</dd><small>{summary.listings ? `${summary.listings} auctions` : 'auctions unknown'}{metrics?.supply?.changePct !== null && metrics?.supply?.changePct !== undefined ? ` · ${formatChange(metrics.supply.changePct).text} vs 7 d` : ''}</small></div>
       <div><dt>Data</dt><dd><ConfidenceBadge confidence={summary.confidence} /></dd><small><Freshness price={summary} /></small></div>
     </dl>
@@ -229,6 +232,7 @@ export function ListingState({ listing, observedAt, note, ageSeconds }) {
 // and the item catalog.
 export function ItemMarketPanel({ itemId, itemKey = '', marketKey: requestedMarket, showHistory = true, onFavoriteChange, range = '7d', onRange,
   onVariant, historyHref = null, stackPrices = false }) {
+  const publicData = usePublicData()
   const { detail, analysis, marketKey, focusKey } = useItemMarket({ itemId, itemKey, marketKey: requestedMarket })
   const [localRange, setLocalRange] = useState(range)
   const chartRange = onRange ? range : localRange
@@ -237,7 +241,7 @@ export function ItemMarketPanel({ itemId, itemKey = '', marketKey: requestedMark
   if (detail.status === 'loading') return <div className="gw-mpanel" aria-busy="true"><div className="gw-skeleton"><div className="gw-skeleton__row" /><div className="gw-skeleton__row" /></div></div>
   if (detail.status === 'error') return <div className="gw-mpanel"><p className="gw-muted">Market data could not be loaded. <button type="button" className="gw-btn gw-btn--xs" onClick={detail.reload}>Retry</button></p></div>
   const data = detail.data
-  if (!data) return null
+  if (!data) return <div className="gw-mpanel"><p className="gw-muted">No Auction House prices recorded for this item yet.</p></div>
   const isFavorite = favorite ?? data.favorite
   const here = data.variants.find((entry) => entry.itemKey === focusKey) || null
   const stack = stackPrices ? (data.item.stackCount || 1) : 1
@@ -246,7 +250,7 @@ export function ItemMarketPanel({ itemId, itemKey = '', marketKey: requestedMark
     <div className="gw-mpanel">
       <header className="gw-mpanel__head">
         <ItemLabel item={data.item} size={36} />
-        <FavoriteButton itemId={data.item.itemId} favorite={isFavorite} size="md" onChange={(next) => { setFavorite(next); onFavoriteChange?.(next) }} />
+        {!publicData ? <FavoriteButton itemId={data.item.itemId} favorite={isFavorite} size="md" onChange={(next) => { setFavorite(next); onFavoriteChange?.(next) }} /> : null}
       </header>
       <p className="gw-mpanel__facts">
         {[data.item.itemClass, data.item.itemSubclass, data.item.requiredLevel ? `Requires level ${data.item.requiredLevel}` : null,
@@ -291,7 +295,7 @@ export function ItemMarketPanel({ itemId, itemKey = '', marketKey: requestedMark
           {suggestion.belowVendor ? <p className="gw-small">The market is below vendor value: a vendor pays more.</p> : null}
         </section>
       ) : null}
-      <CraftingCosts itemId={data.item.itemId} marketKey={marketKey} />
+      {!publicData ? <CraftingCosts itemId={data.item.itemId} marketKey={marketKey} /> : null}
       <Evidence evidence={data.evidence} basis={data.basis} />
       {historyHref === null && marketKey ? <a className="gw-small" href={auctionHref({ tab: 'history', item: data.item.itemId, key: focusKey, market: marketKey })}>Full price history →</a> : null}
     </div>

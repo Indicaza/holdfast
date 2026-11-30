@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 
+import { usePublicData } from '../../Api/publicData.js'
 import { EmptyState, ErrorState, Icon, SkeletonRows } from '../ui.jsx'
 import {
   ATLAS_SECTIONS,
@@ -92,7 +93,11 @@ export default function DungeonDetailModal({
   previewDetail = null, embedded = false, layout: layoutProp = 'dialog', backHref = '', backLabel = 'All dungeons',
 }) {
   const layout = embedded ? 'embedded' : layoutProp
-  const section = atlasSection(sectionProp)
+  // Runs belong to a player: without one, their link opens the Journal.
+  const guest = usePublicData()
+  const sections = guest ? ATLAS_SECTIONS.filter(([id]) => id !== 'runs') : ATLAS_SECTIONS
+  const requestedSection = atlasSection(sectionProp)
+  const section = guest && requestedSection === 'runs' ? 'journal' : requestedSection
   // An old caller's section="loot" is the Journal with All loot on.
   const allLoot = allLootProp || sectionProp === 'loot'
   const panelRef = useRef(null)
@@ -200,7 +205,7 @@ export default function DungeonDetailModal({
           </p>
         </div>
         <nav className="gw-seg gw-atlas-tabs gw-jw-tabs" aria-label={`${name} sections`}>
-          {ATLAS_SECTIONS.map(([id, label]) => (
+          {sections.map(([id, label]) => (
             <button key={id} type="button" aria-current={section === id ? 'page' : undefined} onClick={() => onNavigate({ section: id, boss, allLoot: id === 'journal' && allLoot })}>{label}</button>
           ))}
         </nav>

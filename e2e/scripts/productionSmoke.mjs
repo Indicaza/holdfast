@@ -66,7 +66,7 @@ try {
       await rendersPage(route, title)
     }
     await page.goto('/download')
-    await expect(page).toHaveTitle(/Settings & Sync/)
+    await expect(page).toHaveTitle(/Download Guildweaver/)
     await page.getByRole('navigation', { name: 'Dashboard workspaces' }).waitFor()
     await page.getByRole('heading', { name: 'Install Guildweaver' }).waitFor()
     await page.getByRole('link', { name: 'About Guildweaver' }).click()

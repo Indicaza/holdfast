@@ -49,7 +49,7 @@ export default function GuildweaverDownload({ compact = false, navigatorLike = g
             ? 'One installer sets up Guildweaver, finds WoW, installs the addon, and keeps everything updated.'
             : detectedOs === 'linux'
               ? 'Linux is still a manual package for now. Windows and macOS use one-click installers.'
-              : 'Choose the platform for this computer.'}
+              : 'Guildweaver runs on the computer where you play WoW. Choose its platform.'}
         </p>
       </div>
 

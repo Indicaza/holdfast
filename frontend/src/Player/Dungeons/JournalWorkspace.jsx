@@ -16,7 +16,7 @@ function MapPanel({ name, map, floorId, onFloor, selectedKey, onPin, inactive = 
   return (
     <section className={`gw-jw-map${map ? '' : ' gw-jw-map--none'}`} aria-label="Map" aria-hidden={inactive || undefined} inert={inactive ? '' : undefined}>
       <DungeonMapPanel dungeonName={name} floors={map?.floors} pins={map?.pins} floorId={floorId} onFloorChange={onFloor} selectedKey={selectedKey} onSelectPin={onPin}
-        empty={<p className="gw-jw-nomap"><Icon name="map" size={16} /><span><strong>No map of {name} yet.</strong> Its bosses are in the list.</span></p>} />
+        empty={<p className="gw-jw-nomap"><Icon name="map" size={16} /><span><strong>No map of {name} yet.</strong></span></p>} />
     </section>
   )
 }

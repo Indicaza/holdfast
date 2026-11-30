@@ -132,7 +132,6 @@
 
 @media (hover: hover) and (pointer: fine) {
   .recruitment-snapshot__fact:hover {
-    transform: translateY(-6px);
     border-color: rgba(216, 177, 92, 0.48);
     background:
       linear-gradient(145deg, rgba(19, 47, 79, 0.82), rgba(7, 17, 31, 0.92));
