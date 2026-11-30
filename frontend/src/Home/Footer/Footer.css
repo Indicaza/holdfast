@@ -77,15 +77,12 @@
   font-weight: var(--font-weight-medium);
   letter-spacing: var(--letter-spacing-wide);
   text-transform: uppercase;
-  transition:
-    color var(--duration-fast) var(--ease-standard),
-    transform var(--duration-fast) var(--ease-standard);
+  transition: color var(--duration-fast) var(--ease-standard);
 }
 
 .footer__links a:hover,
 .footer__links a:focus-visible {
   color: var(--color-accent-bright);
-  transform: translateY(-1px);
 }
 
 .footer__copyright {

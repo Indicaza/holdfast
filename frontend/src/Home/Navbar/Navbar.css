@@ -21,7 +21,7 @@
   min-height: var(--nav-height);
   margin-inline: auto;
   padding-inline: var(--layout-gutter);
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
 }
 
@@ -137,13 +137,9 @@
 }
 
 .navbar__link {
-  --interactive-hover-scale: 1.025;
-  --interactive-hover-lift: -2px;
-  --interactive-press-scale: 0.965;
-
   position: relative;
   display: inline-flex;
-  min-height: 2.45rem;
+  min-height: var(--control-height-sm);
   align-items: center;
   justify-content: center;
   overflow: hidden;
@@ -156,24 +152,7 @@
   font-weight: var(--font-weight-semibold);
   letter-spacing: var(--letter-spacing-wide);
   text-transform: uppercase;
-}
-
-.navbar__link::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(
-    120deg,
-    transparent 12%,
-    rgba(247, 245, 239, 0.035) 46%,
-    transparent 72%
-  );
-  opacity: 0;
-  transform: translateX(-18%);
-  transition:
-    opacity var(--duration-fast) var(--ease-standard),
-    transform var(--duration-normal) var(--ease-standard);
+  white-space: nowrap;
 }
 
 .navbar__link::after {
@@ -192,10 +171,7 @@
   );
   box-shadow: 0 0 0.45rem rgba(221, 193, 125, 0.42);
   opacity: 0;
-  transform: scaleX(0.3);
-  transition:
-    opacity var(--duration-fast) var(--ease-standard),
-    transform var(--duration-normal) var(--ease-standard);
+  transition: opacity var(--duration-fast) var(--ease-standard);
 }
 
 .navbar__link:hover,
@@ -210,18 +186,8 @@
   color: var(--color-text-strong);
 }
 
-.navbar__link:hover::before,
-.navbar__link:focus-visible::before,
-.navbar__link--active::before {
-  opacity: 1;
-  transform: translateX(0);
-}
-
-.navbar__link:hover::after,
-.navbar__link:focus-visible::after,
 .navbar__link--active::after {
   opacity: 1;
-  transform: scaleX(1);
 }
 
 .navbar__link--active {
@@ -251,8 +217,8 @@
 
 .navbar__session-state {
   display: grid;
-  min-width: 2.75rem;
-  min-height: 2.75rem;
+  min-width: var(--control-height-sm);
+  min-height: var(--control-height-sm);
   place-items: center;
   color: var(--color-text-muted);
   letter-spacing: 0.15em;
@@ -270,13 +236,9 @@
 }
 
 .navbar__account-button {
-  --interactive-hover-scale: 1.065;
-  --interactive-hover-lift: -1px;
-  --interactive-press-scale: 0.94;
-
   display: grid;
-  width: 2.75rem;
-  height: 2.75rem;
+  width: var(--control-height-sm);
+  height: var(--control-height-sm);
   padding: 0;
   place-items: center;
   overflow: hidden;
@@ -318,13 +280,9 @@
 }
 
 .navbar__sign-in-button {
-  --interactive-hover-scale: 1.03;
-  --interactive-hover-lift: -2px;
-  --interactive-press-scale: 0.96;
-
   position: relative;
   display: inline-flex;
-  min-height: 2.75rem;
+  min-height: var(--control-height-sm);
   align-items: center;
   justify-content: center;
   overflow: hidden;
@@ -369,12 +327,18 @@
   text-shadow: none;
 }
 
+.navbar--holdfast .navbar__sign-in-button:not(.navbar__button-guildweaver):is(:hover, :focus-visible) {
+  border-color: var(--color-accent);
+  background-color: rgba(196, 166, 103, 0.1);
+}
+
 .navbar__account-menu {
   position: absolute;
   top: calc(100% + var(--space-3));
   right: 0;
-  width: 15rem;
-  overflow: hidden;
+  width: min(15rem, calc(100vw - 2 * var(--layout-gutter)));
+  max-height: calc(100dvh - var(--nav-height) - 1rem);
+  overflow: auto;
   padding: var(--space-2);
   border: var(--border-accent);
   border-radius: var(--radius-lg);
@@ -386,23 +350,20 @@
     inset 0 1px 0 rgba(247, 245, 239, 0.025);
   opacity: 0;
   visibility: hidden;
-  transform: translateY(-0.35rem) scale(0.985);
-  transform-origin: top right;
   transition:
     opacity var(--duration-fast) var(--ease-standard),
-    transform var(--duration-fast) var(--ease-standard),
     visibility var(--duration-fast) var(--ease-standard);
 }
 
 .navbar__account-menu--open {
   opacity: 1;
   visibility: visible;
-  transform: translateY(0) scale(1);
 }
 
 .navbar__account-identity {
   display: grid;
   gap: 0.1rem;
+  overflow-wrap: anywhere;
   margin-bottom: var(--space-1);
   padding: var(--space-3) var(--space-3) var(--space-4);
   border-bottom: var(--border-subtle);
@@ -427,12 +388,10 @@
 
 .navbar__account-links a,
 .navbar__account-links button {
-  --interactive-hover-scale: 1;
-  --interactive-hover-lift: 0px;
-  --interactive-press-scale: 0.985;
-
   width: 100%;
-  min-height: 2.55rem;
+  display: flex;
+  align-items: center;
+  min-height: var(--control-height-sm);
   padding: var(--space-3);
   border: 1px solid transparent;
   background: transparent;
@@ -455,7 +414,6 @@
     rgba(29, 69, 111, 0.08);
   box-shadow: inset 2px 0 0 rgba(221, 193, 125, 0.68);
   color: var(--color-accent-bright);
-  translate: 0.12rem 0;
 }
 
 .navbar__account-links button:last-of-type:hover,
@@ -518,14 +476,9 @@
   }
 
   .navbar__sign-in-button {
-    min-height: 2.75rem;
+    min-height: var(--control-height-sm);
     padding-inline: var(--space-3);
     font-size: 0.65rem;
-  }
-
-  .navbar__account-menu {
-    right: 0;
-    width: min(15rem, calc(100vw - 2 * var(--layout-gutter)));
   }
 
   .navbar__menu-button,
@@ -542,12 +495,8 @@
 
 /* The collapsed menu, shown below each variant's breakpoint. */
 .navbar__menu-button {
-  --interactive-hover-scale: 1.05;
-  --interactive-hover-lift: -1px;
-  --interactive-press-scale: 0.94;
-
-  width: 2.75rem;
-  height: 2.75rem;
+  width: var(--control-height-sm);
+  height: var(--control-height-sm);
   place-content: center;
   gap: 0.35rem;
   border: 1px solid rgba(196, 166, 103, 0.28);
@@ -579,7 +528,6 @@
   background: var(--color-text-strong);
   box-shadow: 0 0 0.35rem rgba(247, 245, 239, 0.12);
   transition:
-    transform var(--duration-normal) var(--ease-standard),
     translate var(--duration-normal) var(--ease-standard),
     background var(--duration-fast) var(--ease-standard);
 }
@@ -604,6 +552,9 @@
   right: var(--layout-gutter);
   left: var(--layout-gutter);
   gap: var(--space-2);
+  max-height: calc(100dvh - var(--nav-height) - 1rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: var(--space-3);
   border: var(--border-accent);
   border-radius: var(--radius-lg);
@@ -613,29 +564,24 @@
   box-shadow: var(--shadow-panel);
   opacity: 0;
   visibility: hidden;
-  transform: translateY(-0.5rem) scale(0.985);
-  transform-origin: top center;
   backdrop-filter: blur(var(--blur-panel));
   transition:
     opacity var(--duration-normal) var(--ease-standard),
-    transform var(--duration-normal) var(--ease-standard),
     visibility var(--duration-normal) var(--ease-standard);
 }
 
 .navbar__mobile--open {
   opacity: 1;
   visibility: visible;
-  transform: translateY(0) scale(1);
 }
 
 .navbar__mobile-link {
-  --interactive-hover-scale: 1;
-  --interactive-hover-lift: 0px;
-  --interactive-press-scale: 0.985;
-
   width: 100%;
-  min-height: 3rem;
+  display: flex;
+  align-items: center;
+  min-height: var(--control-height-sm);
   padding: var(--space-3) var(--space-4);
+  overflow-wrap: anywhere;
   border: 1px solid transparent;
   background: rgba(7, 17, 31, 0.36);
   color: var(--color-text);
@@ -654,7 +600,6 @@
     linear-gradient(90deg, rgba(196, 166, 103, 0.09), transparent),
     rgba(29, 69, 111, 0.1);
   color: var(--color-text-strong);
-  translate: 0.12rem 0;
 }
 
 .navbar__mobile-link[aria-current="page"] {
@@ -677,10 +622,6 @@
   box-shadow: inset 2px 0 0 rgba(221, 193, 125, 0.5);
 }
 
-/* Opening shows the menu at once (only closing fades visibility), so the
-   first item can take keyboard focus on the same frame. */
 .navbar__account-menu--open {
-  transition:
-    opacity var(--duration-fast) var(--ease-standard),
-    transform var(--duration-fast) var(--ease-standard);
+  transition: opacity var(--duration-fast) var(--ease-standard);
 }

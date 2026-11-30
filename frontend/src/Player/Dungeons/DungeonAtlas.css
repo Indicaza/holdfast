@@ -12,7 +12,7 @@
 
 .gw-atlas__bar > .gw-atlas-filters { flex: 1; min-width: 0; }
 .gw-atlas-filters__search { flex: 1 1 16rem; min-width: min(100%, 12rem); }
-.gw-atlas-filters__search input { width: 100%; min-width: 0; flex: 1; text-align: left; }
+.gw-atlas-filters .gw-atlas-filters__search input { width: 100%; min-width: 0; flex: 1; text-align: left; }
 .gw-atlas-filters > label.gw-filter:not(.gw-atlas-filters__search) { flex: 1 1 11rem; max-width: 20rem; }
 .gw-atlas-filters > .gw-filter select { flex: 1; min-width: 0; max-width: none; }
 .gw-atlas__count { margin: 0; font-size: 13px; }
@@ -48,10 +48,10 @@
   background: var(--gw-panel);
   color: inherit;
   text-decoration: none;
-  transition: border-color 0.15s, transform 0.15s;
+  transition: border-color 0.15s, background-color 0.15s;
 }
 
-.gw-atlas-card__link:hover, .gw-atlas-card__link:focus-visible { border-color: var(--gw-accent-line); transform: translateY(-1px); }
+.gw-atlas-card__link:hover, .gw-atlas-card__link:focus-visible { border-color: var(--gw-accent-line); background-color: var(--gw-panel-2); }
 .gw-atlas-card__link:focus-visible { outline: 2px solid var(--gw-accent); outline-offset: 2px; }
 .gw-atlas-card.is-fit .gw-atlas-card__link { border-color: color-mix(in srgb, var(--gw-ok) 35%, transparent); }
 
@@ -499,4 +499,41 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .gw-qplan__toggle svg { transition: transform 0.15s; }
+}
+
+@media (max-width: 620px) {
+  .gw-atlas__bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .gw-atlas__bar > .gw-btn { align-self: flex-start; }
+
+  .gw-atlas__bar > .gw-atlas-filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
+  .gw-atlas-filters__search,
+  .gw-atlas-filters__levels,
+  .gw-atlas-filters > .gw-loot__check {
+    grid-column: 1 / -1;
+  }
+
+  .gw-atlas-filters > .gw-filter {
+    min-height: 2.5rem;
+  }
+
+  .gw-atlas-filters__levels input {
+    width: 3.75rem;
+  }
+
+  .gw-atlas-filters__levels input[type="number"] {
+    appearance: textfield;
+  }
+
+  .gw-atlas-filters__levels input::-webkit-inner-spin-button {
+    appearance: none;
+  }
 }

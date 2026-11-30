@@ -134,10 +134,10 @@ export default function PlayerAuctions({ server = '', queryString = '', characte
           {['top-left', 'top-right', 'bottom-left', 'bottom-right', 'top', 'bottom', 'left', 'right'].map((piece) => <span key={piece} className={`ah__piece ah__piece--${piece}`} />)}
         </div>
         <div className="ah__band">
-          <span className="ah-nav" role="group" aria-label="Auction House history">
+          {markets.length || steps.canBack || steps.canForward ? <span className="ah-nav" role="group" aria-label="Auction House history">
             <button type="button" onClick={auctionBack} disabled={!steps.canBack} aria-label="Back" title="Back">◀</button>
             <button type="button" onClick={auctionForward} disabled={!steps.canForward} aria-label="Forward" title="Forward">▶</button>
-          </span>
+          </span> : null}
           <span className="ah__band-spacer" />
           <h2 className="ah__title">{diagnostics ? 'Auction House Diagnostics' : 'Browse Auctions'}</h2>
           <span className="ah__band-spacer" />

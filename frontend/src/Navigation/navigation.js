@@ -30,7 +30,7 @@ export function navigate(to, { replace = false, preserveScroll = false, state = 
   window.history[replace ? 'replaceState' : 'pushState'](state, '', url)
   // Existing listeners (hash views, modals) follow popstate.
   window.dispatchEvent(new PopStateEvent('popstate'))
-  if (!samePage && !url.hash && !preserveScroll) window.scrollTo(0, 0)
+  if (!samePage && !url.hash && !preserveScroll) window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
 }
 
 // Paths the server answers itself (API, downloads, OAuth), never the app.
