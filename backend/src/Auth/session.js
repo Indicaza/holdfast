@@ -9,7 +9,11 @@ const MAX_SESSION_TOKEN_LENGTH = 3800;
 const MAX_USER_ID_LENGTH = 100;
 const MAX_PERMISSIONS = 50;
 const MAX_PERMISSION_LENGTH = 100;
+const MAX_SESSION_ID_LENGTH = 100;
 const MAX_SESSION_CLOCK_SKEW_MS = 5 * 60 * 1000;
+// The furthest ahead any accepted session can expire.
+export const MAX_SESSION_LIFETIME_MS =
+  SESSION_MAX_AGE_SECONDS * 1000 + MAX_SESSION_CLOCK_SKEW_MS;
 const BASE64URL_PATTERN = /^[A-Za-z0-9_-]+$/;
 
 function readCookie(header, name) {
@@ -136,6 +140,23 @@ function areValidPermissions(permissions) {
   );
 }
 
+function isValidSessionId(sessionId) {
+  return (
+    typeof sessionId === "string" &&
+    Boolean(sessionId) &&
+    sessionId.length <= MAX_SESSION_ID_LENGTH
+  );
+}
+
+// Cookies from before sessions had IDs. The account and its verification time
+// identify the sign-in: /api/me reissued cookies without changing either.
+function legacySessionId(session) {
+  return crypto
+    .createHash("sha256")
+    .update(`legacy-session:${session.user.id.trim()}:${session.verifiedAt ?? ""}`)
+    .digest("base64url");
+}
+
 function validateSession(session) {
   if (!session || typeof session !== "object" || Array.isArray(session)) {
     return null;
@@ -159,8 +180,7 @@ function validateSession(session) {
   if (
     !Number.isSafeInteger(session.exp) ||
     session.exp <= now ||
-    session.exp >
-      now + SESSION_MAX_AGE_SECONDS * 1000 + MAX_SESSION_CLOCK_SKEW_MS
+    session.exp > now + MAX_SESSION_LIFETIME_MS
   ) {
     return null;
   }
@@ -174,8 +194,13 @@ function validateSession(session) {
     return null;
   }
 
+  if (session.sessionId !== undefined && !isValidSessionId(session.sessionId)) {
+    return null;
+  }
+
   return {
     ...session,
+    sessionId: session.sessionId ?? legacySessionId(session),
     user: {
       ...session.user,
       id: session.user.id.trim(),
@@ -222,6 +247,12 @@ export function attachSession(req, res, next) {
   next();
 }
 
+// What a reissued cookie keeps from the session it replaces. Without these,
+// setSession starts a new session.
+export function continuedSession({ sessionId, exp }) {
+  return { sessionId, exp };
+}
+
 export function setSession(res, sessionData) {
   if (!isValidUserId(sessionData?.user?.id)) {
     throw new Error("A session requires a user ID");
@@ -235,19 +266,29 @@ export function setSession(res, sessionData) {
     throw new Error("Session permissions are invalid");
   }
 
+  const now = Date.now();
+  const latestExpiry = now + SESSION_MAX_AGE_SECONDS * 1000;
+  const expiresAt = Number.isSafeInteger(sessionData.exp)
+    ? Math.min(sessionData.exp, latestExpiry)
+    : latestExpiry;
   const session = {
     ...sessionData,
+    sessionId: sessionData.sessionId ?? crypto.randomUUID(),
     user: {
       ...sessionData.user,
       id: sessionData.user.id.trim(),
     },
     permissions: [...new Set(permissions)],
-    exp: Date.now() + SESSION_MAX_AGE_SECONDS * 1000,
+    exp: expiresAt,
   };
 
   res.append(
     "Set-Cookie",
-    serializeCookie(SESSION_COOKIE, encodeSession(session), SESSION_MAX_AGE_SECONDS),
+    serializeCookie(
+      SESSION_COOKIE,
+      encodeSession(session),
+      Math.max(0, Math.floor((expiresAt - now) / 1000)),
+    ),
   );
 }
 

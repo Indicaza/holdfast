@@ -13,7 +13,8 @@ import {
   requirePermission,
   resolveMemberAccess,
 } from "./Auth/permissions.js";
-import { attachSession, setSession } from "./Auth/session.js";
+import { attachSession, continuedSession, setSession } from "./Auth/session.js";
+import { rejectRevokedSession } from "./Auth/sessionRevocation.js";
 import { createCharacterRouter } from "./Character/characterRouter.js";
 import { createGuildweaverAdminRouter } from "./Character/guildweaverAdminRouter.js";
 import { createIntelligenceRouter } from "./Character/intelligenceRouter.js";
@@ -115,7 +116,7 @@ export function createApp({ discordAuthOptions, developmentAuthOptions, publicGa
     }
     return next();
   });
-  app.use(attachSession);
+  app.use(attachSession, rejectRevokedSession);
   app.use("/api/bridge", createCharacterRouter());
   app.use("/api/bridge", createGuildweaverQuestRouter());
   app.use("/api/bridge", createLootBridgeRouter());
@@ -326,6 +327,7 @@ export function createApp({ discordAuthOptions, developmentAuthOptions, publicGa
     req.auth.authority = authority;
 
     setSession(res, {
+      ...continuedSession(req.auth),
       user: req.auth.user,
       permissions: authority.permissions,
       homeServer,

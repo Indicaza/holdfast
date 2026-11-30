@@ -13,6 +13,7 @@ import {
   setSession,
   signWithSessionSecret,
 } from "./session.js";
+import { revokeSession } from "./sessionRevocation.js";
 
 const DISCORD_API_URL = "https://discord.com/api/v10";
 const DISCORD_AUTHORIZE_URL = "https://discord.com/oauth2/authorize";
@@ -408,6 +409,7 @@ export function createDiscordAuthRouter({
   upsertMember = upsertGuildMember,
   permissionResolver = resolvePermissions,
   setSessionImpl = setSession,
+  revokeSessionImpl = revokeSession,
   logger = console,
 } = {}) {
   const router = Router();
@@ -571,6 +573,18 @@ export function createDiscordAuthRouter({
   });
 
   router.post("/logout", (req, res) => {
+    if (req.auth) {
+      try {
+        revokeSessionImpl(req.auth.sessionId);
+      } catch (error) {
+        // The cookie stays, so the player can try again: without it, the
+        // session's copies could not be ended.
+        logger.error("Unable to revoke the session", error);
+        res.status(503).json({ error: "logout_unavailable" });
+        return;
+      }
+    }
+
     clearSession(res);
     res.status(204).end();
   });

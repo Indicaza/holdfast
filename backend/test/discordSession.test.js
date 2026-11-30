@@ -194,7 +194,7 @@ test("members who leave Holdfast's server keep their account without Holdfast pe
   const { events, middleware } = harness({
     fetchImpl: async (url, options) => {
       events.fetches.push({ url: String(url), options });
-      return jsonResponse({ message: "Unknown Member" }, 404);
+      return jsonResponse({ message: "Unknown Member", code: 10007 }, 404);
     },
   });
   const result = await run(middleware, request(USER_ONE, { permissions: ["quests.edit"] }));
@@ -211,7 +211,7 @@ test("members who leave Holdfast's server keep their account without Holdfast pe
 
 test("outside players are revalidated without being marked departed again", async () => {
   const { events, middleware } = harness({
-    fetchImpl: async () => jsonResponse({ message: "Unknown Member" }, 404),
+    fetchImpl: async () => jsonResponse({ message: "Unknown Member", code: 10007 }, 404),
   });
   const result = await run(middleware, request(USER_ONE, { homeServer: false }));
 
