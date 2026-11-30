@@ -3,9 +3,12 @@ import {
   upsertGuildMember,
 } from "../Guild/memberRepository.js";
 import { resolvePermissions } from "./permissionResolver.js";
-import { setSession } from "./session.js";
+import { continuedSession, setSession } from "./session.js";
 
 const DISCORD_API_URL = "https://discord.com/api/v10";
+// Discord's "Unknown member". Its other 404s, such as "Unknown guild" (10004),
+// can mean a wrong server ID or a removed bot, not that the member left.
+const DISCORD_UNKNOWN_MEMBER_CODE = 10007;
 const DEFAULT_REVERIFY_SECONDS = 30 * 24 * 60 * 60;
 const MIN_REVERIFY_SECONDS = 60;
 const MAX_REVERIFY_SECONDS = DEFAULT_REVERIFY_SECONDS;
@@ -63,12 +66,14 @@ function sessionUserFromMember(member, fallbackUser) {
   };
 }
 
-// Reads the rest of the body so the connection can be reused.
-async function drainResponseBody(response) {
+// Discord's JSON error code, or null. Reading the body also lets the
+// connection be reused. Nothing else from it is kept.
+async function readDiscordErrorCode(response) {
   try {
-    await response.text();
+    const body = await response.json();
+    return Number.isInteger(body?.code) ? body.code : null;
   } catch {
-    // Draining is best-effort.
+    return null;
   }
 }
 
@@ -94,18 +99,22 @@ async function fetchGuildMember(userId, { env, fetchImpl }) {
     },
   );
 
-  if (response.status === 404) {
-    await drainResponseBody(response);
-    return null;
-  }
-
   if (!response.ok) {
-    await drainResponseBody(response);
+    const discordErrorCode = await readDiscordErrorCode(response);
+
+    if (
+      response.status === 404 &&
+      discordErrorCode === DISCORD_UNKNOWN_MEMBER_CODE
+    ) {
+      return null;
+    }
+
     const error = new Error(
       `Discord membership verification failed with ${response.status}`,
     );
     error.code = "discord_revalidation_failed";
     error.status = response.status;
+    error.discordErrorCode = discordErrorCode;
     error.discordRequestId =
       response.headers?.get?.("x-ratelimit-bucket") ||
       response.headers?.get?.("x-request-id") ||
@@ -269,6 +278,7 @@ export function createDiscordSessionRefresher({
         }
 
         req.auth = {
+          ...continuedSession(req.auth),
           user: verification.sessionUser,
           permissions: [],
           homeServer: false,
@@ -280,6 +290,7 @@ export function createDiscordSessionRefresher({
       }
 
       req.auth = {
+        ...continuedSession(req.auth),
         user: verification.sessionUser,
         permissions: verification.permissions,
         homeServer: true,
