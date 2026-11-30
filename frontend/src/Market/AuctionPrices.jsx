@@ -66,7 +66,7 @@ export function PriceList({ ladder, points = [], limit = 0 }) {
 }
 
 // The figures under an item's header: what is listed and what it costs.
-export function ItemSummary({ summary, metrics }) {
+export function ItemSummary({ summary, metrics, publicData = false }) {
   if (!summary) return null
   const median = metrics?.median7d?.value ?? null
   return (
@@ -74,8 +74,9 @@ export function ItemSummary({ summary, metrics }) {
       <div><dt>Lowest buyout</dt><dd><Coins value={summary.minUnitBuyout} /></dd>{summary.minQuantity ? <small>{summary.minQuantity.toLocaleString('en-US')} at this price</small> : null}</div>
       <div><dt>Available</dt><dd>{summary.quantity.toLocaleString('en-US')}</dd><small>{summary.listings ? `${summary.listings.toLocaleString('en-US')} auctions` : 'auctions not reported'}</small></div>
       <div><dt>Typical buyout</dt><dd><Coins value={summary.typicalUnitBuyout} /></dd><small>middle of what is listed</small></div>
-      <div><dt>7-day median</dt><dd>{median === null ? <span className="ah-faint" title={metrics?.median7d?.reason}>not enough data</span> : <Coins value={median} />}</dd>
-        {median !== null ? <small>{metrics.median7d.samples} hours observed</small> : null}</div>
+      {publicData ? <div><dt>14-day median</dt><dd><Coins value={summary.referenceDays >= 3 ? summary.referencePrice : null} /></dd>
+        {summary.referenceDays >= 3 ? <small>{summary.referenceDays} days observed</small> : <small>not enough data</small>}</div> : <div><dt>7-day median</dt><dd>{median === null ? <span className="ah-faint" title={metrics?.median7d?.reason}>not enough data</span> : <Coins value={median} />}</dd>
+        {median !== null ? <small>{metrics.median7d.samples} hours observed</small> : null}</div>}
       <div><dt>24 hours</dt><dd><Change pct={metrics?.change24h?.pct ?? summary.change24hPct} /></dd>{metrics?.change24h?.reason ? <small title={metrics.change24h.reason}>no comparison yet</small> : null}</div>
       <div><dt>Seen</dt><dd><Freshness price={summary} /></dd></div>
     </dl>

@@ -1020,3 +1020,16 @@ span.ah-head { cursor: default; }
   .ah-table .ah-col-quantity { width: 64px; }
   .ah-table .ah-col-fav { width: 28px; }
 }
+
+.ah-result-item {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.ah-result-item:hover .ah-item__name {
+  text-decoration: underline;
+}

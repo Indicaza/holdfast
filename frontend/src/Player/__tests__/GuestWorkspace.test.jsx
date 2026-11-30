@@ -1,19 +1,26 @@
+import { useSyncExternalStore } from 'react'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { clearResources } from '../../Api/resourceCache.js'
 import { SessionContext } from '../../Auth/sessionContext.js'
+import { subscribeLocation } from '../../Navigation/navigation.js'
 import PlayerDashboard from '../PlayerDashboard.jsx'
 import { DASHBOARD_VIEWS } from '../playerModel.js'
 import { FIXTURE_DETAILS, FIXTURE_DUNGEON_LIST } from '../Dungeons/__fixtures__/atlas.js'
 
 const guest = { status: 'ready', authenticated: false, user: null, guild: null, hasPermission: () => false, signIn: vi.fn(), refresh: vi.fn() }
 
+function RoutedDashboard({ section }) {
+  const queryString = useSyncExternalStore(subscribeLocation, () => window.location.search)
+  return <PlayerDashboard section={section} queryString={queryString} />
+}
+
 function open(path, section, session = guest) {
   window.history.replaceState(null, '', path)
   return render(
     <SessionContext.Provider value={session}>
-      <PlayerDashboard section={section} queryString={window.location.search} />
+      <RoutedDashboard section={section} />
     </SessionContext.Provider>,
   )
 }
@@ -25,7 +32,7 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
-test.each(DASHBOARD_VIEWS.map((view) => view.id).filter((id) => !['overview', 'dungeons'].includes(id)))('a guest on %s sees the workspace and requests nothing', async (section) => {
+test.each(DASHBOARD_VIEWS.map((view) => view.id).filter((id) => !['overview', 'dungeons', 'auctions'].includes(id)))('a guest on %s sees the workspace and requests nothing', async (section) => {
   open(`/dashboard/${section}?character=someone&run=1&open=36`, section)
   expect(screen.getByRole('navigation', { name: 'Dashboard workspaces' })).toBeTruthy()
   expect(within(screen.getByRole('main')).getByRole('button', { name: 'Sign in with Discord' })).toBeTruthy()
@@ -84,7 +91,7 @@ test('a deep link stays put, and signing in returns to it', () => {
   const path = '/dashboard/auctions?item=2589'
   open(path, 'auctions')
   expect(`${window.location.pathname}${window.location.search}`).toBe(path)
-  fireEvent.click(within(screen.getByRole('banner')).getByRole('button', { name: 'Sign in with Discord' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Sign in with Discord' }))
   expect(guest.signIn).toHaveBeenCalledWith(path)
 })
 
@@ -102,4 +109,75 @@ test('a signed-in player still loads their overview at the same address', async 
   expect(String(globalThis.fetch.mock.calls[0][0])).toContain('/api/player/overview')
   expect(window.location.pathname).toBe('/dashboard')
   expect(screen.getByRole('button', { name: /^Search/ })).toBeTruthy()
+})
+
+const marketApi = '/api/game-data/v1/auction-house'
+const normal = 'game:us:normal:alliance'
+const rp = 'game:us:rp-pvp:alliance'
+const item = { itemId: 2589, name: 'Linen Cloth', nameKnown: true, qualityId: 1 }
+const price = { itemKey: 'i:2589', quantity: 12, listings: 3, minUnitBuyout: 110, typicalUnitBuyout: 110, listing: 'listed' }
+
+function servePublicMarket() {
+  globalThis.fetch = vi.fn(async (input) => {
+    const { pathname, searchParams } = new URL(String(input), 'http://localhost')
+    const selected = searchParams.get('market')
+    const markets = [
+      { marketKey: normal, kind: 'client_house', realm: 'Normal', region: 'us', faction: 'alliance', name: 'Normal Alliance',
+        items: 1, lastCheckedAt: 200000, ageSeconds: 200, collection: { state: 'collecting' } },
+      { marketKey: rp, kind: 'client_house', realm: 'RP-PvP', region: 'us', faction: 'alliance', name: 'RP-PvP Alliance',
+        items: 0, lastCheckedAt: 100000, ageSeconds: 200000, stale: true, collection: { state: 'paused_by_admin' } },
+    ]
+    const responses = {
+      '/markets': { markets },
+      '/search': { page: 1, pageSize: 50, total: selected === normal ? 1 : 0, pageLimit: 100, results: selected === normal ? [{ item, ...price }] : [] },
+      '/suggest': { suggestions: [] },
+      '/items/2589': { item, itemKey: price.itemKey, marketKey: selected, variants: [price], listing: 'listed' },
+      '/items/2589/history': { series: [], range: searchParams.get('range') },
+    }
+    const body = pathname.startsWith(marketApi) && responses[pathname.slice(marketApi.length)]
+    return new Response(JSON.stringify(body || {}), { status: body ? 200 : 401, headers: { 'Content-Type': 'application/json' } })
+  })
+}
+
+test('a guest searches, opens prices and history, and changes realm using public reads only', async () => {
+  servePublicMarket()
+  open('/dashboard/auctions', 'auctions')
+  expect(await screen.findByText(/Last checked.*Collecting/)).toBeTruthy()
+  fireEvent.change(screen.getByRole('combobox', { name: 'Name' }), { target: { value: 'Linen' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Search', exact: true }))
+  expect(await screen.findByText('Results for “Linen”')).toBeTruthy()
+  const linen = await screen.findByRole('button', { name: 'Linen Cloth' })
+  fireEvent.click(linen)
+  const inspector = await screen.findByRole('dialog', { name: /Linen Cloth/ })
+  expect(await within(inspector).findByText('Lowest buyout')).toBeTruthy()
+  fireEvent.click(within(inspector).getByRole('tab', { name: 'History' }))
+  expect(await within(inspector).findByText(/No complete observations in this range/)).toBeTruthy()
+  expect(within(inspector).queryByRole('button', { name: 'All' })).toBeNull()
+  expect(screen.queryByRole('button', { name: /favorites/i })).toBeNull()
+  fireEvent.click(linen.closest('tr'))
+  fireEvent.keyDown(document, { key: 'f' })
+  fireEvent.change(screen.getByRole('combobox', { name: 'Auction house' }), { target: { value: rp } })
+  expect(await screen.findByText(/out of date.*Collection paused by an administrator/)).toBeTruthy()
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Linen Cloth' })).toBeNull())
+  expect(requests()).toContain(`${marketApi}/items/2589/history`)
+  expect(requests().every((path) => path.startsWith(`${marketApi}/`))).toBe(true)
+  expect(globalThis.fetch.mock.calls.every(([, options]) => options.credentials === 'omit')).toBe(true)
+})
+
+test('a public auction history link keeps its selected house and opens within the available range', async () => {
+  servePublicMarket()
+  const path = `/dashboard/auctions?market=${encodeURIComponent(normal)}&item=2589&tab=history&range=all`
+  open(path, 'auctions')
+  expect(await screen.findByRole('tabpanel', { name: 'History' })).toBeTruthy()
+  await waitFor(() => expect(globalThis.fetch.mock.calls.some(([url]) => String(url).includes('range=1y'))).toBe(true))
+  fireEvent.click(screen.getByRole('button', { name: 'Sign in with Discord' }))
+  expect(guest.signIn).toHaveBeenCalledWith(path)
+})
+
+test('a guest must choose another house when their linked house is unavailable', async () => {
+  servePublicMarket()
+  open('/dashboard/auctions?market=game:us:missing:alliance&item=2589', 'auctions')
+  expect(await screen.findByText('That house is unavailable. Choose a house to browse.')).toBeTruthy()
+  expect(screen.getByRole('combobox', { name: 'Auction house' }).value).toBe('')
+  expect(requests()).toEqual([`${marketApi}/markets`])
 })

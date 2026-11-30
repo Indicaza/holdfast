@@ -83,6 +83,10 @@ function GuestAccount({ session }) {
 function GuestSection({ view, queryString }) {
   if (view.id === 'dungeons') return <PlayerDungeons server="" queryString={queryString} />
   if (view.id === 'map') return <PlayerMap queryString={queryString} />
+  if (view.id === 'auctions') {
+    const server = new URLSearchParams(queryString).get('server')
+    return <PlayerAuctions server={server === 'all' ? '' : server || ''} queryString={queryString} />
+  }
   if (view.id === 'farming') {
     const params = new URLSearchParams(queryString)
     const map = new URLSearchParams()
@@ -282,7 +286,7 @@ export default function PlayerDashboard({ section = 'overview', queryString = ''
         mobileOpen={mobileOpen}
         onToggleCollapsed={toggleCollapsed}
         onToggleMobile={setMobileOpen}
-        fill={view.id === 'map' || (view.id === 'dungeons' && journalFillsPage(queryString))}
+        fill={view.id === 'map' || view.id === 'auctions' || (view.id === 'dungeons' && journalFillsPage(queryString))}
       >
         <PublicDataContext.Provider value={true}><GuestSection view={view} queryString={queryString} /></PublicDataContext.Provider>
       </PlayerShell>

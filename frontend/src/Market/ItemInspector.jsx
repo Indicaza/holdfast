@@ -1,3 +1,4 @@
+import { usePublicData } from '../Api/publicData.js'
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
@@ -98,7 +99,7 @@ const InspectorWindow = memo(function InspectorWindow({ win, order, focusAt, mar
       {win.collapsed ? null : (
         <>
           <div className="gw-insp__body">
-            <InspectorContent itemId={win.itemId} itemKey={win.itemKey} marketKey={marketKey} marketName={marketName} tab={win.tab === 'history' ? 'history' : 'overview'}
+            <InspectorContent key={win.range} initialRange={win.range} itemId={win.itemId} itemKey={win.itemKey} marketKey={marketKey} marketName={marketName} tab={win.tab === 'history' ? 'history' : 'overview'}
               onTab={onTab} favorite={favorite} onFavoritesChange={onFavoritesChange} onIdentity={onIdentity} onOpenVariant={open} />
           </div>
           <span className="gw-insp__resize" role="presentation" onPointerDown={(event) => gesture(event, 'resize')} />
@@ -111,16 +112,18 @@ const InspectorWindow = memo(function InspectorWindow({ win, order, focusAt, mar
 // What one item window shows: the item's header (icon, name, tooltip,
 // favorite, add to a list), then Prices (the figures and every price level
 // on this house) or History. The same item endpoints as the Sell tab.
-const InspectorContent = memo(function InspectorContent({ itemId, itemKey, marketKey, marketName, tab, onTab, favorite, onFavoritesChange, onIdentity, onOpenVariant }) {
+const InspectorContent = memo(function InspectorContent({ itemId, itemKey, marketKey, marketName, tab, onTab, favorite, onFavoritesChange, onIdentity, onOpenVariant, initialRange = '7d' }) {
+  const publicData = usePublicData()
   const market = useItemMarket({ itemId, itemKey, marketKey })
   const { detail, analysis, focusKey, here } = market
-  const [range, setRange] = useState('7d')
-  const history = useItemHistory({ itemId, itemKey: focusKey, marketKey, range, enabled: tab === 'history' })
+  const [range, setRange] = useState(initialRange)
+  const history = useItemHistory({ itemId, itemKey: focusKey, marketKey, range, enabled: tab === 'history' && (!publicData || Boolean(detail.data)) })
   const data = detail.data
   useEffect(() => {
     if (data?.item?.name) onIdentity({ name: here?.variantName || data.item.name, qualityId: data.item.qualityId })
   }, [data, here, onIdentity])
   if (detail.status === 'loading') return <div className="ah-loading" aria-label="Loading">Loading</div>
+  if (publicData && detail.status === 'missing') return <div className="ah-empty">This item is unavailable on this auction house.</div>
   if (detail.status === 'error' || detail.status === 'missing') return <div className="ah-empty">This item could not be loaded. <button type="button" className="ah-button" onClick={detail.reload}>Retry</button></div>
   if (!data) return null
   const item = data.item
@@ -139,7 +142,7 @@ const InspectorContent = memo(function InspectorContent({ itemId, itemKey, marke
         </div>
       ) : (
         <div className="ah-insp__panel" role="tabpanel" aria-label="History">
-          <MarketCharts history={history.data} range={range} onRange={setRange} compact status={history.status} />
+          <MarketCharts history={history.data} range={range} onRange={setRange} bounded={publicData} compact status={history.status} onRetry={history.reload} />
           <MetricsTable metrics={analysis.data?.metrics} />
           <p className="ah-prices__note">{analysis.data?.disclaimer || 'Observed asking prices and listed supply, not sales.'}</p>
         </div>

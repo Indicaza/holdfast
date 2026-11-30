@@ -362,22 +362,23 @@ function point(row, resolution) {
 }
 
 // Points for one item variant in the given markets, per market and source.
-export function readSeriesInDatabase(db, { marketKeys, itemKey, range = "7d", now }) {
+export function readSeriesInDatabase(db, { marketKeys, itemKey, range = "7d", now, publicOnly = false }) {
   const name = SERIES_RANGES[range] ? range : "7d";
   const spec = SERIES_RANGES[name];
-  const watched = isWatchedInDatabase(db, marketKeys, itemKey);
+  const watched = !publicOnly && isWatchedInDatabase(db, marketKeys, itemKey);
   const resolution = watched && spec.watched ? spec.watched : spec.resolution;
   const placeholders = marketKeys.map(() => "?").join(",");
+  const sourceScope = publicOnly ? "AND source_type IN ('addon_scan', 'official_api', 'provider')" : "";
   let rows;
   if (resolution === "hour") {
-    rows = db.prepare(`SELECT * FROM market_series_hourly WHERE market_key IN (${placeholders}) AND item_key = ? AND hour >= ? ORDER BY hour`)
-      .all(...marketKeys, itemKey, Math.floor((now - spec.seconds) / 3600));
+    rows = db.prepare(`SELECT * FROM market_series_hourly WHERE market_key IN (${placeholders}) AND item_key = ? ${sourceScope} AND hour >= ? ${publicOnly ? "AND hour <= ?" : ""} ORDER BY hour`)
+      .all(...marketKeys, itemKey, Math.floor((now - spec.seconds) / 3600), ...(publicOnly ? [Math.floor(now / 3600)] : []));
   } else {
     const { table, column } = RESOLUTION_TABLES[resolution];
     // A week or month that started before the range still overlaps it.
     const from = spec.seconds ? (resolution === "week" ? weekOf(dayOf(now - spec.seconds)) : resolution === "month" ? monthOf(dayOf(now - spec.seconds)) : dayOf(now - spec.seconds)) : "0000-00-00";
-    rows = db.prepare(`SELECT * FROM ${table} WHERE market_key IN (${placeholders}) AND item_key = ? AND ${column} >= ? ORDER BY ${column}`)
-      .all(...marketKeys, itemKey, from);
+    rows = db.prepare(`SELECT * FROM ${table} WHERE market_key IN (${placeholders}) AND item_key = ? ${sourceScope} AND ${column} >= ? ${publicOnly ? `AND ${column} <= ?` : ""} ORDER BY ${column}`)
+      .all(...marketKeys, itemKey, from, ...(publicOnly ? [dayOf(now)] : []));
   }
   const groups = new Map();
   for (const row of rows) {

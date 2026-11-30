@@ -24,6 +24,7 @@ import { createBlizzardGameDataProvider } from "./GameData/blizzardGameDataProvi
 import { createBlizzardIconMediaResolver } from "./GameData/blizzardIconMedia.js";
 import { createPlayerRouter } from "./Player/playerRouter.js";
 import { createMarketRouter } from "./Market/marketRouter.js";
+import { createPublicMarketRouter } from "./Market/publicMarketRouter.js";
 import {
   createDevelopmentAuthRouter,
   developmentAuthEnabled,
@@ -237,6 +238,7 @@ export function createApp({ discordAuthOptions, developmentAuthOptions, publicGa
   app.use("/api/game-data/v1", (req, res, next) => (req.path.startsWith("/icons/") ? publicIconLimit : publicDataLimit)(req, res, next));
   app.use("/api/game-data/v1/dungeons", createPublicAtlasRouter());
   app.use("/api/game-data/v1/world-atlas", createPublicWorldAtlasRouter());
+  app.use("/api/game-data/v1/auction-house", createPublicMarketRouter());
   app.use("/api/game-data/v1", createPublicGameDataRouter({ ...(developmentAuthEnabled(developmentEnv) ? { iconMediaResolver: createDevelopmentIconMediaResolver() } : {}), ...publicGameDataOptions }));
   app.use("/api/notifications", createNotificationRouter());
   // What the site offers right now. Public, for the production monitor and

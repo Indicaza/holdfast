@@ -2,6 +2,7 @@ import './AuctionHouse.css'
 
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 
+import { usePublicData } from '../Api/publicData.js'
 import { useSession } from '../Auth/sessionContext.js'
 import { navigate } from '../Navigation/navigation.js'
 import AuctionBrowse from './AuctionBrowse.jsx'
@@ -9,7 +10,7 @@ import { auctionBack, auctionForward, auctionHistory, goAuction, startAuctionHis
 import { InspectorLayer } from './ItemInspector.jsx'
 import MarketDiagnostics from './MarketDiagnostics.jsx'
 import { factionForServer, marketChoices } from './marketBrowse.js'
-import { auctionHref, collectionText, formatAge, isBlankState, readAuctionState, storeAuctionQuery, storedAuctionQuery } from './marketFormat.js'
+import { auctionHref, collectionText, formatAge, formatDateTime, isBlankState, readAuctionState, storeAuctionQuery, storedAuctionQuery } from './marketFormat.js'
 import { useInspectors } from './useInspectors.js'
 import { useMarketResource, useMarkets } from './useMarket.js'
 
@@ -20,6 +21,7 @@ function HousePicker({ choices, market, onChange }) {
     <label className="ah-house">
       <span className="gw-sr">Auction house</span>
       <select value={market?.marketKey || ''} onChange={(event) => onChange(event.target.value)} aria-label="Auction house">
+        {!market ? <option value="" disabled>Choose an auction house</option> : null}
         {choices.map((group) => (
           <optgroup key={group.label} label={group.label}>
             {group.markets.map((entry) => <option key={entry.marketKey} value={entry.marketKey}>{entry.label}</option>)}
@@ -32,17 +34,17 @@ function HousePicker({ choices, market, onChange }) {
 
 // How current the house's data is, and whether new observations are being
 // collected for it at all. A failing or paused source is never hidden.
-function HouseFreshness({ market }) {
+function HouseFreshness({ market, publicData }) {
   if (!market) return null
   const failing = market.provider?.failing
-  const text = !market.lastCheckedAt ? 'No data yet' : `Updated ${formatAge(market.ageSeconds)}`
+  const text = !market.lastCheckedAt ? 'No data yet' : `${publicData ? 'Last checked' : 'Updated'} ${formatAge(market.ageSeconds)}`
   const collection = collectionText(market.collection)
   const paused = collection && market.collection.state !== 'collecting' && market.collection.state !== 'stale'
-  const title = [failing ? `Refresh failing: ${market.provider.lastError}. Showing the last good data.` : null,
+  const title = [publicData && market.lastCheckedAt ? `Last checked ${formatDateTime(market.lastCheckedAt)}.` : null, failing ? `Refresh failing. Showing the last good data.${market.provider.lastError ? ` ${market.provider.lastError}` : ''}` : null,
     collection && collection.warn ? `${collection.text}. Prices shown are the last observed asking prices.` : null].filter(Boolean).join(' ')
   return (
     <span className={`ah-fresh${failing || market.stale || paused ? ' ah-fresh--warn' : ''}`} title={title || undefined}>
-      {text}{failing ? ' · refresh failing' : market.stale ? ' · out of date' : ''}{paused ? ' · collection paused' : ''}
+      {text}{failing ? ' · refresh failing' : market.lastCheckedAt && market.stale ? ' · out of date' : ''}{publicData && collection && market.collection.state !== 'stale' ? ` · ${collection.text}` : paused ? ' · collection paused' : ''}
     </span>
   )
 }
@@ -52,13 +54,15 @@ function HouseFreshness({ market }) {
 // floating windows with their price levels and history.
 export default function PlayerAuctions({ server = '', queryString = '', characters = [] }) {
   const session = useSession()
-  const isAdmin = session.hasPermission?.('site.admin') === true
+  const publicData = usePublicData()
+  const isAdmin = !publicData && session.hasPermission?.('site.admin') === true
   // Opening the Auction House from the menu returns to the last search.
   const restored = useRef(false)
   useEffect(() => {
     if (restored.current) return
     restored.current = true
     startAuctionHistory()
+    if (publicData) return
     const last = storedAuctionQuery()
     if (isBlankState(queryString) && last && !isBlankState(last)) {
       const params = new URLSearchParams(last)
@@ -67,30 +71,39 @@ export default function PlayerAuctions({ server = '', queryString = '', characte
       if (server) params.set('server', server)
       navigate(`/dashboard/auctions?${params}`, { replace: true, preserveScroll: true })
     }
-  }, [queryString, server])
-  useEffect(() => { storeAuctionQuery(queryString) }, [queryString])
+  }, [queryString, server, publicData])
+  useEffect(() => { if (!publicData) storeAuctionQuery(queryString) }, [queryString, publicData])
 
   const requested = useMemo(() => readAuctionState(queryString), [queryString])
   const faction = useMemo(() => factionForServer(characters, server), [characters, server])
-  const { status, markets, marketKey, market } = useMarkets(requested.market, server, faction)
-  const choices = useMemo(() => marketChoices(markets, server, faction), [markets, server, faction])
-  const state = useMemo(() => ({ ...requested, market: marketKey }), [requested, marketKey])
-  const favoriteData = useMarketResource(marketKey ? `/api/market/favorites?market=${encodeURIComponent(marketKey)}` : '')
+  const { status, markets, sources, marketKey, market, reload } = useMarkets(requested.market, server, faction)
+  const pickerServer = publicData && requested.market ? '' : server
+  const choices = useMemo(() => marketChoices(markets, pickerServer, faction), [markets, pickerServer, faction])
+  const state = useMemo(() => ({ ...requested, market: marketKey, page: publicData ? Math.min(requested.page, 100) : requested.page }), [requested, marketKey, publicData])
+  const favoriteData = useMarketResource(!publicData && marketKey ? `/api/market/favorites?market=${encodeURIComponent(marketKey)}` : '')
   const favoriteRows = useMemo(() => favoriteData.data?.favorites || [], [favoriteData.data])
   const favoriteSet = useMemo(() => new Set(favoriteRows.map((entry) => entry.item.itemId)), [favoriteRows])
   const reloadFavorites = favoriteData.reload
   const inputRef = useRef(null)
-  const inspectors = useInspectors()
+  const inspectors = useInspectors({ persistent: !publicData })
   const { open: openInspector, close: closeInspector } = inspectors.actions
   const diagnostics = state.tab === 'diagnostics' && isAdmin
 
   // A link to an item (dungeon loot, the item catalog) opens its window, on
   // History for a history link.
+  const publicLink = useRef('')
   useEffect(() => {
-    if (!state.item || !marketKey || diagnostics) return
-    openInspector({ itemId: state.item, itemKey: state.key || '', tab: state.tab === 'history' ? 'history' : 'overview' })
-    goAuction({ ...state, tab: 'browse', item: null, key: '' }, server, { replace: true })
-  }, [state, marketKey, server, openInspector, diagnostics])
+    if (!state.item || !marketKey || diagnostics) {
+      publicLink.current = ''
+      return
+    }
+    const link = [marketKey, state.item, state.key, state.tab, state.range].join('|')
+    if (publicData && publicLink.current === link) return
+    publicLink.current = link
+    openInspector({ itemId: state.item, itemKey: state.key || '', tab: state.tab === 'history' ? 'history' : 'overview',
+      ...(publicData ? { range: state.range === 'all' ? '1y' : state.range } : {}) })
+    if (!publicData) goAuction({ ...state, tab: 'browse', item: null, key: '' }, server, { replace: true })
+  }, [state, marketKey, server, openInspector, diagnostics, publicData])
 
   // Escape closes the item window on top, as in the game, unless something
   // inside the page (a menu, a field) used it.
@@ -110,7 +123,7 @@ export default function PlayerAuctions({ server = '', queryString = '', characte
   const steps = auctionHistory()
 
   if (status === 'loading') return <div className="ah ah--loading" aria-busy="true"><div className="ah-loading" aria-label="Loading">Loading</div></div>
-  if (status === 'error') return <div className="ah"><p className="ah-empty">The Auction House could not be loaded. Try again in a moment.</p></div>
+  if (status === 'error') return <div className="ah"><p className="ah-empty">The Auction House could not be loaded. <button type="button" className="ah-button" onClick={reload}>Retry</button></p></div>
   const swapped = requested.market && marketKey && requested.market !== marketKey
   return (
     <div className="ah" data-tab={diagnostics ? 'diagnostics' : 'browse'}>
@@ -129,8 +142,9 @@ export default function PlayerAuctions({ server = '', queryString = '', characte
           <h2 className="ah__title">{diagnostics ? 'Auction House Diagnostics' : 'Browse Auctions'}</h2>
           <span className="ah__band-spacer" />
           {markets.length ? <HousePicker choices={choices.groups} market={market} onChange={(next) => goAuction({ ...state, market: next, page: 1, sel: '' }, server)} /> : null}
-          <HouseFreshness market={market} />
-          {choices.otherServers ? <span className="ah-fresh ah-fresh--warn" role="status">No auction data from this server yet</span> : null}
+          <HouseFreshness market={market} publicData={publicData} />
+          {choices.otherServers && (!publicData || !market) ? <span className="ah-fresh ah-fresh--warn" role="status">No auction data from this server yet</span> : null}
+          {publicData && requested.market && !market && markets.length ? <span className="ah-fresh ah-fresh--warn" role="status">That house is unavailable. Choose a house to browse.</span> : null}
           {swapped ? <span className="ah-fresh ah-fresh--warn" role="status">That house is not available; showing {market?.name}</span> : null}
           {inspectors.windows.length ? (
             <>
@@ -143,10 +157,11 @@ export default function PlayerAuctions({ server = '', queryString = '', characte
         {!markets.length && !diagnostics ? (
           <div className="ah-empty ah-empty--wide">
             <strong>No auction data yet.</strong>
-            <p>Auction houses appear once Blizzard's auction data is connected on the server, or once a player with Guildweaver opens the auction house in the game and syncs.</p>
+            {publicData ? sources?.map((source) => <p key={source.label}>{source.label} · {collectionText(source)?.text}</p>)
+              : <p>Auction houses appear once Blizzard's auction data is connected on the server, or once a player with Guildweaver opens the auction house in the game and syncs.</p>}
           </div>
         ) : null}
-        {markets.length && !diagnostics ? (
+        {markets.length && !diagnostics && (!publicData || marketKey) ? (
           <>
             <AuctionBrowse state={state} server={server} active inputRef={inputRef} favorites={favoriteSet} favoriteRows={favoriteRows}
               favoritesStatus={favoriteData.status} onFavoritesChange={reloadFavorites} onInspect={onInspect} />
@@ -154,7 +169,7 @@ export default function PlayerAuctions({ server = '', queryString = '', characte
         ) : null}
         {diagnostics ? <div className="ah-pane ah-pane--single"><section className="ah-pane__right"><MarketDiagnostics /></section></div> : null}
       </div>
-      <InspectorLayer inspectors={inspectors} marketKey={marketKey} marketName={market?.name || ''} favorites={favoriteSet} onFavoritesChange={reloadFavorites} />
+      {!publicData || marketKey ? <InspectorLayer inspectors={inspectors} marketKey={marketKey} marketName={market?.name || ''} favorites={favoriteSet} onFavoritesChange={reloadFavorites} /> : null}
     </div>
   )
 }
