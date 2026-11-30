@@ -4,27 +4,38 @@
 //
 // The server decides (GUILDWEAVER_GUILD_FEATURES, backend/src/Features) and
 // says so with a meta tag in index.html. The Vite dev server serves its own
-// index.html, so local development can opt in with VITE_GUILD_FEATURES=true.
+// index.html, so local development can opt in with VITE_GUILD_FEATURES=true
+// (or =holdfast).
+//
+// Modes: 'on' (every guild surface), 'holdfast' (only Holdfast's homepage, at
+// /, and its join flow) and 'off'.
 
 function fromMeta(documentLike) {
   try {
-    return documentLike?.querySelector?.('meta[name="guildweaver-guild-features"]')?.getAttribute('content') === 'on'
+    return documentLike?.querySelector?.('meta[name="guildweaver-guild-features"]')?.getAttribute('content')
   } catch {
-    return false
+    return null
   }
 }
 
 function fromViteEnv() {
   try {
-    return import.meta.env?.VITE_GUILD_FEATURES === 'true'
+    const value = import.meta.env?.VITE_GUILD_FEATURES
+    return value === 'true' ? 'on' : value
   } catch {
-    return false
+    return null
   }
 }
 
+export function readGuildFeaturesMode(documentLike = globalThis.document) {
+  return [fromMeta(documentLike), fromViteEnv()].find((mode) => mode === 'on' || mode === 'holdfast') || 'off'
+}
+
 export function readGuildFeatures(documentLike = globalThis.document) {
-  return fromMeta(documentLike) || fromViteEnv()
+  return readGuildFeaturesMode(documentLike) === 'on'
 }
 
 // Read once: the setting cannot change while a page is open.
-export const guildFeaturesEnabled = readGuildFeatures()
+export const guildFeaturesMode = readGuildFeaturesMode()
+export const guildFeaturesEnabled = guildFeaturesMode === 'on'
+export const holdfastOnly = guildFeaturesMode === 'holdfast'

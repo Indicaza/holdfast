@@ -12,6 +12,8 @@ WORKDIR /app/backend
 ENV NODE_ENV=production
 ENV PORT=3000
 ENV GUILD_DATA_DIR=/data
+# The live site: Holdfast's homepage at /, no other guild surfaces.
+ENV GUILDWEAVER_GUILD_FEATURES=holdfast
 
 COPY backend/package.json backend/package-lock.json ./
 RUN npm ci --omit=dev

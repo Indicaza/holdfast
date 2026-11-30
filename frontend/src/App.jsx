@@ -10,14 +10,16 @@ import { useGuild } from './Guild/guildContext.js'
 import Home from './Home/Home.jsx'
 import PageLoading from './PageLoading/PageLoading.jsx'
 import SEO from './SEO/SEO.jsx'
-import { guildFeaturesEnabled } from './Features/guildFeatures.js'
+import { guildFeaturesEnabled, guildFeaturesMode } from './Features/guildFeatures.js'
 import {
   HOLDFAST_SLUG,
   guildNameFromSlug,
+  guildRouteFor,
   hiddenGuildPathname,
   legacyRedirectPathname,
   matchRoute,
   normalizePathname,
+  signedInHome,
 } from './routing.js'
 
 const Account = lazy(() => import('./Account/Account.jsx'))
@@ -249,16 +251,6 @@ function GuildRoute({ page, route, url, path }) {
   )
 }
 
-// Signed in, the app is one frame: the site's own pages a player uses (the
-// front page, the download, the account) open inside the dashboard instead
-// of a second, marketing-style navbar.
-const SIGNED_IN_HOMES = {
-  '/download': '/dashboard/sync',
-  '/guildweaver': '/dashboard/sync',
-  '/account': '/dashboard/account',
-  ...(guildFeaturesEnabled ? {} : { '/': '/dashboard' }),
-}
-
 function App() {
   const session = useSession()
   // Follow client-side navigation in a transition: React keeps the current
@@ -274,11 +266,14 @@ function App() {
   // player to the landing page or their dashboard instead.
   const redirectPathname = guildFeaturesEnabled
     ? legacyRedirectPathname(requestedPathname)
-    : hiddenGuildPathname(requestedPathname)
-  const signedInPathname = session.authenticated ? SIGNED_IN_HOMES[requestedPathname] || null : null
+    : hiddenGuildPathname(requestedPathname, guildFeaturesMode)
+  // Signed in, the app is one frame: the site's own pages a player uses open
+  // inside the dashboard instead of a second, marketing-style navbar.
+  const signedInTarget = signedInHome(requestedPathname, guildFeaturesMode)
+  const signedInPathname = session.authenticated ? signedInTarget : null
   // Until the session is known these pages would flash the signed-out
   // version first.
-  const awaitingSession = session.status === 'loading' && Boolean(SIGNED_IN_HOMES[requestedPathname])
+  const awaitingSession = session.status === 'loading' && Boolean(signedInTarget)
   const pathname = redirectPathname || signedInPathname || requestedPathname
   const route = matchRoute(pathname)
 
@@ -301,11 +296,9 @@ function App() {
     setHref(window.location.href)
   }, [signedInPathname, redirectPathname])
 
-  // /join opens Holdfast's join flow over Holdfast's home. Guild pages exist
-  // only while guild features are on; otherwise a slug is a missing page.
-  const guildRoute = !guildFeaturesEnabled ? null
-    : route?.name === 'join' ? { name: 'guild', slug: HOLDFAST_SLUG, section: 'join' }
-    : route?.name === 'guild' ? route : null
+  // /join opens Holdfast's join flow over Holdfast's home. A guild page that
+  // is switched off is a missing page.
+  const guildRoute = guildRouteFor(route, guildFeaturesMode)
   const hiddenRoute = !guildFeaturesEnabled && ['guild', 'join', 'register'].includes(route?.name)
   const page = guildRoute ? null : (!hiddenRoute && route && platformPages[route.name]) || notFoundPage
   const pageTitle = typeof page?.title === 'function' ? page.title(route) : page?.title

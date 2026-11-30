@@ -6,7 +6,7 @@ import { validSlug } from "../Guild/Directory/guildDirectoryModel.js";
 // instead, so link previews, crawlers and the first paint name the guild
 // before the app sets each page's own title.
 
-const HOLDFAST_HEAD = Object.freeze({
+export const HOLDFAST_HEAD = Object.freeze({
   title: "Holdfast | Alliance WoW Forever Guild",
   description:
     "Holdfast is an Alliance guild for WoW Forever focused on organized PvE, PvP, mentorship, shared prosperity, and a durable long-term community.",
@@ -19,9 +19,9 @@ export const GUILD_DIRECTORY_HEAD = Object.freeze({
     "Browse World of Warcraft guilds by faction, realm type, play style and schedule. Verified guilds show real activity synced by the Guildweaver addon.",
 });
 
-// Tells the app that guild features are on (frontend/src/Features).
-export function withGuildFeaturesMeta(html) {
-  const meta = '<meta name="guildweaver-guild-features" content="on" />';
+// Tells the app which guild features are on (frontend/src/Features).
+export function withGuildFeaturesMeta(html, mode = "on") {
+  const meta = `<meta name="guildweaver-guild-features" content="${mode}" />`;
   if (html.includes("</head>")) return html.replace("</head>", `  ${meta}\n  </head>`);
   return html.replace(/<title>/i, `${meta}<title>`);
 }

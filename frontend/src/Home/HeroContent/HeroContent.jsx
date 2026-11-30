@@ -53,7 +53,9 @@ function HeroContent({ story, content, crest = null, actions, onJoin }) {
         ) : (
           <a className="hero-content__primary" href={actions.primary.href}>{actions.primary.label}</a>
         )}
-        <a className="hero-content__secondary" href={actions.secondary.href}>{actions.secondary.label}</a>
+        {actions.secondary ? (
+          <a className="hero-content__secondary" href={actions.secondary.href}>{actions.secondary.label}</a>
+        ) : null}
       </div>
       <div className="hero-content__playback" role="group" aria-label="Story playback">
         <button type="button" aria-label="Previous scene" disabled={story.isLoading} onClick={() => story.playback.navigate(-1)}>

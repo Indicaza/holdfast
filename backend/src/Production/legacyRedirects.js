@@ -1,4 +1,4 @@
-import { guildFeaturesEnabled } from "../Features/guildFeatures.js";
+import { guildFeaturesMode } from "../Features/guildFeatures.js";
 
 // Permanent redirects from the single-guild site's paths to the multi-guild
 // layout: Holdfast's pages moved under /holdfast and the guild directory
@@ -29,9 +29,11 @@ export function legacyRedirectPathname(pathname) {
 }
 
 // Where a guild page goes while guild features are off, or null when the
-// path is not one of them.
-export function hiddenGuildPathname(pathname) {
+// path is not one of them. Holdfast-only, its join flow (where Discord
+// returns a recruit) stays.
+export function hiddenGuildPathname(pathname, mode = "off") {
   const normalized = pathname.replace(/\/+$/, "") || "/";
+  if (mode === "holdfast" && normalized === "/join") return null;
   if (["/guildos", "/intelligence", "/holdfast/intelligence"].includes(normalized)) return "/dashboard";
   if (["/guilds", "/register", "/join", "/holdfast"].includes(normalized)) return "/";
   if (/^\/(guilds|holdfast)\/.+/.test(normalized)) return "/";
@@ -44,7 +46,8 @@ export function redirectLegacyPaths(req, res, next) {
     return;
   }
 
-  const hidden = guildFeaturesEnabled() ? null : hiddenGuildPathname(req.path);
+  const mode = guildFeaturesMode();
+  const hidden = mode === "on" ? null : hiddenGuildPathname(req.path, mode);
   const target = hidden || legacyRedirectPathname(req.path);
   if (!target) {
     next();

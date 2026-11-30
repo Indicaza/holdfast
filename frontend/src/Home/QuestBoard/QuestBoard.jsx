@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { apiJson } from '../../Api/apiClient.js'
 import { useSession } from '../../Auth/sessionContext.js'
+import { holdfastOnly } from '../../Features/guildFeatures.js'
 import { useQuestSignup } from '../../Quests/QuestSignupFlow.jsx'
 import FoundingMission from '../FoundingMission/FoundingMission.jsx'
 import './QuestBoard.css'
@@ -273,7 +274,7 @@ function QuestBoard({ onJoin }) {
             <strong>{completedObjectives}/{objectiveCount}</strong>
             <small>objectives complete</small>
           </div>
-          {session.authenticated ? (
+          {session.authenticated && !holdfastOnly ? (
             <a className="quest-board__all-link" href={guildPath('/quests')}>
               View all quests
               <span aria-hidden="true">→</span>

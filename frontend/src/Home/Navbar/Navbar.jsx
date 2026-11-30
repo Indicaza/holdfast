@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { signInReturnTo } from '../../Auth/returnTo.js'
 import { useSession } from '../../Auth/sessionContext.js'
-import { guildFeaturesEnabled } from '../../Features/guildFeatures.js'
+import { guildFeaturesEnabled, holdfastOnly } from '../../Features/guildFeatures.js'
 import { useGuild } from '../../Guild/guildContext.js'
 import { GuildCrest } from '../../Guilds/GuildCrest.jsx'
 import { subscribeLocation } from '../../Navigation/navigation.js'
@@ -9,6 +9,8 @@ import NotificationBell from '../../Notifications/NotificationBell.jsx'
 import {
   accountMenuLinks,
   guildNavigationLinks,
+  guildweaverLink,
+  holdfastNavigationLinks,
   isActiveLink,
   myGuildLink,
   playerDisplayName,
@@ -22,7 +24,7 @@ import './Navbar.css'
 function GuildBrand({ slug, guild }) {
   const name = guild?.name || guildNameFromSlug(slug)
   return (
-    <a className="navbar__brand navbar__brand--guild" href={guildHref(slug)} aria-label={`${name} home`}>
+    <a className="navbar__brand navbar__brand--guild" href={holdfastOnly ? '/' : guildHref(slug)} aria-label={`${name} home`}>
       {slug === HOLDFAST_SLUG ? (
         <span className="navbar__brand-mark" aria-hidden="true">♜</span>
       ) : guild ? (
@@ -39,7 +41,7 @@ function GuildBrand({ slug, guild }) {
 
 export function PlatformBrand() {
   return (
-    <a className="navbar__brand navbar__brand--platform" href="/" aria-label="Guildweaver home">
+    <a className="navbar__brand navbar__brand--platform" href={holdfastOnly ? guildweaverLink.href : '/'} aria-label="Guildweaver home">
       <svg className="navbar__weave" width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
         <path d="M4 7 C10 7 10 21 16 21 S22 7 24 7" />
         <path d="M4 21 C10 21 10 7 16 7 S22 21 24 21" />
@@ -205,17 +207,19 @@ function Navbar({ variant = 'platform' }) {
   const { status, authenticated, user, guild: memberGuild, signIn, signOut, refresh, hasPermission } = useSession()
   const { slug, guild } = useGuild()
   const inGuild = variant === 'guild'
-  const links = inGuild ? guildNavigationLinks(slug, authenticated) : primaryNavigationLinks(guildFeaturesEnabled)
+  const holdfastSite = inGuild && holdfastOnly
+  const links = holdfastSite ? holdfastNavigationLinks
+    : inGuild ? guildNavigationLinks(slug, authenticated) : primaryNavigationLinks(guildFeaturesEnabled)
   const myGuild = guildFeaturesEnabled && !inGuild && authenticated ? myGuildLink(memberGuild) : null
   const accountLinks = accountMenuLinks(memberGuild, { guildFeatures: guildFeaturesEnabled, admin: hasPermission('site.admin') })
   useDismiss(menuOpen, setMenuOpen, { containerRef: menuContainerRef, buttonRef: menuButtonRef })
 
   return (
-    <header className={`navbar navbar--${variant}`}>
+    <header className={`navbar navbar--${variant} ${holdfastSite ? 'navbar--holdfast' : ''}`}>
       <div className="navbar__inner" ref={menuContainerRef}>
         <div className="navbar__identity">
           {inGuild ? <GuildBrand slug={slug} guild={guild} /> : <PlatformBrand />}
-          {inGuild ? (
+          {inGuild && !holdfastSite ? (
             <a className="navbar__platform-link" href="/" aria-label="Back to Guildweaver">
               <span aria-hidden="true">←</span><span className="navbar__platform-label"> Guildweaver</span>
             </a>
@@ -245,6 +249,9 @@ function Navbar({ variant = 'platform' }) {
           </nav>
 
           <div className="navbar__actions">
+            {holdfastSite ? (
+              <a className="navbar__sign-in-button navbar__button-guildweaver" href={guildweaverLink.href}>{guildweaverLink.label}</a>
+            ) : null}
             {status === 'loading' ? (
               // Holds the avatar's place so nothing shifts when the session
               // answers.
@@ -299,7 +306,10 @@ function Navbar({ variant = 'platform' }) {
           {authenticated ? accountLinks.filter((link) => link.href !== myGuild?.href && !links.some((shown) => shown.href === link.href)).map((link) => (
             <a key={link.href} className="navbar__mobile-link" href={link.href} aria-current={isActiveLink(pathname, link) ? 'page' : undefined} onClick={() => setMenuOpen(false)}>{link.label}</a>
           )) : null}
-          {inGuild ? (
+          {holdfastSite && status === 'ready' && !authenticated ? (
+            <button className="navbar__mobile-link" type="button" onClick={() => signIn(signInReturnTo())}>{signInNavigationLabel}</button>
+          ) : null}
+          {inGuild && !holdfastSite ? (
             <a className="navbar__mobile-link navbar__mobile-link--platform" href="/" onClick={() => setMenuOpen(false)}>← Guildweaver · Find guilds</a>
           ) : null}
         </nav>

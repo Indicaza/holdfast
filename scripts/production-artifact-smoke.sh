@@ -145,14 +145,12 @@ smoke_http() {
   curl --fail --silent "$BASE_URL/api/health/live" | grep -q '"status":"ok"'
   curl --fail --silent "$BASE_URL/api/health/ready" | grep -q '"status":"ok"'
   curl --fail --silent "$BASE_URL/api/quests" | grep -q 'E2E Supply Run'
-  # Guild features are off by default: the front page is Guildweaver's own,
-  # with no guild switch in the page, and guild pages redirect temporarily.
-  curl --fail --silent "$BASE_URL/api/site" | grep -q '"guildFeatures":false'
-  curl --fail --silent -H 'Accept: text/html' "$BASE_URL/" | grep -q '<title>Guildweaver | Your WoW Forever characters, synced</title>'
-  if curl --fail --silent -H 'Accept: text/html' "$BASE_URL/" | grep -q 'guildweaver-guild-features'; then
-    echo "The solo site must not switch guild features on" >&2
-    return 1
-  fi
+  # The image is Holdfast-only: its homepage is the front page, and other
+  # guild pages and the guild APIs stay off.
+  curl --fail --silent "$BASE_URL/api/site" | grep -q '"guildFeatures":false,"mode":"holdfast"'
+  curl --fail --silent -H 'Accept: text/html' "$BASE_URL/" | grep -q '<title>Holdfast | Alliance WoW Forever Guild</title>'
+  curl --fail --silent -H 'Accept: text/html' "$BASE_URL/" | grep -q 'name="guildweaver-guild-features" content="holdfast"'
+  curl --silent --output /dev/null --write-out '%{http_code}' "$BASE_URL/api/guilds" | grep -q '^404$'
   curl --silent --output /dev/null --write-out '%{http_code} %{redirect_url}' "$BASE_URL/holdfast" | grep -q '^302 .*/$'
   curl --silent --output /dev/null --write-out '%{http_code} %{redirect_url}' "$BASE_URL/quests?q=supply" | grep -q '^302 .*/$'
   curl --silent --output /dev/null --write-out '%{http_code}' "$BASE_URL/api/player/overview" | grep -q '^401$'
