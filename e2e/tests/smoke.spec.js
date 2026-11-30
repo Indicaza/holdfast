@@ -14,6 +14,38 @@ test('public shell renders core pages', async ({ page }) => {
   await expect(page.locator('body')).toContainText(/Ranks|Rep/i)
 })
 
+test('navbar hitboxes stay still at the edge and between guild pages', async ({ page }) => {
+  await page.goto('/holdfast')
+  const navbar = page.locator('.navbar')
+  const nav = navbar.getByRole('navigation', { name: 'Primary navigation' })
+  const charter = nav.getByRole('link', { name: 'Charter' })
+  const signIn = navbar.getByRole('button', { name: 'Sign in with Discord' })
+  await expect(signIn).toBeVisible()
+  await navbar.evaluate((element) => { element.dataset.navigationProbe = 'retained' })
+
+  for (const control of [charter, signIn]) {
+    const bounds = await control.boundingBox()
+    for (const [x, y] of [[bounds.x + 2, bounds.y + bounds.height / 2], [bounds.x + bounds.width - 6, bounds.y + bounds.height - 6]]) {
+      await page.mouse.move(x, y, { steps: 4 })
+      await expect.poll(() => control.evaluate((element) => element.matches(':hover'))).toBe(true)
+      await control.evaluate((element) => Promise.allSettled(element.getAnimations().map((animation) => animation.finished)))
+      expect(await control.boundingBox()).toEqual(bounds)
+      await page.mouse.down()
+      await control.evaluate((element) => Promise.allSettled(element.getAnimations().map((animation) => animation.finished)))
+      expect(await control.boundingBox()).toEqual(bounds)
+      await page.mouse.move(0, 0)
+      await page.mouse.up()
+    }
+  }
+
+  const before = await signIn.boundingBox()
+  await charter.click()
+  await expect(page).toHaveURL(/\/holdfast\/charter$/)
+  await expect(charter).toHaveAttribute('aria-current', 'page')
+  await expect(navbar).toHaveAttribute('data-navigation-probe', 'retained')
+  expect(await signIn.boundingBox()).toEqual(before)
+})
+
 test('the guild directory is the front page and every guild drills down from its slug', async ({ page }) => {
   await page.goto('/')
   await expect(page).toHaveTitle(/Guildweaver/i)
@@ -79,4 +111,9 @@ test('mobile public shell does not overflow horizontally', async ({ page }) => {
   )
 
   expect(overflow).toBeLessThanOrEqual(2)
+
+  await page.setViewportSize({ width: 320, height: 844 })
+  await page.goto('/guildweaver')
+  await expect(page.getByRole('heading', { name: 'Install and connect Guildweaver' })).toBeVisible()
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1)
 })

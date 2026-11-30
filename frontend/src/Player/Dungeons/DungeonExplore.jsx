@@ -119,13 +119,13 @@ function Filters({ filters, options, characters, character, onChange, onCharacte
         <span>Search</span>
         <input type="search" value={text} placeholder="Dungeon or zone" aria-label="Search dungeons" onChange={(event) => setText(event.target.value)} />
       </label>
-      <label className="gw-filter">
+      {!guest ? <label className="gw-filter">
         <span>Character</span>
         <select value={character?.id || ''} disabled={!characters.length} onChange={(event) => onCharacter(event.target.value)}>
-          {characters.length ? null : <option value="">{guest ? 'Sign in to choose' : 'No character synced'}</option>}
+          {characters.length ? null : <option value="">No character synced</option>}
           {characters.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}{entry.level ? ` · ${entry.level}` : ''}</option>)}
         </select>
-      </label>
+      </label> : null}
       {options.levels ? (
         <fieldset className={`gw-filter gw-atlas-filters__levels${filters.lmin || filters.lmax ? ' is-active' : ''}`}>
           <legend>Levels</legend>
@@ -147,7 +147,7 @@ function Filters({ filters, options, characters, character, onChange, onCharacte
         <label className={`gw-filter${filters.kind ? ' is-active' : ''}`}>
           <span>Type</span>
           <select value={filters.kind} onChange={set('kind')}>
-            <option value="">Dungeons &amp; raids</option>
+            <option value="">All types</option>
             <option value="dungeon">Dungeons</option>
             <option value="raid">Raids</option>
           </select>
@@ -176,6 +176,7 @@ function Filters({ filters, options, characters, character, onChange, onCharacte
 
 // Explore: every dungeon the catalog knows, as a searchable grid of cards.
 export default function DungeonExplore({ server, queryString = '', characters = [] }) {
+  const guest = usePublicData()
   const query = useMemo(() => readAtlasQuery(queryString), [queryString])
   const mine = useMemo(() => characters.filter((entry) => onServerKey(entry, server)), [characters, server])
   const character = resolveCharacter(mine, query.character)
@@ -240,9 +241,9 @@ export default function DungeonExplore({ server, queryString = '', characters = 
       {list.fixtures ? <p className="gw-callout gw-callout--warning" role="note">Development fixture data is merged in (?atlasFixtures=1). Not real game data.</p> : null}
       <div className="gw-atlas__bar">
         <Filters filters={query.filters} options={options} characters={mine} character={character} onChange={setFilters} onCharacter={(id) => go({ character: id })} recommendedCount={recommendedCount} />
-        <button type="button" className={`gw-btn gw-btn--sm${planning ? '' : ' gw-btn--primary'}`} disabled={!character} aria-expanded={planning} onClick={() => setPlanning((open) => !open)}>
+        {!guest ? <button type="button" className={`gw-btn gw-btn--sm${planning ? '' : ' gw-btn--primary'}`} disabled={!character} aria-expanded={planning} onClick={() => setPlanning((open) => !open)}>
           <Icon name="sparkle" size={14} /> Plan my gear
-        </button>
+        </button> : null}
       </div>
       {planning && character ? (
         <PlanMyGear character={character} characters={mine} onCharacter={(id) => go({ character: id })} dungeons={list.dungeons} onClose={() => setPlanning(false)} onImported={(next) => { if (next) wishlist.mutate(next) }} />

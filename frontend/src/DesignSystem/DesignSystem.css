@@ -50,8 +50,6 @@
 }
 
 .ds-button--ghost {
-  --interactive-hover-lift: 0;
-  --interactive-hover-scale: 1;
   padding-inline: var(--space-3);
   background: transparent;
   color: var(--color-accent-bright);
@@ -70,11 +68,6 @@
   }
 
   .ds-button--ghost:not(:disabled):not([aria-disabled="true"]):hover { background: rgba(196, 166, 103, 0.1); }
-
-  a.ds-button:not([aria-disabled="true"]):hover {
-    filter: brightness(1.08) saturate(1.04);
-    translate: 0 -2px;
-  }
 }
 
 .ds-button:focus-visible {
@@ -244,8 +237,6 @@
 
 .ds-chip {
   --interactive-radius: var(--radius-pill);
-  --interactive-hover-scale: 1;
-  --interactive-hover-lift: 0;
   --chip-tone: var(--color-accent);
   display: inline-flex;
   align-items: center;

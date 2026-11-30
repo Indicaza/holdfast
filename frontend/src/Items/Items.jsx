@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { PublicDataContext } from '../Api/publicData.js'
+import { Button } from '../DesignSystem/index.js'
 import PageShell from '../PageShell/PageShell.jsx'
 import { GameTooltipCard, GameTooltipHover } from '../Intelligence/GameTooltip.jsx'
 import { ItemIcon } from '../WowAssets/WowIcon.jsx'
@@ -153,12 +154,12 @@ export default function Items({ itemId = null, queryString = '' }) {
   const empty = scopes?.length === 0 && !requestedBuild
   const error = result.error || (!scope ? scopeError : '')
   return <PageShell className="catalog-page" embedded
-    intro="Find items, observed loot sources, and crafting uses. This catalog grows as Guildweaver discovers game facts.">
+    intro="Find items, observed loot sources, and crafting uses.">
     <div className="catalog-toolbar">
       <form onSubmit={(event) => { event.preventDefault(); if (scope) navigate(catalogLink(null, scope, { ...filters, q: new FormData(event.currentTarget).get('q').trim() })) }}>
         <label htmlFor="catalog-search">Search items</label>
         <div><input id="catalog-search" name="q" type="search" placeholder="Item name or ID" maxLength={100} defaultValue={q} key={q} />
-          <button type="submit" disabled={!scope}>Search</button></div>
+          <Button type="submit" size="sm" disabled={!scope}>Search</Button></div>
       </form>
       {scope ? <label>Game version<select aria-label="Game version" value={`${gameBuild}/${locale}`} onChange={(event) => {
         const [build, lang] = event.target.value.split('/')
@@ -176,9 +177,9 @@ export default function Items({ itemId = null, queryString = '' }) {
       ) : null}
     </div>
     {itemId && scope ? <a href={catalogLink(null, scope, browseState)}>← Browse items</a> : null}
-    {error ? <p role="alert">{error} {result.invalid ? <a href={catalogLink(null, scope)}>Clear filters</a> : <button type="button" onClick={() => setRetry((value) => value + 1)}>Retry</button>}</p>
-      : empty ? <p className="catalog-panel">No game facts have synced yet. Loot items or open a profession window with Guildweaver, then sync the bridge.</p>
-      : result.loading ? <p role="status">Loading game facts…</p>
+    {error ? <div className="catalog-panel catalog-error" role="alert"><p>{error}</p>{result.invalid ? <Button href={catalogLink(null, scope)} size="sm" variant="secondary">Clear filters</Button> : <Button size="sm" variant="secondary" onClick={() => setRetry((value) => value + 1)}>Retry</Button>}</div>
+      : empty ? <p className="catalog-panel">No game facts have synced yet. Check back after Guildweaver has collected item data.</p>
+      : result.loading ? <p className="catalog-panel" role="status">Loading game facts…</p>
       : result.missing ? <p className="catalog-panel">This item has not been observed in the selected game version.</p>
       : result.data?.item ? <ItemFacts data={result.data} scope={scope} />
       : result.data ? <>
@@ -187,7 +188,7 @@ export default function Items({ itemId = null, queryString = '' }) {
             <CatalogIcon item={item} size={40} /><span><strong className={item.qualityId == null ? '' : `item-quality-${item.qualityId}`}>{item.name}</strong><small>Item {item.itemId}</small></span>
           </GameTooltipHover>
         </a>)}</div>
-        {!result.data.items.length ? <p>No items match your search.</p> : null}
+        {!result.data.items.length ? <p className="catalog-panel">No items match your search.</p> : null}
         {result.data.nextAfter ? <a className="catalog-next" href={catalogLink(null, scope, { ...filters, after: result.data.nextAfter })}>Next items →</a> : null}
       </> : null}
     {scope ? <p className="catalog-api"><a href={requestUrl}>Public game-data JSON</a> · Client-reported game facts · No player profiles</p> : null}

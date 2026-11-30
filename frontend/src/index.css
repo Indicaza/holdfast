@@ -9,6 +9,7 @@ html {
   min-height: 100%;
   background: var(--color-background);
   scroll-behavior: smooth;
+  scrollbar-gutter: stable;
 }
 
 body {
@@ -49,23 +50,20 @@ textarea {
   a[class*="__primary"],
   a[class*="__secondary"],
   a[class*="__cta"],
+  .ds-button,
+  .gw-btn,
   .navbar__link,
   .navbar__mobile-link,
   .navbar__account-links a
 ) {
   --interactive-radius: var(--radius-button);
-  --interactive-hover-scale: 1.015;
-  --interactive-hover-lift: -2px;
-  --interactive-press-scale: 0.972;
 
   border-radius: var(--interactive-radius) !important;
   color: inherit;
-  transform-origin: center;
   -webkit-tap-highlight-color: transparent;
-  transition-property: background, border-color, box-shadow, color, filter,
-    opacity, scale, transform, translate !important;
-  transition-duration: var(--duration-fast) !important;
-  transition-timing-function: var(--ease-standard) !important;
+  transition-property: background-color, border-color, box-shadow, color, filter, opacity;
+  transition-duration: var(--duration-fast);
+  transition-timing-function: var(--ease-standard);
   user-select: none;
 }
 
@@ -86,6 +84,8 @@ textarea {
   a[class*="__primary"],
   a[class*="__secondary"],
   a[class*="__cta"],
+  .ds-button,
+  .gw-btn,
   .navbar__link,
   .navbar__mobile-link,
   .navbar__account-links a
@@ -102,13 +102,13 @@ textarea {
     a[class*="__primary"],
     a[class*="__secondary"],
     a[class*="__cta"],
+    .ds-button,
+    .gw-btn,
     .navbar__link,
     .navbar__mobile-link,
     .navbar__account-links a
   ):not(:disabled):not([aria-disabled="true"]):hover {
-    filter: brightness(1.08) saturate(1.04);
-    scale: var(--interactive-hover-scale);
-    translate: 0 var(--interactive-hover-lift);
+    filter: brightness(1.05);
   }
 }
 
@@ -120,22 +120,13 @@ textarea {
   a[class*="__primary"],
   a[class*="__secondary"],
   a[class*="__cta"],
+  .ds-button,
+  .gw-btn,
   .navbar__link,
   .navbar__mobile-link,
   .navbar__account-links a
 ):not(:disabled):not([aria-disabled="true"]):active {
-  filter: brightness(0.93) saturate(1.06);
-  scale: var(--interactive-press-scale);
-  translate: 0 1px;
-  transition-duration: 70ms !important;
-}
-
-/* Dense table rows must remain geometry-stable. The global button interaction
-   scale can otherwise make a full-width row overflow its scroll container. */
-.farm-loot__row {
-  --interactive-hover-scale: 1;
-  --interactive-hover-lift: 0;
-  --interactive-press-scale: 1;
+  filter: brightness(0.95);
 }
 
 @media (hover: hover) {
@@ -146,15 +137,12 @@ textarea {
 
 .farm-loot__row:not(:disabled):not([aria-disabled="true"]):active {
   filter: none;
-  translate: 0;
 }
 
 :where(button:disabled, [role="button"][aria-disabled="true"]) {
   filter: saturate(0.72);
   opacity: 0.58;
   cursor: not-allowed;
-  scale: 1;
-  translate: 0;
 }
 
 img,
@@ -210,22 +198,6 @@ h6 {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-  }
-
-  :where(
-    button,
-    [role="button"],
-    a[class*="__action"],
-    a[class*="__button"],
-    a[class*="__primary"],
-    a[class*="__secondary"],
-    a[class*="__cta"],
-    .navbar__link,
-    .navbar__mobile-link,
-    .navbar__account-links a
-  ) {
-    scale: 1 !important;
-    translate: 0 !important;
   }
 }
 
