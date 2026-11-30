@@ -12,8 +12,8 @@ test('map layers expand in place while the main navigation and camera stay uncha
   await openMap(page, context, '?dungeons=0')
 
   const nav = page.getByRole('navigation', { name: 'Dashboard workspaces' })
-  await expect(nav.getByRole('link', { name: 'Home' })).toBeVisible()
-  await expect(nav.getByRole('link', { name: 'Dungeons' })).toBeVisible()
+  await expect(nav.getByRole('link', { name: 'Characters' })).toBeVisible()
+  await expect(nav.getByRole('link', { name: 'Dungeon Atlas' })).toBeVisible()
 
   const map = page.locator('.gw-rmap--full')
   const stage = map.locator('.gw-rmap__stage')
@@ -44,7 +44,7 @@ test('map layers expand in place while the main navigation and camera stay uncha
   await page.goto('/map')
   await page.locator('.gw-rmap--full .gw-rmap__layers-trigger').click()
   await expect(page.getByRole('checkbox', { name: /Dungeon entrances/ })).toBeChecked()
-  await expect(page.getByRole('navigation', { name: 'Dashboard workspaces' }).getByRole('link', { name: 'Home' })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Dashboard workspaces' }).getByRole('link', { name: 'Characters' })).toBeVisible()
 })
 
 test('map links update waypoints, filtered resources and entrance pins without remounting', async ({ page, context }) => {

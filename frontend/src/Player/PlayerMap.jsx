@@ -63,13 +63,15 @@ function useEntrancePins(queryString) {
   return { on, pins: on ? all : [], toggle, known: all.length }
 }
 
-function MapView({ queryString, openRequest }) {
+function MapView({ queryString, openRequest, openLegacySource }) {
   const publicData = usePublicData()
   const params = useMemo(() => readMapParams(queryString), [queryString])
   const filter = useMemo(() => ({ sources: params.sources, item: params.item, discipline: params.discipline }), [params])
   const onSearchChange = useCallback((query) => replaceParam('q', query), [])
   const filtered = Boolean(params.sources.length || params.item || params.discipline)
-  const linked = useMemo(() => (params.resource ? { sourceKey: params.resource } : null), [params.resource])
+  const legacySource = openLegacySource && params.sources.length === 1 ? params.sources[0] : ''
+  const sourceKey = params.resource || legacySource
+  const linked = useMemo(() => sourceKey ? { sourceKey } : null, [sourceKey])
   const request = openRequest || linked
   const clearFilters = useCallback((event) => {
     event.preventDefault()
@@ -79,7 +81,10 @@ function MapView({ queryString, openRequest }) {
   }, [])
 
   const onFocusZone = useCallback((mapId) => replaceParam('zone', mapId), [])
-  const onDetailsChange = useCallback((sourceKey) => replaceParam('resource', sourceKey), [])
+  const onDetailsChange = useCallback((sourceKey) => {
+    replaceParam('resource', sourceKey)
+    if (!sourceKey && legacySource) replaceParam('source', '')
+  }, [legacySource])
   const entrances = useEntrancePins(queryString)
   const onPin = useCallback((pin) => {
     if (!pin.open && !pin.instanceId) return
@@ -100,7 +105,7 @@ function MapView({ queryString, openRequest }) {
   const pins = useMemo(() => (marked ? [...entrances.pins, marked] : entrances.pins), [entrances.pins, marked])
 
   return (
-    <div className="gw-mapview">
+    <div className="gw-mapview" id="gw-community">
       {filtered ? (
         <div className="gw-mapview__filter" role="status">
           <Icon name="layers" size={14} />
@@ -132,10 +137,10 @@ function MapView({ queryString, openRequest }) {
 
 // Map links and browser history update the live map, retaining its camera
 // unless the requested destination changes.
-export default function PlayerMap({ queryString = '', openRequest = null, server = '', characters = [] }) {
+export default function PlayerMap({ queryString = '', openRequest = null, openLegacySource = false, server = '', characters = [] }) {
   return (
     <>
-      <MapView queryString={queryString} openRequest={openRequest} />
+      <MapView queryString={queryString} openRequest={openRequest} openLegacySource={openLegacySource} />
       <AtlasModalHost server={server} queryString={queryString} characters={characters} showMapLink={false} />
     </>
   )

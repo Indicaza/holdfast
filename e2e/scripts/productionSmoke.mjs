@@ -62,9 +62,16 @@ try {
     // Keep the personal dashboard private and multi-guild discovery disabled.
     await api('/api/player/overview', 401)
     await api('/api/guilds', 404)
-    for (const [route, title] of [['/', frontTitle], ['/download', /Guildweaver Addon/i], ['/privacy', /Privacy/i]]) {
+    for (const [route, title] of [['/', frontTitle], ['/privacy', /Privacy/i]]) {
       await rendersPage(route, title)
     }
+    await page.goto('/download')
+    await expect(page).toHaveTitle(/Settings & Sync/)
+    await page.getByRole('navigation', { name: 'Dashboard workspaces' }).waitFor()
+    await page.getByRole('heading', { name: 'Install Guildweaver' }).waitFor()
+    await page.getByRole('link', { name: 'About Guildweaver' }).click()
+    await expect(page).toHaveTitle(/About Guildweaver/)
+    await page.getByRole('link', { name: 'Explore the architecture' }).waitFor()
     await page.goto('/holdfast', { waitUntil: 'domcontentloaded', timeout: 30_000 })
     assert.equal(new URL(page.url()).pathname, '/', 'Holdfast home lives at the front page')
     if (site.mode === 'holdfast') {

@@ -2,7 +2,6 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 
 import {
-  DASHBOARD_SECTIONS,
   GUILD_SECTIONS,
   RESERVED_TOP_LEVEL_SEGMENTS,
   hiddenGuildPathname,
@@ -13,6 +12,7 @@ import {
   legacyRedirectPathname,
   matchRoute,
   normalizePathname,
+  workspaceEntry,
 } from '../src/routing.js'
 
 test('normalizes root and trailing slashes', () => {
@@ -24,9 +24,9 @@ test('the guild directory is the front page and platform pages stay top level', 
   assert.deepEqual(matchRoute('/'), { name: 'directory' })
   assert.deepEqual(matchRoute('/register'), { name: 'register' })
   assert.deepEqual(matchRoute('/register/'), { name: 'register' })
-  assert.deepEqual(matchRoute('/items'), { name: 'items', itemId: null })
-  assert.deepEqual(matchRoute('/items/2589'), { name: 'items', itemId: '2589' })
-  assert.deepEqual(matchRoute('/guildweaver'), { name: 'guildweaver' })
+  assert.deepEqual(matchRoute('/items'), { name: 'dashboard', section: 'items', itemId: null })
+  assert.deepEqual(matchRoute('/items/2589'), { name: 'dashboard', section: 'items', itemId: '2589' })
+  assert.deepEqual(matchRoute('/guildweaver'), { name: 'dashboard', section: 'about' })
   assert.deepEqual(matchRoute('/guildweaver/connect'), { name: 'guildweaver-connect' })
   assert.deepEqual(matchRoute('/privacy'), { name: 'privacy' })
   assert.deepEqual(matchRoute('/admin'), { name: 'admin' })
@@ -108,10 +108,18 @@ test('directory cards link to the guild home at its slug', async () => {
 })
 
 test('player tools are platform routes, never guild slugs', () => {
-  assert.deepEqual(matchRoute('/download'), { name: 'guildweaver' })
-  assert.deepEqual(matchRoute('/dashboard'), { name: 'dashboard', section: 'overview' })
-  assert.deepEqual(matchRoute('/account'), { name: 'account' })
-  for (const section of DASHBOARD_SECTIONS) {
+  assert.deepEqual(matchRoute('/download'), { name: 'dashboard', section: 'sync', view: 'sync', anchor: '#install' })
+  assert.deepEqual(matchRoute('/dashboard'), { name: 'dashboard', section: 'dungeons' })
+  assert.deepEqual(matchRoute('/account'), { name: 'dashboard', section: 'sync', view: 'account' })
+  assert.deepEqual(matchRoute('/dashboard/account'), matchRoute('/account'))
+  assert.deepEqual(matchRoute('/dashboard/professions'), { name: 'dashboard', section: 'characters', view: 'professions' })
+  assert.deepEqual(matchRoute('/dashboard/gathering'), { name: 'dashboard', section: 'map', view: 'gathering' })
+  assert.deepEqual(matchRoute('/dashboard/farming'), { name: 'dashboard', section: 'map', view: 'drops' })
+  assert.equal(workspaceEntry('/dashboard'), '/dashboard/dungeons')
+  assert.equal(workspaceEntry('/dashboard/overview', '#player-setup'), '/dashboard/sync')
+  assert.equal(workspaceEntry('/dashboard', '#gw-your-characters'), '/dashboard/characters')
+  assert.equal(workspaceEntry('/dashboard', '#gw-community'), '/map')
+  for (const section of ['dungeons', 'characters', 'auctions', 'sync']) {
     assert.deepEqual(matchRoute(`/dashboard/${section}`), { name: 'dashboard', section })
   }
   assert.equal(matchRoute('/dashboard/overview/x'), null)

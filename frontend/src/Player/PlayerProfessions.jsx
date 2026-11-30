@@ -1,3 +1,4 @@
+import { withCharacter } from './Dungeons/atlasModel.js'
 import { useEffect, useState } from 'react'
 
 import { apiJson } from '../Api/apiClient.js'
@@ -86,7 +87,7 @@ function CraftSearch({ server, onOpenCharacter }) {
                 {result.crafters?.map((crafter) => (
                   <a
                     key={crafter.id}
-                    href={`${window.location.pathname}?character=${encodeURIComponent(crafter.id)}`}
+                    href={withCharacter(`${window.location.pathname}${window.location.search}`, crafter.id)}
                     onClick={(event) => {
                       event.preventDefault()
                       onOpenCharacter(crafter.id)

@@ -97,8 +97,24 @@ export function hiddenGuildPathname(pathname, mode = 'off') {
   return legacyRedirectPathname(normalized) ? '/' : null
 }
 
-// The player dashboard's sections, by path. /dashboard is the overview.
-export const DASHBOARD_SECTIONS = ['farming', 'auctions', 'characters', 'professions', 'gathering', 'dungeons', 'sync', 'account']
+export const WORKSPACE_HOME = '/dashboard/dungeons'
+const DASHBOARD_SECTIONS = ['auctions', 'characters', 'dungeons', 'sync']
+const WORKSPACE_ALIASES = {
+  '/dashboard/professions': { section: 'characters', view: 'professions' },
+  '/dashboard/farming': { section: 'map', view: 'drops' },
+  '/dashboard/gathering': { section: 'map', view: 'gathering' },
+  '/dashboard/account': { section: 'sync', view: 'account' },
+  '/account': { section: 'sync', view: 'account' },
+  '/download': { section: 'sync', view: 'sync', anchor: '#install' },
+}
+
+export function workspaceEntry(pathname, hash = '') {
+  if (pathname !== '/dashboard' && pathname !== '/dashboard/overview') return null
+  if (hash === '#player-setup') return '/dashboard/sync'
+  if (hash === '#gw-your-characters') return '/dashboard/characters'
+  if (hash === '#gw-community') return '/map'
+  return WORKSPACE_HOME
+}
 
 // The guild page a matched route shows, or null. With every guild feature on
 // that is any guild's page, with /join opening over Holdfast's home.
@@ -117,12 +133,7 @@ export function guildRouteFor(route, mode) {
 // pages a player uses open inside the dashboard. The front page does only
 // while it is Guildweaver's landing page.
 export function signedInHome(pathname, mode) {
-  if (pathname === '/') return mode === 'off' ? '/dashboard' : null
-  return {
-    '/download': '/dashboard/sync',
-    '/guildweaver': '/dashboard/sync',
-    '/account': '/dashboard/account',
-  }[pathname] || null
+  return pathname === '/' && mode === 'off' ? WORKSPACE_HOME : null
 }
 
 // What a pathname shows: { name, ...params }, or null for not found.
@@ -134,22 +145,20 @@ export function signedInHome(pathname, mode) {
 export function matchRoute(pathname) {
   const normalized = normalizePathname(pathname)
   if (normalized === '/') return { name: 'directory' }
-  // The resource map is a page of its own in the navbar, drawn inside the
-  // dashboard's frame.
   if (normalized === '/map') return { name: 'dashboard', section: 'map' }
+  if (normalized === '/guildweaver') return { name: 'dashboard', section: 'about' }
+  if (workspaceEntry(normalized)) return { name: 'dashboard', section: 'dungeons' }
+  if (Object.hasOwn(WORKSPACE_ALIASES, normalized)) return { name: 'dashboard', ...WORKSPACE_ALIASES[normalized] }
 
   const dashboard = normalized.match(/^\/dashboard(?:\/([^/]+))?$/)
   if (dashboard) {
-    const section = dashboard[1] || 'overview'
-    return section === 'overview' || DASHBOARD_SECTIONS.includes(section) ? { name: 'dashboard', section } : null
+    const section = dashboard[1]
+    return DASHBOARD_SECTIONS.includes(section) ? { name: 'dashboard', section } : null
   }
 
   const platform = {
     '/register': 'register',
     '/join': 'join',
-    '/guildweaver': 'guildweaver',
-    '/download': 'guildweaver',
-    '/account': 'account',
     '/guildweaver/connect': 'guildweaver-connect',
     '/privacy': 'privacy',
     '/admin': 'admin',
@@ -162,7 +171,7 @@ export function matchRoute(pathname) {
   if (studio) return { name: 'admin-dungeons', instanceId: studio[1] ? Number(studio[1]) : null }
 
   const item = normalized.match(/^\/items(?:\/(\d+))?$/)
-  if (item) return { name: 'items', itemId: item[1] || null }
+  if (item) return { name: 'dashboard', section: 'items', itemId: item[1] || null }
 
   const segments = normalized.slice(1).split('/')
   const slug = segments[0]

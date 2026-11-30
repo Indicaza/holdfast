@@ -11,9 +11,24 @@ function PageShell({
   centered = false,
   compact = false,
   bare = false,
+  embedded = false,
   className = '',
   children,
 }) {
+  if (embedded) {
+    return (
+      <div className={`page-shell--embedded${centered ? ' page-shell--centered' : ''} ${className}`}>
+        {title || intro ? (
+          <header className="page-shell__header">
+            {title ? <h2>{title}</h2> : null}
+            {intro ? <p className="page-shell__intro">{intro}</p> : null}
+          </header>
+        ) : null}
+        <div className="page-shell__body">{children}</div>
+      </div>
+    )
+  }
+
   const shellClassName = [
     'page-shell',
     centered ? 'page-shell--centered' : '',

@@ -1,10 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 
 import { signInReturnTo } from '../Auth/returnTo.js'
 import { useSession } from '../Auth/sessionContext.js'
 import { PublicDataContext } from '../Api/publicData.js'
-import AccountPage from '../Account/Account.jsx'
-import '../Account/Account.css'
 import { Button } from '../DesignSystem/index.js'
 import { guildFeaturesEnabled, guildFeaturesMode } from '../Features/guildFeatures.js'
 import '../Guildweaver/GuildweaverConnect.css'
@@ -17,28 +15,25 @@ import { navigate } from '../Navigation/navigation.js'
 import PageLoading from '../PageLoading/PageLoading.jsx'
 import PageShell from '../PageShell/PageShell.jsx'
 import { accountMenuLinks, siteHomeLink } from '../navigation.js'
+import { matchRoute } from '../routing.js'
 import CommandPalette from './CommandPalette.jsx'
 import GuestPrompt from './GuestPrompt.jsx'
 import PlayerCharacters from './PlayerCharacters.jsx'
+import FavoriteAuctions from '../Market/FavoriteAuctions.jsx'
 import PlayerAuctions from '../Market/PlayerAuctions.jsx'
 import { journalFillsPage } from './Dungeons/atlasModel.js'
 import PlayerDungeons from './PlayerDungeons.jsx'
 import PlayerFarming from './PlayerFarming.jsx'
 import PlayerGathering from './PlayerGathering.jsx'
 import PlayerMap from './PlayerMap.jsx'
-import PlayerOverview from './PlayerOverview.jsx'
 import PlayerProfessions from './PlayerProfessions.jsx'
 import PlayerShell from './PlayerShell.jsx'
-import PlayerSync from './PlayerSync.jsx'
+import PlayerSync, { InstallPanel } from './PlayerSync.jsx'
 import {
   ALL_SERVERS,
   DASHBOARD_VIEWS,
-  GUEST_SECTION,
-  MAP_VIEW,
   PLAYER_TOPICS,
   dashboardHref,
-  guestRedirect,
-  guestViews,
   readServerParam,
   relativeTime,
   resolveServer,
@@ -50,6 +45,26 @@ import {
 import { Icon, SkeletonRows, Tip } from './ui.jsx'
 import './Player.css'
 import './PlayerApp.css'
+
+const AccountPage = lazy(() => import('../Account/Account.jsx'))
+const Items = lazy(() => import('../Items/Items.jsx'))
+const Guildweaver = lazy(() => import('../Guildweaver/Guildweaver.jsx'))
+
+const WORKSPACE_TABS = {
+  characters: [['roster', 'Characters', 'characters'], ['professions', 'Professions', 'professions']],
+  map: [['map', 'Map', 'map'], ['drops', 'Drop rates', 'farming'], ['gathering', 'My gathering', 'gathering']],
+  sync: [['sync', 'Downloads & devices', 'sync'], ['account', 'Account & privacy', 'account']],
+}
+
+function WorkspaceTabs({ tabs, active, server }) {
+  return (
+    <nav className="gw-workspace-tabs" aria-label="Workspace views">
+      {tabs.map(([id, label, destination]) => (
+        <a key={id} href={dashboardHref(destination, server)} aria-current={active === id ? 'page' : undefined}>{label}</a>
+      ))}
+    </nav>
+  )
+}
 
 // Whether anyone is signed in is unknown: say so, and load nothing.
 function ConnectionProblem({ session }) {
@@ -65,37 +80,8 @@ function ConnectionProblem({ session }) {
   )
 }
 
-// In the toolbar's account place for a guest: back to the site, and sign in
-// (which returns to this page).
 function GuestAccount({ session }) {
-  const home = siteHomeLink(guildFeaturesMode)
-  return (
-    <>
-      <a className="gw-btn gw-btn--sm" href={home.href}>{home.label}</a>
-      <button type="button" className="gw-btn gw-btn--primary gw-btn--sm" aria-label="Sign in with Discord" onClick={() => session.signIn(signInReturnTo())}>Sign in</button>
-    </>
-  )
-}
-
-// A guest's section: the tool itself once it reads public data
-// (Api/publicData.js). Any other reads APIs that need a session, so it never
-// mounts: a way to sign in takes its place.
-function GuestSection({ view, queryString }) {
-  if (view.id === 'dungeons') return <PlayerDungeons server="" queryString={queryString} />
-  if (view.id === 'map') return <PlayerMap queryString={queryString} />
-  if (view.id === 'auctions') {
-    const server = new URLSearchParams(queryString).get('server')
-    return <PlayerAuctions server={server === 'all' ? '' : server || ''} queryString={queryString} />
-  }
-  if (view.id === 'farming') {
-    const params = new URLSearchParams(queryString)
-    const map = new URLSearchParams()
-    for (const key of ['zone', 'discipline', 'item', 'source', 'q']) {
-      if (params.has(key)) map.set(key, params.get(key))
-    }
-    return <GuestPrompt title={view.label} icon={view.icon}>Browse community gathering and loot in the <a className="gw-link" href={map.size ? `/map?${map}` : '/map'}>World Atlas</a>. Sign in to use the full drop-rate browser.</GuestPrompt>
-  }
-  return <GuestPrompt title={view.label} icon={view.icon}>{view.description}. Sign in to open it.</GuestPrompt>
+  return <button type="button" className="gw-btn gw-btn--primary gw-btn--sm" aria-label="Sign in with Discord" onClick={() => session.signIn(signInReturnTo())}>Sign in</button>
 }
 
 function ServerPicker({ servers, server, onChange }) {
@@ -133,7 +119,7 @@ function SyncStatus({ sync, ready, paused, server, collapsed }) {
 // admin tools. The dashboard's own pages are in the sidebar, not repeated.
 function Account({ session }) {
   const links = [
-    { label: 'Account', href: '/dashboard/account' },
+    { label: 'Account & privacy', href: dashboardHref('account') },
     ...accountMenuLinks(session.guild, { guildFeatures: guildFeaturesEnabled, admin: session.hasPermission('site.admin') })
       .filter((link) => !link.href.startsWith('/dashboard') && link.href !== '/account'),
   ]
@@ -143,17 +129,6 @@ function Account({ session }) {
       <AccountMenu user={session.user} links={links} pathname={pathname} onSignOut={session.signOut} />
     </div>
   )
-}
-
-// The server in the URL, following Back/Forward.
-function useServerParam() {
-  const [requested, setRequested] = useState(() => readServerParam())
-  useEffect(() => {
-    const sync = () => setRequested(readServerParam())
-    window.addEventListener('popstate', sync)
-    return () => window.removeEventListener('popstate', sync)
-  }, [])
-  return requested
 }
 
 function useStoredFlag(key) {
@@ -207,15 +182,15 @@ function useSearchShortcut(open) {
   }, [open])
 }
 
-export default function PlayerDashboard({ section = 'overview', queryString = '' }) {
+export default function PlayerDashboard({ section = 'dungeons', aliasView = '', itemId = null, queryString = '', hash = '' }) {
   const live = useLiveUpdates()
   const session = useSession()
   const guest = session.status === 'ready' && !session.authenticated
   const userId = session.authenticated ? session.user?.id || '' : ''
   const overview = useLiveResource('/api/player/overview', { topics: PLAYER_TOPICS, enabled: session.authenticated })
-  const servers = useMemo(() => overview.data?.servers || [], [overview.data])
-  const requested = useServerParam()
-  const ready = overview.status === 'ready'
+  const servers = useMemo(() => session.authenticated ? overview.data?.servers || [] : [], [session.authenticated, overview.data])
+  const requested = readServerParam(queryString)
+  const ready = session.authenticated && overview.status === 'ready'
   const server = ready ? resolveServer({ requested, stored: storedServer(userId), servers }) : (requested === ALL_SERVERS ? '' : requested)
   // The URL always names the server shown ("all" for all servers) once the
   // player has servers.
@@ -227,75 +202,93 @@ export default function PlayerDashboard({ section = 'overview', queryString = ''
   const [searchOpen, setSearchOpen] = useState(false)
   const openSearch = useCallback(() => setSearchOpen(true), [])
   const closeSearch = useCallback(() => setSearchOpen(false), [])
+  const current = DASHBOARD_VIEWS.find((view) => view.id === section) || DASHBOARD_VIEWS[0]
+  const tabs = WORKSPACE_TABS[section]
+  const requestedView = aliasView || new URLSearchParams(queryString).get('view')
+  const visibleTabs = guest && section === 'map' ? tabs.filter(([id]) => id !== 'drops') : tabs
+  const activeTab = visibleTabs?.find(([id]) => id === requestedView)?.[0] || visibleTabs?.[0]?.[0]
+  const isMap = section === 'map' && activeTab === 'map'
+  const serverScoped = ['dungeons', 'map', 'auctions', 'characters'].includes(section)
   const [characterParam, openCharacterParam] = useCharacterParam()
-  // On Dungeons and the map, ?character= is the character the page is
-  // for (filters, wishlist, the dungeon modal), not an open armory: there
-  // the armory opens only when asked for (search), and never by a link.
-  const characterIsPageState = section === 'dungeons' || section === 'map'
+  const characterIsPageState = section === 'dungeons' || isMap
   const [armoryOnPage, setArmoryOnPage] = useState({ section: '', id: '' })
   const characterId = characterIsPageState ? (armoryOnPage.section === section ? armoryOnPage.id : '') : characterParam
   const openCharacter = useCallback((id) => {
     if (characterIsPageState) setArmoryOnPage({ section, id })
     else openCharacterParam(id)
   }, [characterIsPageState, section, openCharacterParam])
-  // On the map, a resource picked in search opens over the map.
+
   const [mapRequest, setMapRequest] = useState(null)
   const openOnMap = useCallback((source) => setMapRequest({ ...source }), [])
-  useEffect(() => { if (section !== 'map') setMapRequest(null) }, [section])
+  useEffect(() => { if (!isMap) setMapRequest(null) }, [isMap])
   useSearchShortcut(session.authenticated ? openSearch : noop)
 
   useEffect(() => {
-    const target = guest ? guestRedirect(section, window.location) : null
-    if (target) navigate(target, { replace: true })
-  }, [guest, section])
-
-  // Once the player's servers are known, the URL names the server shown: the
-  // remembered or most recent one, or "all" when that was chosen.
-  useEffect(() => {
-    if (!ready || urlServer === requested) return
-    window.history.replaceState(null, '', withServer(`${window.location.pathname}${window.location.search}${window.location.hash}`, urlServer))
+    if (!serverScoped || !ready || urlServer === requested) return
+    if (matchRoute(window.location.pathname)?.section !== section || readServerParam() !== requested) return
+    window.history.replaceState(window.history.state, '', withServer(`${window.location.pathname}${window.location.search}${window.location.hash}`, urlServer))
     window.dispatchEvent(new PopStateEvent('popstate'))
-  }, [ready, urlServer, requested])
+  }, [section, serverScoped, ready, urlServer, requested])
 
-  // The choice is remembered, "All servers" included.
+  useEffect(() => {
+    if (['sync', 'characters'].includes(section) && hash && (ready || guest || overview.status === 'error' || overview.status === 'missing')) {
+      document.getElementById(hash.slice(1))?.scrollIntoView?.()
+    }
+  }, [section, hash, ready, guest, overview.status])
+
   function changeServer(next) {
     storeServer(userId, serverParamValue(next))
     navigate(withServer(`${window.location.pathname}${window.location.search}${window.location.hash}`, serverParamValue(next)), { preserveScroll: true })
   }
 
-  // The map sits with the community tools, after Drop rates.
-  const views = useMemo(() => {
-    const linked = DASHBOARD_VIEWS.map((view) => ({ ...view, href: dashboardHref(view.id, urlServer) }))
-    const at = linked.findIndex((view) => view.id === 'farming') + 1
-    return [...linked.slice(0, at), MAP_VIEW, ...linked.slice(at)]
-  }, [urlServer])
+  const views = useMemo(() => DASHBOARD_VIEWS.map((view) => ({ ...view, href: dashboardHref(view.id, urlServer) })), [urlServer])
   const characters = useMemo(() => overview.data?.characters || [], [overview.data])
 
   if (session.status === 'loading') return <PageLoading label="Checking your session…" />
   if (session.status === 'error') return <ConnectionProblem session={session} />
-  if (guest) {
-    const shown = guestViews(views)
-    const view = shown.find((entry) => entry.id === section) || shown.find((entry) => entry.id === GUEST_SECTION)
-    return (
-      <PlayerShell
-        views={shown}
-        activeView={view.id}
-        title={view.label}
-        account={<GuestAccount session={session} />}
-        collapsed={collapsed}
-        mobileOpen={mobileOpen}
-        onToggleCollapsed={toggleCollapsed}
-        onToggleMobile={setMobileOpen}
-        fill={view.id === 'map' || view.id === 'auctions' || (view.id === 'dungeons' && journalFillsPage(queryString))}
-      >
-        <PublicDataContext.Provider value={true}><GuestSection view={view} queryString={queryString} /></PublicDataContext.Provider>
-      </PlayerShell>
-    )
-  }
 
-  const current = views.find((view) => view.id === section) || views[0]
   const expired = overview.error?.status === 401
   const paused = live.status === 'offline' || live.status === 'reconnecting'
+  const error = session.authenticated && (overview.status === 'error' || overview.status === 'missing')
+  const usesOverview = section === 'auctions' || section === 'dungeons' || section === 'map' || section === 'characters' || (section === 'sync' && activeTab === 'sync')
+  const publicData = guest || (error && (isMap || ['auctions', 'dungeons'].includes(section)))
+  const fill = (publicData || ready) && (isMap || section === 'auctions' || (section === 'dungeons' && journalFillsPage(queryString)))
+  const home = siteHomeLink(guildFeaturesMode)
+  const returnLink = {
+    label: home.label === 'Holdfast' ? 'Back to Holdfast' : home.label,
+    href: guildFeaturesMode === 'off' && !guest ? '/?from=workspace' : home.href,
+  }
+  let content
+  if (section === 'items') content = <Items itemId={itemId} queryString={queryString} />
+  else if (section === 'about') content = <Guildweaver hash={hash} />
+  else if (section === 'sync' && activeTab === 'account') {
+    content = guest ? <GuestPrompt title="Account & privacy" icon="user">Sign in to review your account and privacy settings. <a className="gw-link" href="/privacy">Read the privacy policy</a>.</GuestPrompt> : <AccountPage embedded />
+  } else if (guest && (section === 'characters' || activeTab === 'gathering')) {
+    const gathering = activeTab === 'gathering'
+    content = <GuestPrompt title={gathering ? 'My gathering' : activeTab === 'professions' ? 'Your professions' : 'Your characters'}
+      icon={gathering ? 'gathering' : 'characters'}>
+      {gathering ? 'Sign in to see your own gathering history.' : 'Sign in to see your characters, gear, and professions.'}
+    </GuestPrompt>
+  } else if (section === 'sync' && (guest || error)) {
+    content = <div className="gw-stack">
+      <InstallPanel />
+      {guest ? <GuestPrompt title="Connected computers" icon="guildweaver" showDownload={false}>Sign in to manage your devices and sync history.</GuestPrompt> : null}
+    </div>
+  } else if (ready || publicData) {
+    if (section === 'dungeons') content = <PlayerDungeons server={publicData ? '' : server} queryString={queryString} characters={publicData ? [] : characters} />
+    else if (section === 'auctions') content = <PlayerAuctions server={server} queryString={queryString} characters={publicData ? [] : characters} />
+    else if (isMap) {
+      content = <PlayerMap queryString={queryString} openRequest={mapRequest} openLegacySource={publicData && requestedView === 'drops'} server={publicData ? '' : server} characters={publicData ? [] : characters} />
+    } else if (activeTab === 'drops') content = <PlayerFarming server={server} queryString={queryString} />
+    else if (activeTab === 'gathering') content = <PlayerGathering server={server} />
+    else if (activeTab === 'professions') content = <PlayerProfessions server={server} onOpenCharacter={openCharacter} />
+    else if (section === 'characters') {
+      content = <div className="gw-stack">
+        <PlayerCharacters server={server} onOpenCharacter={openCharacter} />
+        <FavoriteAuctions server={server} characters={characters} />
+      </div>
+    } else if (section === 'sync') content = <PlayerSync data={overview.data} onChanged={overview.mutate} />
+  }
 
   return (
     <>
@@ -303,45 +296,39 @@ export default function PlayerDashboard({ section = 'overview', queryString = ''
         views={views}
         activeView={current.id}
         title={current.label}
-        serverPicker={<ServerPicker servers={servers} server={server} onChange={changeServer} />}
-        syncStatus={<SyncStatus sync={overview.data?.sync} ready={ready} paused={paused} server={server} collapsed={collapsed} />}
-        account={<Account session={session} />}
+        serverPicker={!guest && serverScoped ? <ServerPicker servers={servers} server={server} onChange={changeServer} /> : null}
+        syncStatus={!guest ? <SyncStatus sync={overview.data?.sync} ready={ready} paused={paused} server={server} collapsed={collapsed} /> : null}
+        account={guest ? <GuestAccount session={session} /> : <Account session={session} />}
+        returnLink={returnLink}
+        guest={guest}
         collapsed={collapsed}
         mobileOpen={mobileOpen}
         onToggleCollapsed={toggleCollapsed}
         onToggleMobile={setMobileOpen}
-        onOpenSearch={openSearch}
-        fill={current.id === 'map' || current.id === 'auctions' || (current.id === 'dungeons' && journalFillsPage(queryString))}
+        onOpenSearch={guest ? undefined : openSearch}
+        fill={fill}
       >
-        {overview.status === 'loading' ? <SkeletonRows rows={8} label="Loading your dashboard" /> : null}
-        {overview.status === 'error' || overview.status === 'missing' ? (
+        {visibleTabs ? <WorkspaceTabs tabs={visibleTabs} active={activeTab} server={urlServer} /> : null}
+        {usesOverview && !guest && overview.status === 'loading' ? <SkeletonRows rows={6} label="Loading your workspace" /> : null}
+        {usesOverview && error ? (
           <div className="gw-callout gw-callout--warning" role="alert">
             <div>
-              <strong>{expired ? 'Your session has ended.' : 'Your dashboard could not be loaded.'}</strong>
-              <p>{expired ? 'Sign in again to keep going.' : 'Guildweaver did not answer. Your data is safe; try again in a moment.'}</p>
+              <strong>{expired ? 'Your session has ended.' : 'Your personal data could not be loaded.'}</strong>
+              <p>{expired ? 'Sign in again to keep going.' : 'Try again in a moment.'}</p>
             </div>
-            <button type="button" className="gw-btn gw-btn--primary gw-btn--sm" onClick={() => (expired ? session.signIn(signInReturnTo()) : window.location.reload())}>
+            <button type="button" className="gw-btn gw-btn--primary gw-btn--sm" onClick={() => (expired ? session.signIn(signInReturnTo()) : overview.reload())}>
               {expired ? 'Sign in with Discord' : 'Try again'}
             </button>
           </div>
         ) : null}
-        {ready ? (
-          <>
-            {section === 'overview' ? <PlayerOverview data={overview.data} server={server} onOpenCharacter={openCharacter} /> : null}
-            {section === 'farming' ? <PlayerFarming server={server} queryString={queryString} /> : null}
-            {section === 'auctions' ? <PlayerAuctions server={server} queryString={queryString} characters={characters} /> : null}
-            {section === 'map' ? <PlayerMap queryString={queryString} openRequest={mapRequest} server={server} characters={characters} /> : null}
-            {section === 'characters' ? <PlayerCharacters server={server} servers={servers} onOpenCharacter={openCharacter} /> : null}
-            {section === 'professions' ? <PlayerProfessions server={server} onOpenCharacter={openCharacter} /> : null}
-            {section === 'gathering' ? <PlayerGathering server={server} /> : null}
-            {section === 'dungeons' ? <PlayerDungeons server={server} queryString={queryString} characters={characters} /> : null}
-            {section === 'sync' ? <PlayerSync data={overview.data} onChanged={overview.mutate} /> : null}
-            {section === 'account' ? <AccountPage embedded /> : null}
-          </>
-        ) : null}
+        <PublicDataContext.Provider value={publicData}>
+          <Suspense fallback={<SkeletonRows rows={5} label={`Loading ${current.label}`} />}>{content}</Suspense>
+        </PublicDataContext.Provider>
       </PlayerShell>
-      <CommandPalette open={searchOpen} onClose={closeSearch} characters={characters} views={views} onOpenCharacter={openCharacter} onOpenSource={section === 'map' ? openOnMap : undefined} />
-      <CharacterProfileModal apiBase="/api/player/characters" appearance="app" characterId={characterId} onClose={() => openCharacter('')} />
+      {!guest ? <>
+        <CommandPalette open={searchOpen} onClose={closeSearch} characters={characters} views={views} onOpenCharacter={openCharacter} onOpenSource={isMap ? openOnMap : undefined} />
+        <CharacterProfileModal apiBase="/api/player/characters" appearance="app" characterId={characterId} onClose={() => openCharacter('')} />
+      </> : null}
     </>
   )
 }

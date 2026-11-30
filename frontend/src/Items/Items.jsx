@@ -152,7 +152,7 @@ export default function Items({ itemId = null, queryString = '' }) {
 
   const empty = scopes?.length === 0 && !requestedBuild
   const error = result.error || (!scope ? scopeError : '')
-  return <PageShell className="catalog-page" eyebrow="Community game knowledge" title={result.data?.item?.name || 'Item catalog'}
+  return <PageShell className="catalog-page" embedded
     intro="Find items, observed loot sources, and crafting uses. This catalog grows as Guildweaver discovers game facts.">
     <div className="catalog-toolbar">
       <form onSubmit={(event) => { event.preventDefault(); if (scope) navigate(catalogLink(null, scope, { ...filters, q: new FormData(event.currentTarget).get('q').trim() })) }}>

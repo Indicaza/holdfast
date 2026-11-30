@@ -132,7 +132,7 @@ export default function PlayerCharacters({ server, onOpenCharacter }) {
   }
 
   return (
-    <div className="gw-stack">
+    <div className="gw-stack" id="gw-your-characters">
       <div className="gw-toolbar">
         <label className="gw-input gw-input--search">
           <Icon name="search" size={16} />

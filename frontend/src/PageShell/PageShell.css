@@ -235,3 +235,12 @@
 .page-shell--bare .page-shell__main {
   padding-block: 0 var(--space-20);
 }
+
+.page-shell--embedded .page-shell__intro {
+  margin-block: 0 var(--space-6);
+  color: var(--gw-muted, var(--color-text));
+}
+
+.page-shell--embedded .page-shell__body {
+  margin-top: var(--space-6);
+}

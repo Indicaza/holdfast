@@ -75,7 +75,8 @@ export function sourceHref(sourceKey, { item = '' } = {}) {
   if (item) params.set('item', item)
   const server = new URLSearchParams(globalThis.location?.search || '').get('server')
   if (server) params.set('server', server)
-  return `/dashboard/farming?${params}`
+  params.set('view', 'drops')
+  return `/map?${params}`
 }
 
 // Everything the palette can jump to, in the order it lists them: drops that

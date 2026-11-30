@@ -38,9 +38,8 @@ test('the account action says how the player signs in', () => {
 
 test('the avatar menu links real views of the player\'s own data', () => {
   assert.deepEqual(accountMenuLinks(null).map((link) => [link.label, link.href]), [
-    ['My Overview', '/dashboard'],
     ['My Characters', '/dashboard/characters'],
-    ['My Devices & Sync', '/dashboard/sync'],
+    ['Settings & Sync', '/dashboard/sync'],
     ['Account & Privacy', '/account'],
   ])
   for (const link of accountMenuLinks(null)) assert.ok(matchRoute(link.href), link.href)
@@ -87,7 +86,7 @@ test('My guild appears only for a player in a guild', () => {
   assert.equal(myGuildLink(null), null)
 })
 
-test('section links stay lit on their sub-pages; home, the directory and My Overview only on themselves', () => {
+test('section links stay lit on their sub-pages; home and the directory only on themselves', () => {
   const [home, , members] = guildNavigationLinks('holdfast', true)
   assert.equal(isActiveLink('/holdfast', home), true)
   assert.equal(isActiveLink('/holdfast/quests', home), false)
@@ -101,8 +100,8 @@ test('section links stay lit on their sub-pages; home, the directory and My Over
   assert.equal(isActiveLink('/dashboard/characters', dashboard), true)
   assert.equal(isActiveLink('/map', dashboard), false, 'the map is its own navbar entry')
   assert.equal(isActiveLink('/map', map), true)
-  const [overview, characters] = accountMenuLinks(null)
-  assert.equal(isActiveLink('/dashboard/characters', overview), false)
+  const [characters, settings] = accountMenuLinks(null)
+  assert.equal(isActiveLink('/dashboard/characters', settings), false)
   assert.equal(isActiveLink('/dashboard/characters', characters), true)
 })
 
@@ -125,7 +124,7 @@ test('Holdfast-only: / is Holdfast whether signed in or not, and only its own gu
   }
   assert.deepEqual(hrefs(holdfastNavigationLinks(false)), ['/', '/holdfast/charter', '/holdfast/ranks'])
   assert.deepEqual(hrefs(holdfastNavigationLinks(true)), ['/', '/holdfast/quests', '/holdfast/members', '/holdfast/charter', '/holdfast/ranks'])
-  assert.deepEqual(matchRoute(guildweaverLink.href), { name: 'dashboard', section: 'overview' })
+  assert.deepEqual(matchRoute(guildweaverLink.href), { name: 'dashboard', section: 'dungeons' })
 })
 
 test('the other modes keep their front page, and every mode keeps the signed-in pages', () => {
@@ -133,11 +132,11 @@ test('the other modes keep their front page, and every mode keeps the signed-in 
   assert.equal(guildRouteFor(matchRoute('/'), 'on'), null)
   assert.equal(guildRouteFor(matchRoute('/iron-vanguard'), 'off'), null)
   assert.equal(guildRouteFor(matchRoute('/iron-vanguard'), 'on').slug, 'iron-vanguard')
-  assert.equal(signedInHome('/', 'off'), '/dashboard')
+  assert.equal(signedInHome('/', 'off'), '/dashboard/dungeons')
   assert.equal(signedInHome('/', 'on'), null)
   for (const mode of ['off', 'holdfast', 'on']) {
-    assert.equal(signedInHome('/download', mode), '/dashboard/sync')
-    assert.equal(signedInHome('/account', mode), '/dashboard/account')
+    assert.equal(signedInHome('/download', mode), null)
+    assert.equal(signedInHome('/account', mode), null)
   }
 })
 

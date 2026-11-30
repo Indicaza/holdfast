@@ -33,8 +33,8 @@ test('old guild and Holdfast links lead to the landing page or the dashboard', a
     ['/join', '/'],
     ['/guilds/holdfast', '/'],
     ['/quests?q=linen', '/'],
-    ['/holdfast/intelligence', '/dashboard'],
-    ['/guildos', '/dashboard'],
+    ['/holdfast/intelligence', '/dashboard/dungeons'],
+    ['/guildos', '/dashboard/dungeons'],
   ]) {
     await page.goto(from)
     await expect(page).toHaveURL((url) => `${url.pathname}${url.search}` === to)
@@ -50,7 +50,7 @@ test('old guild and Holdfast links lead to the landing page or the dashboard', a
   expect(await (await request.get('/api/site')).json()).toEqual({ guildFeatures: false, mode: 'off' })
 })
 
-test('signing in from the front page goes to My Overview; the bridge pairing page keeps its code', async ({ page }) => {
+test('signing in from the front page returns to the workspace; the bridge pairing page keeps its code', async ({ page }) => {
   const started = []
   await page.route('**/api/auth/discord?**', (route) => {
     started.push(new URL(route.request().url()))
@@ -84,7 +84,7 @@ test('a successful sign-in lands without a confirmation step; problems say what 
   await authenticate(context, 'player')
   await page.goto('/dashboard?auth=connected')
   await expect(page.getByRole('button', { name: 'Account menu for Pip Player' })).toBeVisible()
-  await expect(page).toHaveURL((url) => url.pathname === '/dashboard' && url.search === '')
+  await expect(page).toHaveURL((url) => url.pathname === '/dashboard/dungeons' && !url.searchParams.has('auth'))
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.locator('body')).not.toContainText(/Continue|Holdfast member session/)
 })

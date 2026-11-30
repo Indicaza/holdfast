@@ -33,6 +33,14 @@ test('signed out, the workspace opens on the Dungeon Atlas, requests no private 
   expect((await marketsResponse).status()).toBe(200)
   await expect(page.getByRole('heading', { name: 'Browse Auctions' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Sign in with Discord' })).toBeVisible()
+  await rail(page).evaluate((nav) => { nav.dataset.keepMounted = 'yes' })
+  for (const [label, path] of [['World Atlas', '/map'], ['Item Catalog', '/items'], ['About Guildweaver', '/guildweaver']]) {
+    await rail(page).getByRole('link', { name: label }).click()
+    await expect(page).toHaveURL((url) => url.pathname === path)
+    await expect(heading(page)).toHaveText(label)
+    await expect(rail(page)).toHaveAttribute('data-keep-mounted', 'yes')
+    await expect(page.locator('.navbar')).toHaveCount(0)
+  }
   for (const route of ['/api/player/overview', '/api/player/characters', '/api/player/devices', '/api/player/farming']) {
     expect((await request.get(route)).status(), route).toBe(401)
   }
@@ -43,15 +51,13 @@ test('a new player follows the first-run checklist to their first sync, then see
   await authenticate(context, 'player')
   await page.goto('/dashboard')
   await expect(account(page)).toBeVisible()
-  await expect(heading(page)).toHaveText('Home')
+  await expect(heading(page)).toHaveText('Dungeon Atlas')
+  await expect(rail(page).getByRole('link')).toHaveText(['Dungeon Atlas', 'World Atlas', 'Item Catalog', 'Auction House', 'Characters', 'Settings & Sync', 'About Guildweaver'])
+  await expect(page.locator('.navbar')).toHaveCount(0)
+  await rail(page).getByRole('link', { name: 'Settings & Sync' }).click()
   await expect(page.getByRole('heading', { name: 'Three steps to your first sync.' })).toBeVisible()
   await expect(page.getByText('Connect a computer to start syncing.')).toBeVisible()
   await expect(page.getByText('so uploads arrive at those moments', { exact: false })).toBeVisible()
-  await expect(rail(page).getByRole('link')).toHaveText([/^Home/, /^Characters/, /^Professions/, /^Gathering/, /^Dungeons/, /^Drop rates/, /^Resource map/, /^Auction House/, /^Download & sync/, /^Account/])
-  // An app, not a page of the site: its own frame, no site navbar.
-  await expect(page.locator('.navbar')).toHaveCount(0)
-  // Community drop rates are one click away before the player has synced anything.
-  await expect(page.getByRole('link', { name: /Drop rates.*What each herb/ })).toBeVisible()
 
   await connectAndSync(page, {
     deviceName: 'Pip desktop',
@@ -63,38 +69,36 @@ test('a new player follows the first-run checklist to their first sync, then see
     gathers: [{ id: 'pip-herb-1', characterId: 'pip-rook', realm: 'Doomhowl' }],
   })
 
-  // Live updates replace the checklist with the overview.
-  await expect(page.getByRole('heading', { name: 'Your characters' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Three steps to your first sync.' })).toHaveCount(0)
   const scorecards = page.getByRole('region', { name: 'Your summary' })
-  // Most recently synced first, and that server is shown: All servers only when chosen.
+  await expect(scorecards.locator('article').filter({ hasText: 'Characters' }).locator('strong')).toHaveText('3')
+  await rail(page).getByRole('link', { name: 'Characters' }).click()
   await expect(page.getByLabel('Server').locator('option')).toHaveText(['All servers', 'Shadowmoon (1)', 'Doomhowl (2)'])
   await expect(page.getByLabel('Server')).toHaveValue('us:shadowmoon')
-  await expect(page).toHaveURL(/\/dashboard\?server=us%3Ashadowmoon$/)
-  await expect(scorecards.locator('article').filter({ hasText: 'Characters' }).locator('strong')).toHaveText('1')
+  await expect(page.locator('.gw-char-row')).toHaveCount(1)
   await page.getByLabel('Server').selectOption({ label: 'All servers' })
-  await expect(page).toHaveURL(/\/dashboard\?server=all$/)
-  await expect(scorecards.locator('article').filter({ hasText: 'Characters' }).locator('strong')).toHaveText('3')
+  await expect(page).toHaveURL(/\/dashboard\/characters\?server=all$/)
+  await expect(page.locator('.gw-char-row')).toHaveCount(3)
 
-  // The server choice filters every tool and survives navigation.
   await page.getByLabel('Server').selectOption({ label: 'Doomhowl (2)' })
-  await expect(page).toHaveURL(/\/dashboard\?server=us%3Adoomhowl$/)
-  await rail(page).getByRole('link', { name: /^Characters/ }).click()
   await expect(page).toHaveURL(/\/dashboard\/characters\?server=us%3Adoomhowl$/)
   await expect(heading(page)).toHaveText('Characters')
   await expect(page.locator('.gw-char-row')).toHaveCount(2)
   await expect(page.locator('.gw-char-row').filter({ hasText: 'Rook' })).toHaveCount(1)
 
-  await rail(page).getByRole('link', { name: /^Gathering/ }).click()
-  await expect(heading(page)).toHaveText('Gathering')
+  const tabs = page.getByRole('navigation', { name: 'Workspace views' })
+  await tabs.getByRole('link', { name: 'Professions' }).click()
+  await expect(tabs.getByRole('link', { name: 'Professions' })).toHaveAttribute('aria-current', 'page')
+  await rail(page).getByRole('link', { name: 'World Atlas' }).click()
+  await tabs.getByRole('link', { name: 'My gathering' }).click()
+  await expect(heading(page)).toHaveText('World Atlas')
   await expect(page.getByRole('region', { name: 'Your farming summary' })).toContainText('1')
 
-  // The gather is in the community drop rates too; its source opens as a page.
-  await rail(page).getByRole('link', { name: /^Drop rates/ }).click()
-  await expect(heading(page)).toHaveText('Drop rates')
+  await tabs.getByRole('link', { name: 'Drop rates' }).click()
+  await expect(tabs.getByRole('link', { name: 'Drop rates' })).toHaveAttribute('aria-current', 'page')
   const sources = page.getByRole('table', { name: 'Sources' })
   await sources.getByRole('link', { name: /Peacebloom/ }).click()
-  await expect(page).toHaveURL(/\/dashboard\/farming\?source=herbalism/)
+  await expect(page).toHaveURL(/\/map\?source=herbalism/)
   await expect(page.getByRole('heading', { name: 'Peacebloom', exact: true })).toBeVisible()
   await expect(page.getByRole('table', { name: 'Drop table' })).toContainText('100%')
   // Its map opens on the zone it was gathered in, with the spot's in-game
@@ -107,12 +111,12 @@ test('a new player follows the first-run checklist to their first sync, then see
 
   // Resource Map keeps the permanent navigation and offers a local,
   // expandable Layers panel instead of taking over the dashboard sidebar.
-  await rail(page).getByRole('link', { name: /^Resource map/ }).click()
+  await rail(page).getByRole('link', { name: 'World Atlas' }).click()
   await expect(page).toHaveURL(/\/map(\?|$)/)
-  await expect(heading(page)).toHaveText('Resource map')
-  await expect(rail(page).getByRole('link')).toHaveCount(10)
-  await expect(rail(page).getByRole('link', { name: 'Resource map' })).toHaveAttribute('aria-current', 'page')
-  await expect(rail(page).getByRole('link', { name: 'Gathering' })).toBeVisible()
+  await expect(heading(page)).toHaveText('World Atlas')
+  await expect(rail(page).getByRole('link')).toHaveCount(7)
+  await expect(rail(page).getByRole('link', { name: 'World Atlas' })).toHaveAttribute('aria-current', 'page')
+  await expect(tabs.getByRole('link', { name: 'My gathering' })).toBeVisible()
   const layers = page.getByRole('region', { name: 'Map layer controls' })
   const trigger = layers.getByRole('button', { name: /Map layers/ })
   await expect(trigger).toHaveAttribute('aria-expanded', 'false')
@@ -127,7 +131,7 @@ test('a new player follows the first-run checklist to their first sync, then see
   await expect(trigger).toContainText('1/1')
   await trigger.click()
   await expect(trigger).toHaveAttribute('aria-expanded', 'false')
-  await expect(rail(page).getByRole('link', { name: 'Gathering' })).toBeVisible()
+  await expect(tabs.getByRole('link', { name: 'My gathering' })).toBeVisible()
   await trigger.click()
   // A resource opens its details over the map, and everything in them is a
   // place on the map: nobody has to leave it.
@@ -146,8 +150,8 @@ test('a new player follows the first-run checklist to their first sync, then see
   await expect(page.getByRole('navigation', { name: 'Map location' })).toHaveText('Azeroth')
 
   // Back to another section, whose sidebar is its navigation again.
-  await rail(page).getByRole('link', { name: 'Gathering' }).click()
-  await expect(heading(page)).toHaveText('Gathering')
+  await tabs.getByRole('link', { name: 'My gathering' }).click()
+  await expect(heading(page)).toHaveText('World Atlas')
   await expect(page.getByRole('complementary', { name: 'Map legend' })).toHaveCount(0)
   await expect(page.getByRole('region', { name: 'Your farming summary' })).toContainText('1')
 
@@ -214,8 +218,8 @@ test('signed in, every page is in one app frame; signing out leaves nothing behi
   await account(page).focus()
   await page.keyboard.press('Enter')
   const menu = page.getByRole('menu', { name: 'Account' })
-  await expect(menu.getByRole('menuitem')).toHaveText(['Account', 'Sign out'])
-  await expect(menu.getByRole('menuitem', { name: 'Account' })).toBeFocused()
+  await expect(menu.getByRole('menuitem')).toHaveText(['Account & privacy', 'Sign out'])
+  await expect(menu.getByRole('menuitem', { name: 'Account & privacy' })).toBeFocused()
   await page.keyboard.press('ArrowDown')
   await expect(menu.getByRole('menuitem', { name: 'Sign out' })).toBeFocused()
   await page.keyboard.press('Escape')
@@ -223,8 +227,8 @@ test('signed in, every page is in one app frame; signing out leaves nothing behi
   await expect(account(page)).toHaveAttribute('aria-expanded', 'false')
 
   await account(page).click()
-  await menu.getByRole('menuitem', { name: 'Account' }).click()
-  await expect(page).toHaveURL(/\/dashboard\/account(\?server=[^&]+)?$/)
+  await menu.getByRole('menuitem', { name: 'Account & privacy' }).click()
+  await expect(page).toHaveURL(/\/dashboard\/sync\?view=account$/)
   await expect(page.locator('.navbar')).toHaveCount(0)
   await expect(account(page)).toHaveAttribute('aria-expanded', 'false')
   await expect(page.getByRole('heading', { name: 'Signed in with Discord' })).toBeVisible()
@@ -233,18 +237,20 @@ test('signed in, every page is in one app frame; signing out leaves nothing behi
 
   // The site's own pages open inside the app, never under a second navbar.
   await page.goto('/download')
-  await expect(page).toHaveURL(/\/dashboard\/sync(\?server=[^&]+)?$/)
-  await expect(heading(page)).toHaveText('Download & sync')
+  await expect(page).toHaveURL(/\/download$/)
+  await expect(heading(page)).toHaveText('Settings & Sync')
   await expect(page.locator('.navbar')).toHaveCount(0)
   await expect(page.locator('.gw-device')).toHaveCount(1)
+  await page.getByRole('link', { name: 'Back to site' }).click()
+  await expect(page.locator('.navbar')).toBeVisible()
   await page.goto('/')
-  await expect(page).toHaveURL(/\/dashboard(\?server=[^&]+)?$/)
-  await expect(heading(page)).toHaveText('Home')
+  await expect(page).toHaveURL(/\/dashboard\/dungeons(\?server=[^&]+)?$/)
+  await expect(heading(page)).toHaveText('Dungeon Atlas')
   await expect(page.locator('.navbar')).toHaveCount(0)
 
   await account(page).click()
   await menu.getByRole('menuitem', { name: 'Sign out' }).click()
-  // Signed out of Home, the guest workspace opens on the public atlas.
+  // Signing out keeps the public atlas open.
   await expect(page).toHaveURL(/\/dashboard\/dungeons(\?|$)/)
   await expect(page.getByText(/\d+ of \d+ dungeons/)).toBeVisible()
   await expect(page.locator('.gw-top').getByRole('button', { name: 'Sign in with Discord' })).toBeVisible()
@@ -275,8 +281,8 @@ test('on a phone the dashboard drawer and the avatar menu both work', async ({ p
   await expect(page.locator('.gw--mobile-open')).toHaveCount(0)
 
   await account(page).click()
-  await page.getByRole('menu', { name: 'Account' }).getByRole('menuitem', { name: 'Account' }).click()
-  await expect(heading(page)).toHaveText('Account')
+  await page.getByRole('menu', { name: 'Account' }).getByRole('menuitem', { name: 'Account & privacy' }).click()
+  await expect(heading(page)).toHaveText('Settings & Sync')
 })
 
 test('disconnecting a computer asks first, then stops it uploading', async ({ page, context }) => {
