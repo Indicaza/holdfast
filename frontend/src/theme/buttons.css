@@ -10,7 +10,7 @@
    - ::after is the pressed-in well, with inset shadows. It fades in over the
      key, because inset and outer shadows cannot animate into each other.
    At rest the key sits inside the hitbox, which leaves it room to swell. So a
-   44px target holds a slimmer 36px key. */
+   44px target holds a slimmer 34px key. */
 
 /* Text buttons share their size and type. */
 :where(
@@ -82,7 +82,7 @@
   /* Latched: the current page, or a switch that is on. */
   --key-on-ink: #f6d88f;
   --key-on-backlight: rgba(236, 190, 88, 0.5);
-  --key-inset: 3px;
+  --key-inset: 4px 3px;
   --key-grow: 1.025;
   --key-scale: 1;
   --key-time: 200ms;
@@ -195,6 +195,13 @@
     &::after { scale: none; }
   }
 }
+
+/* Square keys stay square. */
+:where(
+  .hero-content__playback button,
+  .modal__close,
+  .navbar__menu-button
+) { --key-inset: 4px; }
 
 /* The app's buttons are already compact, so their keys keep their height. */
 :where(.gw-btn, .gw-search-trigger) { --key-inset: 1px 3px; }

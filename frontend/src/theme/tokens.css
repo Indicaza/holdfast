@@ -85,6 +85,12 @@
 
   --shadow-soft: 0 1rem 3rem rgba(0, 0, 0, 0.24);
   --shadow-panel: 0 1.5rem 4rem rgba(0, 0, 0, 0.38);
+  /* A sheet of paper lifted off the table: the add-on's "raised paper" shadow
+     (its README.md), nudged 3px down and reaching 26px below. Two blurs
+     approximate its falloff, which is darkest at the edge. */
+  --shadow-paper:
+    0 3px 26px rgba(0, 0, 0, 0.55),
+    0 3px 12px rgba(0, 0, 0, 0.5);
 
   --blur-panel: 18px;
 

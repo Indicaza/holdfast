@@ -9,7 +9,7 @@
     linear-gradient(180deg, rgba(160, 198, 250, 0.025), transparent 60%, rgba(2, 8, 20, 0.16)),
     color-mix(in srgb, var(--rubber) 82%, transparent);
   box-shadow:
-    0 0.75rem 2rem rgba(0, 0, 0, 0.2),
+    var(--shadow-paper),
     inset 0 1px 0 var(--rubber-light);
   /* Smoked glass: the page moves dimly behind it. */
   backdrop-filter: blur(14px) saturate(1.3);
