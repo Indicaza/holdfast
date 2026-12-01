@@ -116,15 +116,19 @@ The decision is persisted in `archive_storage_controller` (migration 29), so a r
 
 ### Dress rehearsal (local only)
 
-`node backend/scripts/archiveEndToEnd.mjs --bridge <guildweaver-bridge checkout> [--days 3] [--items 20] [--keep]` (Node 22+) starts the real app on a fresh temporary data directory, seeds Auction House history, registers two required research replicas, runs the real sealing loop and then real bridge replication passes for each replica into separate archive roots, and prints PASS/FAIL for: batches sealed, each pass, `verifyStore` of each local archive, one receipt per sealed batch per replica, and every hourly row held by both replicas at its current revision. It never touches a real database and exits non-zero on any failure. It is not run in CI; run it before the live verification below. The integration and failure-injection suites are `backend/test/archiveLifecycle*.test.js` (holdfast) and `test/archiveLifecycle.test.js` (bridge).
+`node backend/scripts/archiveEndToEnd.mjs --bridge <guildweaver-bridge checkout> [--days 3] [--items 20] [--keep]` (Node 22+) starts the real app on a fresh temporary data directory, seeds Auction House history, registers two required research replicas (`--replicas 1`: one, as production), runs the real sealing loop and then real bridge replication passes for each replica into separate archive roots, and prints PASS/FAIL for: batches sealed, each pass, `verifyStore` of each local archive, one receipt per sealed batch per replica, every hourly row held by every replica at its current revision, and that each hourly row it then prunes has its exact contents in every local archive. It never touches a real database and exits non-zero on any failure. It is not run in CI; run it before the live verification below. The integration and failure-injection suites are `backend/test/archiveLifecycle*.test.js` (holdfast) and `test/archiveLifecycle.test.js` (bridge).
 
 ### Activation runbook (ARCHIVE_RETENTION=on)
 
 Needs explicit human approval. Do not enable before every step passes.
 
-1. Two required replicas are registered and online (`/api/admin/guildweaver/archive/replicas`: `protection.quorumReady: true`).
+Production needs **one** archive PC (`ARCHIVE_REQUIRED_REPLICAS=1`, set in `render.yaml`; the code's default is 2). Deleted detail then exists only on that PC and in any older backups, so copy its archive folder to a second drive regularly. If `render.yaml` is not synced to Render, set it in the dashboard. Sync Console → Research replicas must say "of 1 needed".
+
+Sealing waits while 256 MiB of sealed payloads are on the server (each is kept for a day after it is replicated), so a PC that is off or slow cannot fill the disk. The rows stay pending, and the first archive of existing history can take several days.
+
+1. The archive PC is registered and online (`/api/admin/guildweaver/archive/replicas`: `protection.quorumReady: true`, `quorum: 1`).
 2. The backlog is drained: `backlog.unsealedTotal` and `unreplicatedBatches` near zero, `backfillOpen: 0`.
-3. On each edge machine `gw archive verify` passes for every dataset.
+3. On the archive PC `gw archive verify` passes for every dataset.
 4. `/api/admin/guildweaver/archive/storage`: `rows` shows protected counts close to the rows past their targets; `lastError` empty.
 5. Dry run on a fresh backup: restore it locally, run `pruneProtectedMarketDataInDatabase` (or `tools/storage/rebuild.mjs`) and compare row counts with the status page; confirm summaries and current prices are identical.
 6. Set `ARCHIVE_RETENTION=on` and redeploy. Watch `archive_storage_prune` logs for an hour: `maxRowsInTransaction ≤ 500`, no `busy` storms, request latency unchanged.
