@@ -1,68 +1,42 @@
 /* ============================================================
-   HOLDFAST CHARTER
-   ============================================================ */
-
-/* ============================================================
-   EASY TUNING
-
-   Change these first when adjusting the page later.
+   PAGE
    ============================================================ */
 
 .page-shell:has(.charter) {
-  overflow-x: clip;
-  --charter-width: 80rem;
-  --charter-copy-width: 64rem;
-
   --charter-gold: var(--color-accent-bright);
   --charter-silver: #e7edf3;
-  --charter-copy: var(--color-white-300);
-
-  --charter-section-space: clamp(4rem, 6vw, 5.5rem);
-  --charter-heading-gap: 2.4rem;
-  --charter-paragraph-gap: var(--space-5);
-
-  --charter-side-sigil-size: 7.25rem;
-  --charter-side-sigil-offset: 9.5rem;
-
+  --charter-gap: clamp(var(--space-4), 2vw, var(--space-5));
+  --charter-section-space: clamp(var(--space-12), 5vw, var(--space-16));
+  --charter-rule: linear-gradient(
+    90deg,
+    transparent,
+    rgba(221, 193, 125, 0.42) 26%,
+    var(--charter-gold) 50%,
+    rgba(221, 193, 125, 0.42) 74%,
+    transparent
+  );
   --charter-sigil-shadow: drop-shadow(0 1px 0 rgba(10, 18, 31, 0.95))
     drop-shadow(1px 2px 0 rgba(10, 18, 31, 0.8));
 
+  overflow-x: clip;
   background:
-    radial-gradient(
-      circle at 50% 0%,
-      rgba(29, 69, 111, 0.34),
-      transparent 38rem
-    ),
-    radial-gradient(
-      circle at 14% 32%,
-      rgba(16, 39, 66, 0.34),
-      transparent 34rem
-    ),
-    radial-gradient(
-      circle at 86% 62%,
-      rgba(16, 39, 66, 0.24),
-      transparent 38rem
-    ),
-    linear-gradient(
-      180deg,
-      var(--color-blue-900) 0%,
-      var(--color-blue-950) 44%,
-      #040b14 100%
-    );
+    radial-gradient(circle at 50% 0%, rgba(29, 69, 111, 0.34), transparent 38rem),
+    radial-gradient(circle at 14% 32%, rgba(16, 39, 66, 0.34), transparent 34rem),
+    radial-gradient(circle at 86% 62%, rgba(16, 39, 66, 0.24), transparent 38rem),
+    linear-gradient(180deg, var(--color-blue-900) 0%, var(--color-blue-950) 44%, #040b14 100%);
 }
 
-/* ============================================================
-   PAGE SHELL
-   ============================================================ */
+/* The charter has its own hero. */
+.page-shell:has(.charter) .page-shell__header { display: none; }
 
-.page-shell:has(.charter) .page-shell__header {
-  display: none;
+.page-shell:has(.charter) .page-shell__main {
+  padding-block: clamp(var(--space-6), 3vw, var(--space-10)) var(--space-16);
 }
 
 .page-shell:has(.charter) .page-shell__body {
   width: 100%;
-  max-width: 88rem;
-  padding-top: 0;
+  max-width: 68rem;
+  margin-top: 0;
 }
 
 .page-shell:has(.charter) .page-shell__background {
@@ -73,337 +47,281 @@
   background-size: 3.5rem 3.5rem;
 }
 
-/* ============================================================
-   CHARTER LAYOUT
-   ============================================================ */
+.charter { position: relative; }
 
-.charter {
-  position: relative;
-  isolation: isolate;
-
-  width: min(100%, var(--charter-width));
+.charter .charter__sigil {
+  height: auto;
   margin-inline: auto;
-
-  padding: clamp(2rem, 3vw, 2.75rem) clamp(2rem, 6vw, 6rem) 0.75rem;
-}
-
-.charter > * {
-  position: relative;
-  z-index: 2;
-}
-
-/* ============================================================
-   MAIN TITLE
-   ============================================================ */
-
-.charter__title {
-  position: relative;
-
-  margin-bottom: clamp(3.25rem, 5vw, 4.75rem);
-  padding-bottom: 2rem;
-
-  text-align: center;
-}
-
-.charter__title h1 {
-  margin: 0;
-
-  color: var(--charter-gold);
-
-  font-family: var(--font-display);
-  font-size: clamp(3.25rem, 6vw, var(--font-size-fib-89));
-  font-weight: var(--font-weight-display);
-  line-height: 0.95;
-
-  letter-spacing: 0.045em;
-  text-transform: uppercase;
-  text-wrap: balance;
-}
-
-/* Top centered sigil */
-
-.charter__title::before {
-  content: "";
-
-  position: absolute;
-  left: 50%;
-  top: -12rem;
-
-  width: 162px;
-  height: 162px;
-
-  background: url("../assets/06.png") center / contain no-repeat;
-
-  transform: translateX(-50%);
   filter: var(--charter-sigil-shadow);
-
   pointer-events: none;
 }
 
-/* Main title underline */
-
-.charter__title::after {
-  content: "";
-
-  position: absolute;
-  left: 50%;
-  bottom: 0;
-
-  width: min(36rem, 72%);
-  height: 4px;
-
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(221, 193, 125, 0.12) 8%,
-    rgba(221, 193, 125, 0.42) 26%,
-    var(--charter-gold) 50%,
-    rgba(221, 193, 125, 0.42) 74%,
-    rgba(221, 193, 125, 0.12) 92%,
-    transparent 100%
-  );
-
-  transform: translateX(-50%);
-}
-
-/* ============================================================
-   SECTIONS
-   ============================================================ */
-
-.charter__section {
-  position: relative;
-
-  padding-top: var(--charter-section-space);
-
-  border-top: 1px solid rgba(223, 229, 236, 0.09);
-}
-
-/* First section does not need a separator */
-
-.charter__title + .charter__section {
-  padding-top: 0;
-  border-top: 0;
-}
-
-/* Space between complete sections */
-
-.charter__section + .charter__section {
-  margin-top: var(--charter-section-space);
-}
-
-/* ============================================================
-   SECTION HEADINGS
-   ============================================================ */
-
-.charter__section h2 {
-  position: relative;
-
-  display: inline-block;
-
-  margin: 0 0 var(--charter-heading-gap);
-
-  padding-bottom: 1.15rem;
-
+.charter :is(.charter__principles, .charter__ask) h2 {
+  margin: 0;
   color: var(--charter-gold);
-
-  font-family: var(--font-display);
-  font-size: var(--font-size-fib-34);
-  font-weight: var(--font-weight-display);
-  line-height: 1.08;
-
+  font-size: var(--font-size-xl);
   letter-spacing: -0.015em;
 }
 
-/* Section heading underline */
-
-.charter__section h2::after {
-  content: "";
-
-  position: absolute;
-  left: 0;
-  bottom: 0;
-
-  width: 17rem;
-  max-width: 130%;
-  height: 2px;
-
-  background: linear-gradient(
-    90deg,
-    var(--charter-gold) 0%,
-    rgba(221, 193, 125, 0.68) 38%,
-    rgba(221, 193, 125, 0.28) 72%,
-    transparent 100%
-  );
+.charter ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
+.charter li + li { margin-top: 0; }
+
 /* ============================================================
-   BODY COPY
+   HERO
    ============================================================ */
 
-.charter__section p {
-  position: relative;
+.charter__hero { text-align: center; }
 
-  max-width: var(--charter-copy-width);
+.charter__hero .charter__sigil { width: clamp(6rem, 9vw, 8rem); }
 
-  margin: 0;
+.charter__label {
+  display: block;
+  margin-top: var(--space-4);
+  color: var(--color-accent-bright);
+  font-family: var(--font-body);
+  font-size: var(--font-size-fib-13);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-caps);
+  line-height: 1.5;
+  text-transform: uppercase;
+}
 
-  color: var(--charter-copy);
+.charter__headline {
+  display: block;
+  margin-top: var(--space-2);
+  color: var(--color-text-strong);
+  font-size: clamp(2.25rem, 5vw, var(--font-size-fib-55));
+  letter-spacing: -0.02em;
+}
 
-  font-size: var(--font-size-fib-21);
-  line-height: 1.7;
-
+.charter .charter__intro {
+  max-width: 40rem;
+  margin: var(--space-4) auto 0;
+  font-size: var(--font-size-md);
+  line-height: 1.65;
   text-wrap: pretty;
 }
 
-/* Normal paragraph rhythm */
-
-.charter__section p + p {
-  margin-top: var(--charter-paragraph-gap);
-}
-
-/* Emphasis */
-
-.charter__section strong {
-  color: var(--charter-silver);
-
-  font-weight: var(--font-weight-semibold);
-
-  text-shadow: 0 0 0.75rem rgba(223, 229, 236, 0.05);
+.charter__hero::after {
+  display: block;
+  width: min(22rem, 70%);
+  height: 2px;
+  margin: var(--space-8) auto 0;
+  background: var(--charter-rule);
+  content: "";
 }
 
 /* ============================================================
-   CALLOUTS
+   PRINCIPLES
 
-   Callouts inside prose receive extra breathing room.
-
-   If a callout is the FIRST thing after a heading, it does NOT
-   receive extra top margin. The heading already supplies that.
+   A card is a molded key (theme/buttons.css) the size of a card. Pressing it
+   slides a well out from beneath it, and the open card stays lit.
    ============================================================ */
 
-.charter__section p.charter__callout {
+.charter__principles {
   position: relative;
+  margin-top: var(--space-10);
+}
 
-  max-width: 62rem;
+.charter__section-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  margin-bottom: var(--space-4);
+}
 
-  margin-top: var(--space-8);
-  margin-bottom: var(--space-8);
+/* The label, not the button's padding, lines up with the cards. */
+.charter__read-all { margin-right: calc(-1 * var(--space-3)); }
 
-  padding: 1rem 1.4rem 1.05rem 1.5rem;
+.charter__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: var(--charter-gap);
+}
 
+/* Two shared rows, card and panel: cards in a row match in height, and opening
+   one does not stretch its neighbor. */
+.charter__principle {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  min-width: 0;
+  padding-bottom: var(--charter-gap);
+}
+
+.charter__card {
+  --card-light: var(--rubber-light);
+  --card-backlight: transparent;
+
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto 1fr;
+  align-items: start;
+  column-gap: var(--space-5);
+  padding: var(--space-5);
+  border: 1px solid transparent;
+  border-radius: var(--radius-lg);
+  background:
+    linear-gradient(145deg, rgba(160, 198, 250, 0.075), transparent 48%, rgba(2, 8, 20, 0.12))
+    var(--rubber);
+  box-shadow:
+    inset 0 -3px 3px -2px var(--card-backlight),
+    inset 1px 1px 0.5px var(--card-light),
+    -1.5px -1.5px 3px var(--card-light),
+    3px 3px 6px var(--rubber-cast),
+    1px 1px 1px var(--rubber-cast);
+  transition: background-color 200ms var(--ease-standard), box-shadow 200ms var(--ease-standard);
+}
+
+.charter__principle--open .charter__card { --card-backlight: rgba(236, 190, 88, 0.6); }
+
+@media (hover: hover) and (pointer: fine), (pointer: none) {
+  .charter__card:hover {
+    background-color: var(--rubber-lit);
+    box-shadow:
+      inset 0 -3px 3px -2px var(--card-backlight),
+      inset 1px 1px 0.5px var(--card-light),
+      -2px -2px 4px var(--card-light),
+      5px 6px 11px var(--rubber-cast),
+      1px 2px 2px var(--rubber-cast);
+  }
+}
+
+.charter__card:has(.charter__toggle:active) {
+  background-color: var(--rubber-well);
+  box-shadow:
+    inset 0 -3px 3px -2px var(--card-backlight),
+    inset 1px 1px 0.5px transparent,
+    0 0 0 transparent,
+    1px 1px 2px var(--rubber-cast),
+    0 0 0 transparent;
+  transition-duration: 100ms;
+}
+
+.charter__shield {
+  grid-row: 1 / -1;
+  width: 3.25rem;
+  fill: none;
+  stroke: var(--charter-gold);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.6;
+}
+
+.charter__shield-field {
+  fill: rgba(29, 69, 111, 0.5);
+  stroke: var(--color-accent);
+}
+
+.charter .charter__card h3 {
+  margin: 0;
+  font-size: var(--font-size-lg);
+}
+
+.charter__toggle {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+/* The whole card is the button, so the button must not become its own
+   containing block: that drops the sitewide brightness filter. */
+.charter .charter__principle .charter__card .charter__toggle { filter: none; }
+
+.charter__toggle::after {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-lg);
+  content: "";
+}
+
+.charter__toggle:focus-visible { outline: none; }
+
+.charter__toggle:focus-visible::after {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: 1px;
+}
+
+.charter .charter__summary {
+  grid-column: 2;
+  margin-top: var(--space-2);
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+.charter__chevron {
+  grid-area: 1 / 3;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin: 0.4rem 0.15rem 0 0;
+  border: solid var(--charter-gold);
+  border-width: 0 1.5px 1.5px 0;
+  rotate: 45deg;
+  transition: rotate var(--duration-normal) var(--ease-standard);
+}
+
+.charter__principle--open .charter__chevron { rotate: 225deg; }
+
+/* Hidden panels leave the tab order and the accessibility tree. */
+.charter__panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  align-self: start;
+  margin: calc(-1 * var(--radius-lg)) var(--space-2) 0;
+  visibility: hidden;
+  transition:
+    grid-template-rows var(--duration-normal) var(--ease-standard),
+    visibility var(--duration-normal);
+}
+
+.charter__principle--open .charter__panel {
+  grid-template-rows: 1fr;
+  visibility: visible;
+}
+
+.charter__panel-clip {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.charter__prose {
+  padding: calc(var(--radius-lg) + var(--space-5)) var(--space-5) var(--space-5);
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  background: var(--rubber-well);
+  box-shadow:
+    inset 2px 2px 4px var(--rubber-cast),
+    inset -1px -1px 2px var(--rubber-light);
+}
+
+.charter .charter__prose p {
+  line-height: 1.65;
+  text-wrap: pretty;
+}
+
+.charter .charter__prose p + p { margin-top: var(--space-4); }
+
+.charter .charter__prose strong {
+  color: var(--charter-silver);
+  font-weight: var(--font-weight-semibold);
+}
+
+.charter .charter__prose .charter__callout {
+  padding: var(--space-2) var(--space-4);
   border-left: 2px solid var(--charter-gold);
-
-  background: linear-gradient(
-    90deg,
-    rgba(196, 166, 103, 0.085),
-    rgba(29, 69, 111, 0.07) 52%,
-    transparent 100%
-  );
+  background: linear-gradient(90deg, rgba(196, 166, 103, 0.085), transparent);
 }
 
-/* Fixes inconsistent heading-to-body spacing */
-
-.charter__section h2 + p.charter__callout {
-  margin-top: 0;
-}
-
-/* Small top accent */
-
-.charter__callout::before {
-  content: "";
-
-  position: absolute;
-  top: 0;
-  left: 0;
-
-  width: 8rem;
-  height: 1px;
-
-  background: linear-gradient(90deg, rgba(221, 193, 125, 0.5), transparent);
-}
-
-.charter__callout strong {
-  color: #eef3f7;
-}
-
-/* ============================================================
-   DECORATIVE SIDE SIGILS
-
-   Intentionally sparse.
-
-   Section order:
-   1 Built to come back to
-   2 Leadership is service
-   3 Excellence matters
-   4 New players are welcome
-   5 Shared prosperity
-   6 Conduct over belief
-   7 Leave it stronger
-   ============================================================ */
-
-/* Excellence — left */
-
-.charter__section:nth-of-type(3)::before {
-  content: "";
-
-  position: absolute;
-  top: 12rem;
-  left: calc(-1 * var(--charter-side-sigil-offset));
-
-  width: var(--charter-side-sigil-size);
-  height: var(--charter-side-sigil-size);
-
-  background: url("../assets/03.png") center / contain no-repeat;
-
-  transform: rotate(-7deg);
-  filter: var(--charter-sigil-shadow);
-
-  pointer-events: none;
-  z-index: 0;
-}
-
-/* Shared prosperity — left, slightly different position */
-
-.charter__section:nth-of-type(5)::before {
-  content: "";
-
-  position: absolute;
-  top: 8rem;
-  left: calc(-1 * (var(--charter-side-sigil-offset) - 0.35rem));
-
-  width: 7rem;
-  height: 7rem;
-
-  background: url("../assets/05.png") center / contain no-repeat;
-
-  transform: rotate(6deg);
-  filter: var(--charter-sigil-shadow);
-
-  pointer-events: none;
-  z-index: 0;
-}
-
-/* Conduct over belief — right */
-
-.charter__section:nth-of-type(6)::after {
-  content: "";
-
-  position: absolute;
-  top: 10rem;
-  right: calc(-1 * (var(--charter-side-sigil-offset) - 0.25rem));
-
-  width: 7.6rem;
-  height: 7.6rem;
-
-  background: url("../assets/08.png") center / contain no-repeat;
-
-  transform: rotate(-8deg);
-  filter: var(--charter-sigil-shadow);
-
-  pointer-events: none;
-  z-index: 0;
-}
-
-.charter__callout--link a {
+.charter__callout a {
   color: var(--charter-gold);
   text-decoration: underline;
   text-decoration-color: rgba(221, 193, 125, 0.48);
@@ -414,227 +332,173 @@
     text-decoration-color var(--duration-fast) var(--ease-standard);
 }
 
-.charter__callout--link a:hover,
-.charter__callout--link a:focus-visible {
+.charter__callout a:hover,
+.charter__callout a:focus-visible {
   color: var(--charter-silver);
   text-decoration-color: currentColor;
 }
 
 /* ============================================================
-   CLOSING SECTION
+   WHAT WE ASK OF YOU
    ============================================================ */
 
-.charter__section--closing {
-  margin-top: clamp(4.5rem, 7vw, 6rem);
-  padding-top: clamp(4.5rem, 7vw, 6rem);
-  padding-bottom: 10rem;
-}
-
-.charter__closing-list {
-  display: grid;
-  gap: var(--space-3);
-  max-width: var(--charter-copy-width);
-  margin: 0 0 var(--space-6);
-  padding: 0;
-  list-style: none;
-}
-
-.charter__closing-list li {
+.charter__ask {
   position: relative;
-  padding-left: 1.65rem;
-  color: var(--charter-copy);
-  font-size: var(--font-size-fib-21);
-  line-height: 1.55;
+  margin-top: calc(var(--charter-section-space) - var(--charter-gap));
+  text-align: center;
 }
 
-.charter__closing-list li::before {
-  content: "◆";
-  position: absolute;
-  left: 0;
-  top: 0.08em;
-  color: var(--charter-gold);
-  font-size: 0.58em;
+.charter .charter__expectations {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-top: var(--space-5);
+  border-block: var(--border-accent);
+}
+
+.charter__expectations li {
+  padding: var(--space-6) var(--space-4);
+  color: var(--color-text-strong);
+  font-family: var(--font-display);
+  font-size: var(--font-size-lg);
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+.charter__expectations li + li { border-left: var(--border-subtle); }
+
+.charter .charter__parting {
+  max-width: 42rem;
+  margin: var(--space-6) auto 0;
+  font-size: var(--font-size-md);
+  line-height: 1.65;
+  text-wrap: pretty;
 }
 
 /* ============================================================
-   "LEAVE IT STRONGER."
+   CLOSING
    ============================================================ */
 
-.charter__section p.charter__maxim {
-  position: relative;
-
-  max-width: none;
-
-  margin-top: clamp(4rem, 6vw, 5rem);
-  padding-bottom: 1.25rem;
-
-  color: var(--charter-gold);
-
+.charter__closing {
+  margin-top: var(--space-10);
   text-align: center;
-
-  font-family: var(--font-display);
-  font-size: var(--font-size-fib-55);
-  line-height: 1.05;
 }
 
-.charter__maxim strong {
+.charter__closing .charter__sigil { width: 6rem; }
+
+.charter .charter__maxim {
+  margin-top: var(--space-4);
   color: var(--charter-gold);
-  font-weight: var(--font-weight-display);
+  font-family: var(--font-display);
+  font-size: clamp(1.875rem, 4vw, 2.5rem);
+  line-height: 1.1;
 }
-
-/* Closing underline */
 
 .charter__maxim::after {
-  content: "";
-
-  position: absolute;
-  left: 50%;
-  bottom: 0;
-
-  width: min(28rem, 56%);
+  display: block;
+  width: min(18rem, 60%);
   height: 2px;
-
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(221, 193, 125, 0.12) 8%,
-    rgba(221, 193, 125, 0.42) 26%,
-    var(--charter-gold) 50%,
-    rgba(221, 193, 125, 0.42) 74%,
-    rgba(221, 193, 125, 0.12) 92%,
-    transparent 100%
-  );
-
-  transform: translateX(-50%);
+  margin: var(--space-4) auto 0;
+  background: var(--charter-rule);
+  content: "";
 }
 
-/* ============================================================
-   MOTTO
-   ============================================================ */
-
-.charter__section p.charter__motto {
-  position: relative;
-
-  max-width: none;
-
-  margin-top: 0.7rem;
-  padding-top: 0.35rem;
-
+.charter .charter__motto {
+  margin-top: var(--space-4);
   color: var(--charter-gold);
-
-  text-align: center;
-
   font-family: var(--font-display);
-  font-size: var(--font-size-fib-34);
+  font-size: var(--font-size-lg);
   line-height: 1.35;
 }
 
-.charter__motto strong {
-  color: var(--charter-gold);
-  font-weight: var(--font-weight-display);
-}
-
 .charter__motto em {
-  display: inline-block;
-
-  margin-top: 0.35rem;
-
+  display: block;
+  margin-top: var(--space-1);
   color: var(--color-text-muted);
-
   font-family: var(--font-body);
   font-size: var(--font-size-body);
-  font-weight: var(--font-weight-regular);
-  line-height: 1.5;
+}
 
-  letter-spacing: 0.025em;
+.charter .public-join-callout { margin-top: var(--charter-section-space); }
+
+/* ============================================================
+   SIDE SIGILS: in the margins, where the window is wide enough
+   ============================================================ */
+
+@media (min-width: 90rem) {
+  .charter__principles::before,
+  .charter__principles::after,
+  .charter__ask::before {
+    position: absolute;
+    width: 7.25rem;
+    height: 7.25rem;
+    background: center / contain no-repeat;
+    content: "";
+    filter: var(--charter-sigil-shadow);
+    pointer-events: none;
+  }
+
+  .charter__principles::before {
+    top: 5rem;
+    left: -9.5rem;
+    background-image: url("../assets/03.png");
+    rotate: -7deg;
+  }
+
+  .charter__principles::after {
+    top: 17rem;
+    right: -9.5rem;
+    background-image: url("../assets/08.png");
+    rotate: -8deg;
+  }
+
+  .charter__ask::before {
+    top: 2rem;
+    left: -9.5rem;
+    background-image: url("../assets/05.png");
+    rotate: 6deg;
+  }
 }
 
 /* ============================================================
-   BOTTOM CENTER SIGIL
+   SMALLER SCREENS
    ============================================================ */
 
-.charter__section--closing::after {
-  content: "";
-
-  position: absolute;
-  left: 50%;
-  bottom: 0;
-
-  width: 160px;
-  height: 160px;
-
-  background: url("../assets/02.png") center / contain no-repeat;
-
-  transform: translateX(-50%);
-  filter: var(--charter-sigil-shadow);
-
-  pointer-events: none;
-  z-index: 0;
+@media (max-width: 60rem) {
+  .charter .charter__expectations { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .charter__expectations li:nth-child(odd) { border-left: 0; }
+  .charter__expectations li:nth-child(n + 3) { border-top: var(--border-subtle); }
 }
 
 @media (max-width: 48rem) {
-  .page-shell:has(.charter) .page-shell__main {
-    padding-block: var(--space-8);
+  .charter__grid { grid-template-columns: minmax(0, 1fr); }
+
+  .charter__card {
+    column-gap: var(--space-4);
+    padding: var(--space-4);
   }
 
-  .page-shell:has(.charter) .page-shell__body {
-    margin-top: 0;
+  .charter__shield { width: 2.75rem; }
+  .charter .charter__card h3 { font-size: var(--font-size-fib-21); }
+
+  .charter__prose { padding-inline: var(--space-4); }
+
+  .charter__expectations li {
+    padding: var(--space-4) var(--space-2);
+    font-size: var(--font-size-md);
+  }
+}
+
+@media (max-width: 30rem) {
+  .charter .charter__expectations { grid-template-columns: minmax(0, 1fr); }
+
+  .charter__expectations li {
+    padding-block: var(--space-3);
+    border-left: 0;
+    font-size: var(--font-size-fib-21);
   }
 
-  .charter {
-    padding: 0 0 var(--space-3);
-  }
-
-  .charter__title {
-    margin-bottom: var(--space-12);
-  }
-
-  .charter__title::before {
-    position: relative;
-    display: block;
-    top: auto;
-    left: auto;
-    width: 7rem;
-    height: 7rem;
-    margin: 0 auto var(--space-6);
-    transform: none;
-  }
-
-  .charter__title h1 {
-    font-size: clamp(2.25rem, 9vw, 3.25rem);
-    letter-spacing: 0.035em;
-    overflow-wrap: anywhere;
-  }
-
-  .charter__section h2 {
-    font-size: clamp(1.5rem, 6vw, 2.125rem);
-  }
-
-  .charter__section h2::after {
-    max-width: 100%;
-  }
-
-  .charter__section p,
-  .charter__closing-list li {
-    font-size: 1.125rem;
-    line-height: 1.65;
-  }
-
-  .charter__section p.charter__callout {
-    padding-inline: var(--space-4);
-  }
-
-  .charter__section p.charter__maxim {
-    font-size: clamp(2rem, 8vw, 3.4375rem);
-  }
-
-  .charter__section p.charter__motto {
-    font-size: clamp(1.25rem, 5vw, 2.125rem);
-  }
-
-  .charter__section:nth-of-type(3)::before,
-  .charter__section:nth-of-type(5)::before,
-  .charter__section:nth-of-type(6)::after {
-    display: none;
+  .charter__expectations li + li {
+    border-top: var(--border-subtle);
+    border-left: 0;
   }
 }
