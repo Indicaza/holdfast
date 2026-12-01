@@ -2,16 +2,38 @@
 
 The first dataset journey is `/items` → item → observed sources → crafting uses. Anyone can browse it without Discord sign-in. Facts are scoped to an explicit client build and locale; the interface picks the newest observed scope when the URL has no scope. Item and recipe links retain that scope.
 
+## Game facts and private information
+
+Facts about the game world are public. Who observed them is not.
+
+- **Shared game facts:** an item's class, equipment slot and required level describe the game, not a player. They need no minimum number of contributors, so one observation is enough. The catalog reads them from the Auction House item index instead of keeping its own copy. Use existing data this way where practical, so one system's facts improve another.
+- **Incomplete or wrong:** treat observed facts as both possible. Prefer verified definitions when there are any, and use observed values only to fill gaps. Never guess a missing value: an item that cannot be placed is unclassified. Browsing by name or rarity lists those items last, and search finds them like any other item.
+- **Always private:** player identities, individual activity, account information, private telemetry and raw payloads. Public responses name each field they return.
+- **Limits:** this covers the class, slot and required level of items. It does not cover names or tooltips from the index, or any other data. Rules that protect players stay as they are, including the contributor minimums for [locations](#world-atlas).
+
 ## Read-only API
 
 | Endpoint | Purpose |
 | --- | --- |
 | `/api/game-data/v1/icons/132889` | Public icon redirect, restricted to observed item FileDataIDs |
 | `/api/game-data/v1/scopes` | Available build/locale pairs and item counts; at most 100 scopes |
-| `/api/game-data/v1/items?build=70338&locale=en_US&q=linen` | Search names or an exact item ID |
+| `/api/game-data/v1/items?build=70338&locale=en_US&q=linen` | Search names or an exact item ID, and filter and sort the results |
+| `/api/game-data/v1/facets?build=70338&locale=en_US` | What that scope can be filtered by: categories and equipment slots with item counts, the highest required level, professions, and how many records are incomplete |
 | `/api/game-data/v1/items/2589?build=70338&locale=en_US` | Base definition, sources, recipes, and approximate map cells |
 
-`build` and `locale` are required on item endpoints. Canonical locales look like `en_US`; `und` means language unknown. Search is case-insensitive, treats SQL wildcard characters literally, and accepts up to 100 characters. Results sort by item ID; `after` is the exclusive ID cursor and `nextAfter` is null at the end. Default page size is 40, and `limit` accepts 1–100. The optional `quality` filter accepts an item quality ID from 0 to 8 and combines with search and pagination. Item pages cap observed sources, Classic reference sources, and each recipe relationship at 50, with truncation flags, and map cells at 100. A known Classic item without observations in the selected scope is available by ID with `item.referenceOnly`; its `referenceSources` are separate from observed sightings. Unknown items return 404. Unknown, repeated, or invalid inputs return 400 and errors are not cached. JSON responses use ETags and 60-second public cache headers. The API has a 120-request/minute/IP limiter (icons have their own, 600) and no public mutation routes.
+`build` and `locale` are required on item endpoints. Canonical locales look like `en_US`; `und` means language unknown. Search is case-insensitive, treats SQL wildcard characters literally, and accepts up to 100 characters. Results sort by item ID unless `sort` is `name` or `quality` (rarest first). Without `q`, those two list unclassified items last; `after` is the ID of the last item seen in any sort, `nextAfter` is null at the end, and `total` counts every match. Default page size is 40, and `limit` accepts 1–100. The optional `quality` filter accepts an item quality ID from 0 to 8 and combines with search and pagination. Item pages cap observed sources, Classic reference sources, and each recipe relationship at 50, with truncation flags, and map cells at 100. A known Classic item without observations in the selected scope is available by ID with `item.referenceOnly`; its `referenceSources` are separate from observed sightings. Unknown items return 404. Unknown, repeated, or invalid inputs return 400 and errors are not cached. JSON responses use ETags and 60-second public cache headers. The API has a 120-request/minute/IP limiter (icons have their own, 600) and no public mutation routes.
+
+More optional filters combine with search and paging:
+
+| Filter | Meaning |
+| --- | --- |
+| `category` | A path of Auction House category keys, such as `armor/mail/chest`, or `unclassified`. Each listed item's `category` has its labels. |
+| `slot` | An equipment slot key from `facets` |
+| `minLevel`, `maxLevel` | Required level, 0–1000 |
+| `profession` | A profession ID. Matches items its recipes in this scope make or use. |
+| `records` | `all` (the default) or `resolved`, which lists items with a name and an icon. With `q`, `resolved` also finds named items without an icon, and an exact ID finds any record. |
+
+An item whose class, slot or level is unknown never matches a filter on it. Category, slot and level come from the Auction House item index (`market_item_meta`), which covers every build and language together and may be a few minutes behind. Public item definitions and Blizzard's item data come first; an Auction House scan only fills a gap. See [Game facts and private information](#game-facts-and-private-information). The catalog never writes to the index or reads its names or tooltips.
 
 This API is usable by a future read-only chat integration without exposing a player profile. Public pages are client-rendered; providing a JSON endpoint does not automatically register a ChatGPT tool or guarantee crawler indexing.
 
