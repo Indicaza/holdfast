@@ -17,3 +17,14 @@ export function classIdentity(className) {
   const token = String(className || '').toUpperCase().replace(/[^A-Z]/g, '')
   return { token, ...(CLASSES[token] || { color: '#c4a667', iconFileId: null, power: 'MANA' }) }
 }
+
+export function characterClassLabel({ race, spec, className }) {
+  const raceName = String(race || '').trim()
+  const specialization = String(spec || '').trim()
+  const name = String(className || '').trim()
+  const normalizedSpec = specialization.toLowerCase()
+  const normalizedClass = name.toLowerCase()
+  if (normalizedSpec === normalizedClass) return [raceName, name].filter(Boolean).join(' ')
+  const includesClass = normalizedClass && normalizedSpec.endsWith(` ${normalizedClass}`)
+  return [raceName, specialization, includesClass ? '' : name].filter(Boolean).join(' ')
+}

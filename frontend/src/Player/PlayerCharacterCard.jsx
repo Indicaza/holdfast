@@ -1,7 +1,7 @@
-import { useId } from 'react'
+import { useId, useRef } from 'react'
 
 import { raceScene } from '../Intelligence/characterArt.js'
-import { classIdentity } from '../Intelligence/classIdentity.js'
+import { characterClassLabel, classIdentity } from '../Intelligence/classIdentity.js'
 import CharacterClassIcon from '../Intelligence/CharacterClassIcon.jsx'
 import { withCharacter } from './Dungeons/atlasModel.js'
 import { characterName, professionNames } from './characterRoster.js'
@@ -10,17 +10,20 @@ import { Icon } from './ui.jsx'
 
 export default function PlayerCharacterCard({ character, onOpen, showServer }) {
   const titleId = useId()
+  const mediaRef = useRef(null)
   const identity = classIdentity(character.className)
   const scene = raceScene(character.race)
   const professions = professionNames(character)
-  const kind = [character.race, character.spec, character.className].filter(Boolean).join(' ')
+  const kind = characterClassLabel(character)
   const lastSync = character.lastSeenAt && new Date(character.lastSeenAt)
   const synced = lastSync && Number.isFinite(lastSync.getTime())
 
   function open(event) {
     if (!onOpen || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
     event.preventDefault()
-    onOpen(character.id)
+    const bounds = event.currentTarget.getBoundingClientRect()
+    const artworkHeight = mediaRef.current?.getBoundingClientRect().height
+    onOpen(character.id, { bounds, scene, artworkHeight })
   }
 
   return (
@@ -31,10 +34,10 @@ export default function PlayerCharacterCard({ character, onOpen, showServer }) {
       onClick={open}
       style={{ '--class-color': identity.iconFileId ? identity.color : 'var(--gw-dim)' }}
     >
-      <span className="gw-char__media">
+      <span className="gw-char__media" ref={mediaRef}>
         {scene ? <img className="gw-char__scene" src={scene} alt="" loading="lazy" /> : null}
         {character.isMain ? <span className="gw-char__main">Main</span> : null}
-        <CharacterClassIcon className={character.className} iconFileId={identity.iconFileId} size={36} frameClass="gw-char__class-icon" />
+        <CharacterClassIcon className={character.className} iconFileId={identity.iconFileId} size={44} frameClass="gw-char__class-icon" />
       </span>
       <span className="gw-char__body">
         <span className="gw-char__identity">
@@ -49,7 +52,7 @@ export default function PlayerCharacterCard({ character, onOpen, showServer }) {
       <span className="gw-char__footer">
         {showServer && character.realm ? <span>{character.realm}</span> : null}
         {synced ? <time dateTime={lastSync.toISOString()} title={lastSync.toLocaleString()}>Synced {relativeTime(character.lastSeenAt)}</time> : <span>Never synced</span>}
-        <Icon className="gw-char__arrow" name="chevron" size={16} />
+        <span className="gw-char__open" aria-hidden="true">View profile <Icon name="chevron" size={18} /></span>
       </span>
     </a>
   )

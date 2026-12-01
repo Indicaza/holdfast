@@ -1,3 +1,7 @@
+.gw-content:has(> #gw-your-characters) {
+  max-width: 132rem;
+}
+
 .gw-character-tools {
   display: flex;
   align-items: center;
@@ -46,11 +50,19 @@
 
 .gw-char-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
-  gap: .9rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, clamp(17rem, 21vw, 25rem)), 1fr));
+  gap: clamp(.9rem, 1.25vw, 1.6rem);
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.gw-char-grid:has(> li:only-child) {
+  max-inline-size: clamp(34rem, 52vw, 70rem);
+}
+
+.gw-char-grid:has(> li:nth-child(2):last-child) {
+  max-inline-size: clamp(58rem, 80vw, 110rem);
 }
 
 .gw-char-grid > li {
@@ -85,8 +97,10 @@
   isolation: isolate;
   display: flex;
   align-items: end;
-  min-height: 7.25rem;
-  padding: .85rem 1rem;
+  aspect-ratio: 8 / 5;
+  min-height: 12rem;
+  max-height: clamp(16rem, 48svh, 36rem);
+  padding: clamp(.9rem, 1.4vw, 1.5rem);
   overflow: hidden;
   border-bottom: 1px solid var(--gw-material-edge);
   background: radial-gradient(ellipse at top left, color-mix(in srgb, var(--class-color) 13%, transparent), transparent 75%), var(--gw-bg-2);
@@ -103,13 +117,13 @@
 
 .gw-char__scene {
   object-fit: cover;
-  object-position: center 48%;
-  opacity: .7;
+  object-position: center 54%;
+  opacity: .94;
 }
 
 .gw-char__media::after {
   content: '';
-  background: linear-gradient(160deg, rgb(10 11 14 / .2), transparent 55%), linear-gradient(0deg, rgb(10 11 14 / .73), transparent 90%);
+  background: linear-gradient(0deg, rgb(10 11 14 / .5), transparent 42%);
   pointer-events: none;
 }
 
@@ -121,8 +135,8 @@
 
 .gw-char__class-icon {
   display: grid;
-  width: 2.5rem;
-  height: 2.5rem;
+  width: 3rem;
+  height: 3rem;
   place-items: center;
   overflow: hidden;
   border-color: color-mix(in srgb, var(--class-color) 55%, var(--gw-panel));
@@ -145,8 +159,8 @@
   display: grid;
   align-content: start;
   flex: 1;
-  gap: .18rem;
-  padding: .85rem 1rem .9rem;
+  gap: .28rem;
+  padding: clamp(.9rem, 1.4vw, 1.5rem);
 }
 
 .gw-char__identity,
@@ -159,7 +173,7 @@
 
 .gw-char__name {
   color: var(--gw-text);
-  font-size: 1.14rem;
+  font-size: clamp(1.24rem, 1.44vw, 1.9rem);
   font-weight: 680;
   line-height: 1.25;
   overflow-wrap: anywhere;
@@ -167,7 +181,7 @@
 
 .gw-char__level {
   color: color-mix(in srgb, var(--class-color) 58%, var(--gw-text));
-  font-size: .78rem;
+  font-size: clamp(.9rem, .95vw, 1.2rem);
   font-weight: 650;
   white-space: nowrap;
 }
@@ -176,7 +190,7 @@
 .gw-char__professions,
 .gw-char__footer {
   color: var(--gw-dim);
-  font-size: .8rem;
+  font-size: clamp(.9rem, .85vw, 1.12rem);
   overflow-wrap: anywhere;
 }
 
@@ -196,22 +210,23 @@
   justify-content: flex-start;
   align-items: center;
   flex-wrap: wrap;
-  padding: .5rem 1rem;
+  padding: .65rem clamp(.9rem, 1.4vw, 1.5rem);
   border-top: 1px solid var(--gw-line);
   background: rgb(0 0 0 / .13);
-  font-size: .75rem;
+  font-size: clamp(.78rem, .75vw, .98rem);
 }
 
 .gw-char__footer time {
   font-variant-numeric: tabular-nums;
 }
 
-.gw-char__arrow {
+.gw-char__open {
+  display: inline-flex;
+  align-items: center;
+  gap: .22rem;
   margin-inline-start: auto;
-}
-
-.gw-char:hover .gw-char__arrow {
   color: var(--gw-text);
+  font-weight: 600;
 }
 
 @media (max-width: 620px) {
