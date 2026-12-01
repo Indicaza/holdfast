@@ -316,7 +316,7 @@ test('a click selects, a double click opens a window with every price level', as
   await expect(inspector(page, 'Wool Cloth').getByRole('tabpanel', { name: 'History' })).toBeVisible()
 })
 
-test('favorites are the home screen and the dashboard card, with this house\'s prices, and private', async ({ page, context, request }) => {
+test('favorites stay in the Auction House, with this house\'s prices, and private', async ({ page, context, request }) => {
   await authenticate(context, 'trader')
   await page.goto('/dashboard/auctions')
   await syncAuctionScans(page, { deviceName: 'AH PC 2', scans: SAMPLE_SCANS })
@@ -350,18 +350,14 @@ test('favorites are the home screen and the dashboard card, with this house\'s p
   await expect(linen.getByRole('img', { name: /Asking price per unit over time/ })).toBeVisible()
   await expect(linen.getByRole('rowheader', { name: 'Median, 7 days' })).toBeVisible()
   await linen.getByRole('button', { name: 'Close' }).click()
-  // Leaving and coming back from the menu keeps the screen.
-  await page.getByRole('link', { name: /^Characters/ }).first().click()
-  await page.getByRole('navigation', { name: 'Dashboard workspaces' }).getByRole('link', { name: /^Auction House/ }).click()
+  const workspaces = page.getByRole('navigation', { name: 'Dashboard workspaces' })
+  await workspaces.getByRole('link', { name: 'Characters' }).click()
+  await expect(page.getByRole('heading', { name: 'No characters synced yet.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Auction House favorites' })).toHaveCount(0)
+  await workspaces.getByRole('link', { name: 'Auction House' }).click()
   await expect(rows(page)).toHaveCount(2)
-  // Characters retains the player's favorites summary.
-  await page.goto('/dashboard/characters')
-  const card = page.locator('#gw-ah-favorites')
-  await expect(card.getByRole('heading', { name: 'Auction House favorites' })).toBeVisible()
-  await expect(card.locator('.ah-home__list li')).toHaveCount(2)
-  await expect(card.locator('.ah-home__list li').filter({ hasText: 'Wool Cloth' })).toBeVisible()
-  await card.getByRole('link', { name: 'Open Linen Cloth in the Auction House' }).click()
-  await expect(inspector(page, 'Linen Cloth')).toBeVisible()
+  await expect(row(page, 'Wool Cloth')).toBeVisible()
+  await expect(row(page, 'Linen Cloth')).toBeVisible()
 
   // Another player sees prices but none of this.
   const anonymous = await request.get('/api/market/favorites', { headers: { Cookie: '' } })

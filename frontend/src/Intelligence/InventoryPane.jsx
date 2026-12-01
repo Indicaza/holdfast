@@ -42,9 +42,9 @@ function useDebounced(value, delay) {
   return debounced
 }
 
-function SearchBox({ value, onChange, label = 'Search bags' }) {
+function SearchBox({ value, onChange, label = 'Search bags', workspace }) {
   return (
-    <div className="bag-search">
+    <div className={workspace ? 'bag-search gw-recessed' : 'bag-search'}>
       <img className="bag-search__icon" src="/inventory-art/search-icon.webp" alt="" />
       <input
         type="search"
@@ -147,7 +147,7 @@ function OrganizedItem({ item }) {
   )
 }
 
-function OrganizedInventory({ inventory, query, filterQuery, onQueryChange }) {
+function OrganizedInventory({ inventory, query, filterQuery, onQueryChange, workspace }) {
   const groups = useMemo(() => inventoryGroups(inventory, filterQuery), [inventory, filterQuery])
   const totalItems = groups.reduce((sum, group) => sum + group.count, 0)
   return (
@@ -157,7 +157,7 @@ function OrganizedInventory({ inventory, query, filterQuery, onQueryChange }) {
           <strong>Carried items</strong>
           <small>{totalItems.toLocaleString()} items · {inventory.freeSlots} free slots</small>
         </div>
-        <SearchBox value={query} onChange={onQueryChange} label="Search organized inventory" />
+        <SearchBox value={query} onChange={onQueryChange} label="Search organized inventory" workspace={workspace} />
       </header>
       <div className="organized-inventory__groups">
         {groups.map((group) => (
@@ -178,7 +178,7 @@ function OrganizedInventory({ inventory, query, filterQuery, onQueryChange }) {
   )
 }
 
-export default function InventoryPane({ inventory }) {
+export default function InventoryPane({ inventory, workspace = false }) {
   const [paneRef, pane] = usePaneSize()
   const [view, setView] = useState('bags')
   const [query, setQuery] = useState('')
@@ -211,7 +211,7 @@ export default function InventoryPane({ inventory }) {
       key={window.id}
       window={window}
       columns={window.kind === 'combined' ? layout.columns : SIDE_COLUMNS}
-      search={window.kind === 'combined' ? <SearchBox value={query} onChange={setQuery} /> : null}
+      search={window.kind === 'combined' ? <SearchBox value={query} onChange={setQuery} workspace={workspace} /> : null}
       money={window.kind === 'combined' ? inventory.money : null}
       terms={terms}
       searchIndex={searchIndex}
@@ -227,7 +227,7 @@ export default function InventoryPane({ inventory }) {
           <button
             key={entry.id}
             type="button"
-            className={view === entry.id ? 'is-active' : ''}
+            className={workspace ? 'gw-tactile' : view === entry.id ? 'is-active' : undefined}
             aria-pressed={view === entry.id}
             onClick={() => setView(entry.id)}
           >
@@ -236,7 +236,7 @@ export default function InventoryPane({ inventory }) {
         ))}
       </nav>
       {view === 'organized' ? (
-        <OrganizedInventory inventory={inventory} query={query} filterQuery={debouncedQuery} onQueryChange={setQuery} />
+        <OrganizedInventory inventory={inventory} query={query} filterQuery={debouncedQuery} onQueryChange={setQuery} workspace={workspace} />
       ) : (
         <div
           className={`inventory-pane__windows${layout.stacked ? ' inventory-pane__windows--stacked' : ''}`}

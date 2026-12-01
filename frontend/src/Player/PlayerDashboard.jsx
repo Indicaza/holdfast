@@ -19,7 +19,6 @@ import { matchRoute } from '../routing.js'
 import CommandPalette, { SearchTrigger } from './CommandPalette.jsx'
 import GuestPrompt from './GuestPrompt.jsx'
 import PlayerCharacters from './PlayerCharacters.jsx'
-import FavoriteAuctions from '../Market/FavoriteAuctions.jsx'
 import PlayerAuctions from '../Market/PlayerAuctions.jsx'
 import { journalFillsPage } from './Dungeons/atlasModel.js'
 import PlayerDungeons from './PlayerDungeons.jsx'
@@ -34,6 +33,7 @@ import {
   DASHBOARD_VIEWS,
   PLAYER_TOPICS,
   dashboardHref,
+  onServerKey,
   readServerParam,
   relativeTime,
   resolveServer,
@@ -287,12 +287,8 @@ export default function PlayerDashboard({ section = 'dungeons', aliasView = '', 
     } else if (activeTab === 'drops') content = <PlayerFarming server={server} queryString={queryString} />
     else if (activeTab === 'gathering') content = <PlayerGathering server={server} />
     else if (activeTab === 'professions') content = <PlayerProfessions server={server} onOpenCharacter={openCharacter} />
-    else if (section === 'characters') {
-      content = <div className="gw-stack">
-        <PlayerCharacters server={server} onOpenCharacter={openCharacter} />
-        <FavoriteAuctions server={server} characters={characters} />
-      </div>
-    } else if (section === 'sync') content = <PlayerSync data={overview.data} onChanged={overview.mutate} />
+    else if (section === 'characters') content = <PlayerCharacters server={server} onOpenCharacter={openCharacter} />
+    else if (section === 'sync') content = <PlayerSync data={overview.data} onChanged={overview.mutate} />
   }
 
   return (
@@ -341,7 +337,17 @@ export default function PlayerDashboard({ section = 'dungeons', aliasView = '', 
         onOpenCharacter={openCharacter}
         onOpenSource={isMap ? openOnMap : undefined}
       />
-      {!guest ? <CharacterProfileModal apiBase="/api/player/characters" appearance="app" characterId={characterId} onClose={() => openCharacter('')} /> : null}
+      {!guest && characterId ? (
+        <CharacterProfileModal
+          apiBase="/api/player/characters"
+          appearance="app"
+          characterId={characterId}
+          initialTab={activeTab === 'professions' ? 'professions' : 'equipment'}
+          characters={section === 'characters' ? characters.filter((character) => onServerKey(character, server)) : undefined}
+          onSelectCharacter={openCharacter}
+          onClose={() => openCharacter('')}
+        />
+      ) : null}
     </>
   )
 }

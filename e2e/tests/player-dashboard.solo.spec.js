@@ -8,6 +8,7 @@ import { connectAndSync } from '../helpers/player.js'
 const account = (page, name = 'Pip Player') => page.getByRole('button', { name: `Account menu for ${name}` })
 const rail = (page) => page.getByRole('navigation', { name: 'Dashboard workspaces' })
 const heading = (page) => page.locator('.gw-top h1')
+const cards = (page) => page.getByRole('list', { name: 'Your characters' }).getByRole('link')
 
 test('signed out, the workspace opens on the Dungeon Atlas, requests no private data and offers sign-in', async ({ page, request }) => {
   const requested = []
@@ -75,16 +76,16 @@ test('a new player follows the first-run checklist to their first sync, then see
   await rail(page).getByRole('link', { name: 'Characters' }).click()
   await expect(page.getByLabel('Server').locator('option')).toHaveText(['All servers', 'Shadowmoon (1)', 'Doomhowl (2)'])
   await expect(page.getByLabel('Server')).toHaveValue('us:shadowmoon')
-  await expect(page.locator('.gw-char-row')).toHaveCount(1)
+  await expect(cards(page)).toHaveCount(1)
   await page.getByLabel('Server').selectOption({ label: 'All servers' })
   await expect(page).toHaveURL(/\/dashboard\/characters\?server=all$/)
-  await expect(page.locator('.gw-char-row')).toHaveCount(3)
+  await expect(cards(page)).toHaveCount(3)
 
   await page.getByLabel('Server').selectOption({ label: 'Doomhowl (2)' })
   await expect(page).toHaveURL(/\/dashboard\/characters\?server=us%3Adoomhowl$/)
   await expect(heading(page)).toHaveText('Characters')
-  await expect(page.locator('.gw-char-row')).toHaveCount(2)
-  await expect(page.locator('.gw-char-row').filter({ hasText: 'Rook' })).toHaveCount(1)
+  await expect(cards(page)).toHaveCount(2)
+  await expect(cards(page).filter({ hasText: 'Rook' })).toHaveCount(1)
 
   const tabs = page.getByRole('navigation', { name: 'Workspace views' })
   await tabs.getByRole('link', { name: 'Professions' }).click()
@@ -162,28 +163,46 @@ test('a new player follows the first-run checklist to their first sync, then see
   // to the remembered one, and All servers is remembered too.
   await page.goto('/dashboard/characters')
   await expect(page).toHaveURL(/server=us%3Ashadowmoon/)
-  await expect(page.locator('.gw-char-row')).toHaveCount(1)
+  await expect(cards(page)).toHaveCount(1)
   await page.goto('/dashboard/characters?server=eu%3Asomewhere-else')
   await expect(page).toHaveURL(/server=us%3Ashadowmoon/)
   await page.getByLabel('Server').selectOption({ label: 'All servers' })
   await expect(page).toHaveURL(/server=all$/)
-  await expect(page.locator('.gw-char-row')).toHaveCount(3)
+  await expect(cards(page)).toHaveCount(3)
   await page.goto('/dashboard/characters')
   await expect(page).toHaveURL(/server=all$/)
-  await expect(page.locator('.gw-char-row')).toHaveCount(3)
+  await expect(cards(page)).toHaveCount(3)
 
-  // The armory opens in place from the player's own data.
-  await page.locator('.gw-char-row').filter({ hasText: 'Fern' }).click()
-  await expect(page).toHaveURL(/character=/)
-  await expect(page.getByRole('dialog', { name: 'Fern' })).toBeVisible()
+  await expect(cards(page).first()).toHaveAccessibleName('Rook')
+  await page.getByLabel('Sort by').selectOption('name')
+  await expect(cards(page).first()).toHaveAccessibleName('Fern')
+  await page.getByRole('button', { name: 'Descending sort' }).click()
+  await expect(cards(page).first()).toHaveAccessibleName('Rook')
+  await page.getByRole('searchbox', { name: 'Filter your characters' }).fill('Fern')
+  await expect(cards(page)).toHaveCount(1)
+
+  const fernCard = page.getByRole('link', { name: 'Fern', exact: true })
+  await fernCard.click()
+  await expect(page).toHaveURL(/server=all&character=/)
+  const fern = page.getByRole('dialog', { name: 'Fern' })
+  await expect(fern).toBeVisible()
+  await fern.getByRole('tab', { name: 'Equipment' }).focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(fern.getByRole('tab', { name: 'Talents' })).toHaveAttribute('aria-selected', 'true')
+  await fern.getByLabel('Switch character').selectOption({ label: 'Rook · Shadowmoon' })
+  const rook = page.getByRole('dialog', { name: 'Rook' })
+  await expect(rook.getByRole('tab', { name: 'Talents' })).toHaveAttribute('aria-selected', 'true')
+  await page.goBack()
+  await expect(fern.getByRole('tab', { name: 'Talents' })).toHaveAttribute('aria-selected', 'true')
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(fernCard).toBeFocused()
 })
 
 test('another player cannot list, open or disconnect this player\'s things, even with direct links', async ({ page, context, browser }) => {
   await authenticate(context, 'player')
   await page.goto('/dashboard/characters')
-  await expect(page.locator('.gw-char-row').first()).toBeVisible()
+  await expect(cards(page).first()).toBeVisible()
   const ownCharacter = await page.evaluate(async () => (await (await fetch('/api/player/characters')).json()).characters[0].id)
   const ownDevice = await page.evaluate(async () => (await (await fetch('/api/player/devices')).json()).devices[0].id)
 
@@ -192,7 +211,7 @@ test('another player cannot list, open or disconnect this player\'s things, even
   const rival = await rivalContext.newPage()
   await rival.goto(`/dashboard/characters?character=${encodeURIComponent(ownCharacter)}`)
   await expect(account(rival, 'Rex Rival')).toBeVisible()
-  await expect(rival.locator('.gw-char-row')).toHaveCount(0)
+  await expect(cards(rival)).toHaveCount(0)
   await expect(rival.getByRole('heading', { name: 'Character not found.' })).toBeVisible()
   const probes = await rival.evaluate(async ({ ownCharacter, ownDevice }) => ({
     armory: (await fetch(`/api/player/characters/${encodeURIComponent(ownCharacter)}`)).status,
@@ -213,7 +232,7 @@ test('another player cannot list, open or disconnect this player\'s things, even
 test('signed in, every page is in one app frame; signing out leaves nothing behind', async ({ page, context }) => {
   await authenticate(context, 'player')
   await page.goto('/dashboard/characters')
-  await expect(page.locator('.gw-char-row').first()).toBeVisible()
+  await expect(cards(page).first()).toBeVisible()
 
   await account(page).focus()
   await page.keyboard.press('Enter')

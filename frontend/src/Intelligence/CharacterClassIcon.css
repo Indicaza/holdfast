@@ -1,0 +1,12 @@
+.character-class-icon .wow-icon:has(img[data-missing-icon]),
+.character-class-icon .wow-icon:has(.wow-icon__fallback),
+.character-class-icon:has(img:not([data-missing-icon])) .character-class-icon__fallback {
+  display: none;
+}
+
+.character-class-icon__fallback {
+  color: inherit;
+  font-size: .75rem;
+  font-weight: 700;
+  letter-spacing: .05em;
+}

@@ -123,7 +123,7 @@ function RankBar({ profession, size = 'large' }) {
 }
 
 // ProfessionButtonTemplate: the profession spell, which opens its crafting page.
-function SpellButton({ profession, onOpen }) {
+function SpellButton({ profession, onOpen, workspace }) {
   const content = (
     <>
       <span className="prof-spell__icon">
@@ -138,7 +138,7 @@ function SpellButton({ profession, onOpen }) {
   return (
     <GameTooltipHover item={textTooltip(profession.name, skillSummary(profession))} side="top" className="prof-tooltip--text">
       {onOpen ? (
-        <button type="button" className="prof-spell" onClick={() => onOpen(profession.key)} aria-label={`Open ${profession.name}`}>
+        <button type="button" className={workspace ? 'prof-spell gw-tactile' : 'prof-spell'} onClick={() => onOpen(profession.key)} aria-label={`Open ${profession.name}`}>
           {content}
         </button>
       ) : (
@@ -195,6 +195,28 @@ function Overview({ professions, openable, onOpen }) {
           </section>
         ))}
       </div>
+    </div>
+  )
+}
+
+function WorkspaceProfessionOverview({ professions, openable, onOpen }) {
+  return (
+    <div className="prof-overview prof-overview--workspace">
+      {professions.map((profession) => {
+        const key = professionKey(profession)
+        const theme = themeOf(profession)
+        return (
+          <section
+            key={key}
+            className="prof-card gw-glass"
+            aria-label={profession.name}
+            style={{ '--prof-card': art(theme ? `card-${theme}` : 'card-primary-empty') }}
+          >
+            <SpellButton profession={{ ...profession, key }} onOpen={openable.has(key) ? onOpen : null} workspace />
+            <RankBar profession={profession} />
+          </section>
+        )
+      })}
     </div>
   )
 }
@@ -367,7 +389,7 @@ function CategoryNode({ node, open, onToggle, selectedKey, onSelect, tooltips, s
   )
 }
 
-function CraftingPage({ profession, recipes, tooltips, carried }) {
+function CraftingPage({ profession, recipes, tooltips, carried, workspace }) {
   const [query, setQuery] = useState('')
   const [selectedKey, setSelectedKey] = useState(null)
   // Categories start open, as in game.
@@ -392,7 +414,7 @@ function CraftingPage({ profession, recipes, tooltips, carried }) {
         <div className="prof-crafting__body">
           <div className="prof-list">
             <input
-              className="prof-list__search"
+              className={workspace ? 'prof-list__search gw-recessed' : 'prof-list__search'}
               type="search"
               placeholder="Search"
               value={query}
@@ -428,12 +450,13 @@ function CraftingPage({ profession, recipes, tooltips, carried }) {
   )
 }
 
-export default function ProfessionsPane({ professions = [], recipes = [], recipesStatus = 'ready', carried = null }) {
+export default function ProfessionsPane({ professions = [], recipes = [], recipesStatus = 'ready', carried = null, workspace = false }) {
   const [view, setView] = useState('overview')
   const rail = useMemo(() => railProfessions(professions, recipes), [professions, recipes])
   const openable = useMemo(() => new Set(rail.map((profession) => profession.key)), [rail])
   const active = rail.find((profession) => profession.key === view) || null
   const tooltips = useMemo(() => itemTooltipIndex(recipes), [recipes])
+  const OverviewPane = workspace ? WorkspaceProfessionOverview : Overview
   const activeRecipes = useMemo(() => (active ? recipesFor(active, recipes) : []), [active, recipes])
 
   if (!professions.length) {
@@ -443,7 +466,7 @@ export default function ProfessionsPane({ professions = [], recipes = [], recipe
   return (
     <div className={`professions-pane${active ? ' professions-pane--crafting' : ''}`}>
       <div className="professions-pane__page">
-        <header className="professions-pane__title">
+        {(!workspace || active) ? <header className="professions-pane__title">
           <span className="professions-pane__portrait">
             {active
               ? <WowIcon iconFileId={active.iconFileId} label={active.name} size={34} />
@@ -453,15 +476,15 @@ export default function ProfessionsPane({ professions = [], recipes = [], recipe
             <strong>{active ? active.name : 'Professions'}</strong>
             {active ? <small>{skillSummary(active)} · {activeRecipes.length} known recipes</small> : null}
           </span>
-        </header>
+        </header> : null}
         <div className="professions-pane__content">
           {active
-            ? <CraftingPage key={active.key} profession={active} recipes={activeRecipes} tooltips={tooltips} carried={carried} />
+            ? <CraftingPage key={active.key} profession={active} recipes={activeRecipes} tooltips={tooltips} carried={carried} workspace={workspace} />
             : (
               <>
                 {recipesStatus === 'loading' ? <p className="armory-state" role="status">Opening recipe books…</p> : null}
                 {recipesStatus === 'error' ? <p className="armory-state" role="status">Recipe books could not be loaded.</p> : null}
-                <Overview professions={professions} openable={openable} onOpen={setView} />
+                <OverviewPane professions={professions} openable={openable} onOpen={setView} />
               </>
             )}
         </div>
@@ -470,7 +493,7 @@ export default function ProfessionsPane({ professions = [], recipes = [], recipe
         <GameTooltipHover item={textTooltip('Professions')} side="left" className="prof-tooltip--text">
           <button
             type="button"
-            className={`prof-rail-button${!active ? ' is-active' : ''}`}
+            className={`prof-rail-button${workspace ? ' gw-tactile' : !active ? ' is-active' : ''}`}
             onClick={() => setView('overview')}
             aria-pressed={!active}
             aria-label="Professions"
@@ -482,7 +505,7 @@ export default function ProfessionsPane({ professions = [], recipes = [], recipe
           <GameTooltipHover key={profession.key} item={textTooltip(profession.name, skillSummary(profession))} side="left" className="prof-tooltip--text">
             <button
               type="button"
-              className={`prof-rail-button${active?.key === profession.key ? ' is-active' : ''}`}
+              className={`prof-rail-button${workspace ? ' gw-tactile' : active?.key === profession.key ? ' is-active' : ''}`}
               onClick={() => setView(profession.key)}
               aria-pressed={active?.key === profession.key}
               aria-label={profession.name}
