@@ -31,6 +31,7 @@ const ICON_PATHS = {
   fishing: <><path d="M6 4v9a5 5 0 0 0 10 0v-1" /><path d="m13 15 3-3 3 3" /><circle cx="6" cy="3.5" r="1" /></>,
   skinning: <><path d="M5 19c4-1 6-4 7-8 1 4 3 7 7 8" /><path d="M12 11V4" /><path d="M8 7h8" /></>,
   loot: <><rect x="4" y="9" width="16" height="10" rx="1.5" /><path d="M4 13h16" /><path d="M7 9V7a5 5 0 0 1 10 0v2" /><path d="M11 13v2h2v-2" /></>,
+  creature: <><path d="M12 12.5c-2.6 0-5 2.4-5 4.6 0 1.6 1.2 2.4 2.6 2.4.9 0 1.6-.4 2.4-.4s1.5.4 2.4.4c1.4 0 2.6-.8 2.6-2.4 0-2.2-2.4-4.6-5-4.6Z" /><ellipse cx="5.3" cy="11.2" rx="1.5" ry="2" /><ellipse cx="9.2" cy="6.8" rx="1.6" ry="2.2" /><ellipse cx="14.8" cy="6.8" rx="1.6" ry="2.2" /><ellipse cx="18.7" cy="11.2" rx="1.5" ry="2" /></>,
   sparkle: <path d="M12 3c.6 4.5 1.5 5.4 6 6-4.5.6-5.4 1.5-6 6-.6-4.5-1.5-5.4-6-6 4.5-.6 5.4-1.5 6-6Z" />,
   bolt: <path d="M13 3 5 13h6l-1 8 8-10h-6l1-8Z" />,
   external: <><path d="M14 4h6v6" /><path d="M20 4 11 13" /><path d="M18 14v5H5V6h5" /></>,

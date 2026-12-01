@@ -36,14 +36,17 @@ test.each([
   ['characters', '/dashboard/professions?character=someone', 'Your professions', 'professions'],
   ['map', '/dashboard/gathering', 'My gathering', 'gathering'],
   ['sync', '/dashboard/account', 'Account & privacy', 'account'],
-])('guest personal view %s at %s requires sign-in without a private fetch', async (section, path, title, aliasView) => {
+])('guest personal view %s at %s requires sign-in without a fetch', async (section, path, title, aliasView) => {
   open(path, section, guest, aliasView)
   expect(screen.getByRole('navigation', { name: 'Dashboard workspaces' })).toBeTruthy()
   expect(screen.getByRole('heading', { name: title })).toBeTruthy()
   expect(screen.queryByRole('navigation', { name: 'Workspace views' })).toBeNull()
   fireEvent.keyDown(document, { key: 'k', metaKey: true })
-  fireEvent.keyDown(document, { key: '/' })
+  const search = screen.getByRole('dialog', { name: 'Search' })
+  expect(within(search).getAllByRole('option').map((option) => option.textContent).join()).not.toContain('Characters')
+  fireEvent.keyDown(within(search).getByRole('combobox'), { key: 'Escape' })
   expect(screen.queryByRole('dialog')).toBeNull()
+  await new Promise((resolve) => { setTimeout(resolve, 20) })
   expect(globalThis.fetch).not.toHaveBeenCalled()
 })
 

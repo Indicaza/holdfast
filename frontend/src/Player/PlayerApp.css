@@ -397,6 +397,8 @@
   font-size: 13px;
   text-align: left;
   cursor: pointer;
+  /* Its opacity switches at once: the palette takes its place (searchMorph.js). */
+  transition-property: color;
 }
 
 .gw-search-trigger span {
@@ -2421,74 +2423,130 @@
 
 /* ---------------------------------------------------------------- Palette */
 
+/* The search button becomes the palette (searchMorph.js). The dialog holds the
+   palette's place, and the glass in it is what moves and resizes. Its contents
+   take their size from the layer, so they stay still while it does. */
 .gw-palette-layer {
+  --gw-toolbar-control: 2.5rem;
+  --gw-palette-width: min(42rem, 100vw - 2rem);
+  --gw-palette-height: min(36rem, 76dvh);
+  --gw-palette-gutter: 0.75rem;
   position: fixed;
   inset: 0;
   z-index: 200;
-  display: flex;
+  display: grid;
   justify-content: center;
-  align-items: flex-start;
-  padding: 12vh 1rem 1rem;
-  background: rgba(3, 4, 6, 0.6);
-  backdrop-filter: blur(6px);
-  animation: gw-fade 120ms ease-out;
+  align-content: start;
+  padding-top: min(12vh, 6rem);
   font-size: 14px;
+  color-scheme: dark;
+}
+
+.gw-palette-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgb(3 4 6 / 0.58);
 }
 
 .gw-palette {
+  position: relative;
+  width: var(--gw-palette-width);
+  height: var(--gw-palette-height);
+}
+
+.gw-palette__surface {
+  --gw-glass-surface: color-mix(in srgb, var(--gw-panel) 88%, transparent);
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  overflow: clip;
+  border-radius: 14px;
+  box-shadow: inset 0 1px 0 var(--gw-material-light), 0 24px 60px -20px rgb(0 0 0 / 0.8);
+}
+
+.gw-palette__body {
   display: flex;
   flex-direction: column;
-  width: min(42rem, 100%);
-  max-height: min(34rem, 76vh);
-  overflow: hidden;
-  border: 1px solid var(--gw-line-2);
-  border-radius: 14px;
-  background: #101318;
-  box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(233, 196, 106, 0.06);
-  animation: gw-rise 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  width: calc(var(--gw-palette-width) - 2px);
+  height: calc(var(--gw-palette-height) - 2px);
 }
 
-@keyframes gw-fade {
-  from { opacity: 0; }
+/* The button's label, where the button has it. It shows only as the palette
+   opens and closes. */
+.gw-palette__face {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  height: calc(var(--gw-toolbar-control) - 4px);
+  padding: 0 calc(0.55rem - 1px) 0 calc(0.75rem + 16px + 0.6rem - 1px);
+  color: var(--gw-dim);
+  font-size: 13px;
+  opacity: 0;
+  pointer-events: none;
 }
 
-@keyframes gw-rise {
-  from { opacity: 0; transform: translateY(8px); }
+.gw-palette__face span {
+  flex: 1;
+}
+
+.gw-palette__head {
+  display: flex;
+  flex: none;
+  gap: 0.5rem;
+  padding: var(--gw-palette-gutter);
+  border-bottom: 1px solid var(--gw-line);
 }
 
 .gw-palette__field {
   display: flex;
+  flex: 1;
   align-items: center;
-  gap: 0.75rem;
-  height: 3.5rem;
-  padding: 0 1rem;
-  border-bottom: 1px solid var(--gw-line);
-  color: var(--gw-accent);
+  gap: 0.6rem;
+  min-width: 0;
+  height: 2.75rem;
+  padding: 0 0.75rem;
+  color: var(--gw-dim);
+  cursor: text;
+}
+
+/* The field has focus nearly all the time, so its edge shows it. */
+.gw-palette-layer .gw-palette__field:has(:focus-visible) {
+  outline: none;
+  border-color: var(--gw-material-focus);
+}
+
+.gw-palette__icon {
+  display: grid;
+  flex: none;
 }
 
 .gw-palette__field input {
   flex: 1;
   min-width: 0;
   height: 100%;
+  padding: 0;
   border: 0;
   background: transparent;
   color: var(--gw-text);
-  font-size: 15.5px;
-}
-
-.gw-palette__field input:focus {
-  outline: none;
+  /* Any smaller, and an iPhone zooms the page to it. */
+  font-size: 16px;
+  text-overflow: ellipsis;
 }
 
 .gw-palette__field input::placeholder {
-  color: var(--gw-faint);
+  color: var(--gw-dim);
+  opacity: 1;
 }
 
 .gw-palette__spinner {
+  flex: none;
   width: 14px;
   height: 14px;
   border: 2px solid var(--gw-line-2);
-  border-top-color: var(--gw-accent);
+  border-top-color: var(--gw-material-selected);
   border-radius: 50%;
   animation: gw-spin 700ms linear infinite;
 }
@@ -2497,18 +2555,34 @@
   to { transform: rotate(360deg); }
 }
 
+.gw-palette__close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.gw-palette__close .gw-icon {
+  display: none;
+}
+
 .gw-palette__list {
   flex: 1;
-  margin: 0;
-  padding: 0.4rem;
+  min-height: 0;
+  padding: 0.25rem var(--gw-palette-gutter) 0.75rem;
   overflow-y: auto;
-  list-style: none;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
 }
 
 .gw-palette__group {
-  display: block;
-  padding: 0.65rem 0.65rem 0.3rem;
-  color: var(--gw-faint);
+  padding: 0.875rem 0.625rem 0.375rem;
+  color: var(--gw-dim);
   font-size: 12px;
   font-weight: 600;
 }
@@ -2517,83 +2591,171 @@
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  padding: 0.5rem 0.65rem;
-  border-radius: 9px;
+  min-height: 3.25rem;
+  padding: 0.5rem 0.625rem;
+  border: 1px solid transparent;
+  border-radius: var(--gw-radius-sm);
   cursor: pointer;
 }
 
-.gw-palette__option.is-active {
+/* The pointer and the arrow keys move one selection, so only one row is ever
+   raised. */
+.gw-palette__option[data-active="true"] {
+  border-color: var(--gw-material-edge);
   background: var(--gw-raise);
-  box-shadow: inset 0 0 0 1px var(--gw-line-2);
+  box-shadow: inset 0 1px 0 var(--gw-material-light), 0 1px 2px var(--gw-material-cast);
+}
+
+.gw-palette__option[data-active="true"]:active {
+  background: var(--gw-material-well);
+  box-shadow: var(--gw-material-inset);
+}
+
+.gw-palette__option .game-tooltip-hover {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
 }
 
 .gw-palette__option .wow-icon {
+  flex: none;
   border-radius: 6px;
 }
 
+.gw-palette__option .gw-palette__class {
+  border-radius: 50%;
+}
+
 .gw-palette__glyph {
+  --c: var(--gw-dim);
   display: grid;
+  flex: none;
   place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 7px;
-  background: var(--gw-accent-soft);
-  color: var(--gw-accent);
+  width: 32px;
+  height: 32px;
+  border: 1px solid color-mix(in srgb, var(--c) 26%, transparent);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--c) 11%, transparent);
+  color: var(--c);
+}
+
+.gw-palette__glyph--resource.gw-disc--herbalism { --c: var(--gw-herbalism); }
+.gw-palette__glyph--resource.gw-disc--mining { --c: var(--gw-mining); }
+.gw-palette__glyph--resource.gw-disc--fishing { --c: var(--gw-fishing); }
+
+.gw-palette__glyph--creature {
+  --c: var(--gw-skinning);
+}
+
+.gw-palette__glyph--creature,
+.gw-palette__glyph--character {
+  border-radius: 50%;
+}
+
+.gw-palette__glyph--view {
+  border-color: transparent;
+  background: none;
 }
 
 .gw-palette__copy {
   display: grid;
   flex: 1;
   min-width: 0;
-  line-height: 1.3;
+  line-height: 1.35;
+}
+
+.gw-palette__copy :is(strong, small) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .gw-palette__copy strong {
-  overflow: hidden;
-  color: var(--gw-text);
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+}
+
+.gw-palette__copy strong:not([class]) {
+  color: var(--gw-text);
 }
 
 .gw-palette__copy small {
-  overflow: hidden;
-  color: var(--gw-faint);
+  color: var(--gw-dim);
   font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-.gw-palette__go {
-  color: var(--gw-faint);
-  opacity: 0;
+.gw-palette__type {
+  flex: none;
+  color: var(--gw-dim);
+  font-size: 12px;
 }
 
-.gw-palette__option.is-active .gw-palette__go {
-  opacity: 1;
-  color: var(--gw-accent);
+.gw-palette-layer .gw-palette__go {
+  flex: none;
+  visibility: hidden;
+}
+
+.gw-palette__option[data-active="true"] .gw-palette__go {
+  visibility: visible;
 }
 
 .gw-palette__empty {
-  padding: 2rem 1rem;
-  color: var(--gw-faint);
+  margin: 0;
+  padding: 2.5rem 1rem;
+  color: var(--gw-dim);
   font-size: 13px;
   text-align: center;
+  overflow-wrap: anywhere;
 }
 
 .gw-palette__foot {
   display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
   gap: 1rem;
-  padding: 0.55rem 1rem;
+  min-height: 2.5rem;
+  padding: 0.5rem 1.375rem;
   border-top: 1px solid var(--gw-line);
-  color: var(--gw-faint);
-  font-size: 11.5px;
+  color: var(--gw-dim);
+  font-size: 12px;
 }
 
-.gw-palette__foot span {
+.gw-palette__keys,
+.gw-palette__keys span {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
+}
+
+.gw-palette__keys {
+  gap: 1rem;
+}
+
+/* Without a keyboard to hand: a close button, and no key hints. */
+@media (hover: none), (max-width: 620px) {
+  .gw-palette__close span,
+  .gw-palette__keys,
+  .gw-palette-layer .gw-palette__go {
+    display: none;
+  }
+
+  .gw-palette__close .gw-icon {
+    display: block;
+  }
+}
+
+@media (max-width: 620px) {
+  .gw-palette-layer {
+    --gw-palette-width: calc(100vw - 1rem);
+    --gw-palette-gutter: 0.5rem;
+    padding-top: 0.5rem;
+  }
+
+  .gw-palette__field input::placeholder {
+    font-size: 14px;
+  }
 }
 
 /* ---------------------------------------------------------------- Responsive */
@@ -2705,8 +2867,7 @@
     justify-content: center;
   }
 
-  .gw-search-trigger span,
-  .gw-search-trigger kbd {
+  :is(.gw-search-trigger, .gw-palette__face) :is(span, kbd) {
     display: none;
   }
 
