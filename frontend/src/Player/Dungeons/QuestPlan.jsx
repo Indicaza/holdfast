@@ -96,7 +96,7 @@ function PlanItem({ item, group, model, nextId, open, onToggle, said = null }) {
         </span>
         {item.waypoint && !item.children.some((child) => child.step.waypoint === item.step.waypoint) ? <WaypointLink waypoint={item.waypoint} /> : null}
         {parts ? (
-          <button type="button" className="gw-qplan__toggle" aria-expanded={open} aria-controls={bodyId} onClick={() => onToggle(item.key)}>
+          <button type="button" className="gw-qplan__toggle gw-tactile" aria-expanded={open} aria-controls={bodyId} onClick={() => onToggle(item.key)}>
             {open ? 'Hide steps' : `Show ${parts} step${parts === 1 ? '' : 's'}`}
             <Icon name="chevron" size={12} />
           </button>
@@ -189,7 +189,7 @@ function NextAction({ model, character, onJump }) {
   // A next step from incomplete or old quest data is a suggestion, and says so.
   const tentative = model.freshness.partial || model.freshness.stale || model.readiness.key === 'unknown'
   return (
-    <section className={`gw-qplan__next${tentative ? ' gw-qplan__next--tentative' : ''}`} aria-label="Next step">
+    <section className={`gw-qplan__next gw-glass${tentative ? ' gw-qplan__next--tentative' : ''}`} aria-label="Next step">
       <span className="gw-qplan__nextlabel">{tentative ? 'Suggested next' : 'Next'} · step {next.label}{next.sublabel}</span>
       <strong className="gw-qplan__nexttext">{next.step.text}</strong>
       {context ? <span className="gw-muted gw-qplan__nextfor">For {context}</span> : null}
@@ -268,7 +268,7 @@ export default function QuestPlan({ resource, character, fallback = null, now = 
   const steps = model.groups.reduce((sum, group) => sum + group.items.length, 0)
   return (
     <section className="gw-qplan" aria-label={`Quest preparation for ${character.name}`} data-readiness={model.readiness.key}>
-      <header className={`gw-qplan__summary gw-qplan__summary--${model.readiness.tone}`}>
+      <header className={`gw-qplan__summary gw-glass gw-qplan__summary--${model.readiness.tone}`}>
         <div className="gw-qplan__headline">
           <span className={`gw-tag gw-atlas-qstate gw-atlas-qstate--${model.readiness.tone}`}>{model.readiness.label}</span>
           <span>{model.readiness.line}</span>
@@ -281,8 +281,8 @@ export default function QuestPlan({ resource, character, fallback = null, now = 
       <NextAction model={model} character={character} onJump={jump} />
       {model.long || steps > 8 ? (
         <div className="gw-qplan__tools">
-          <button type="button" className="gw-btn gw-btn--sm gw-btn--quiet" onClick={() => setEvery(true)}>Expand all</button>
-          <button type="button" className="gw-btn gw-btn--sm gw-btn--quiet" onClick={() => setEvery(false)}>Collapse all</button>
+          <button type="button" className="gw-btn gw-btn--sm gw-tactile" onClick={() => setEvery(true)}>Expand all</button>
+          <button type="button" className="gw-btn gw-btn--sm gw-tactile" onClick={() => setEvery(false)}>Collapse all</button>
         </div>
       ) : null}
       {model.groups.map((group) => <PlanGroup key={group.key} group={group} model={model} nextId={nextId} isOpen={isOpen} onToggle={onToggle} />)}

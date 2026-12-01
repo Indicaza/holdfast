@@ -14,7 +14,7 @@ const PANES = {
 // A dungeon's interior map, or one quiet line where it has none.
 function MapPanel({ name, map, floorId, onFloor, selectedKey, onPin, inactive = false }) {
   return (
-    <section className={`gw-jw-map${map ? '' : ' gw-jw-map--none'}`} aria-label="Map" aria-hidden={inactive || undefined} inert={inactive ? '' : undefined}>
+    <section className={`gw-jw-map${map ? '' : ' gw-jw-map--none'}`} aria-label="Map" aria-hidden={inactive || undefined} inert={inactive || undefined}>
       <DungeonMapPanel dungeonName={name} floors={map?.floors} pins={map?.pins} floorId={floorId} onFloorChange={onFloor} selectedKey={selectedKey} onSelectPin={onPin}
         empty={<p className="gw-jw-nomap"><Icon name="map" size={16} /><span><strong>No map of {name} yet.</strong></span></p>} />
     </section>
@@ -53,7 +53,15 @@ export default function JournalWorkspace({ name, section, atlas, boss, allLoot, 
 
   const quest = section === 'quests'
   const pane = quest ? questPane : journalPane
-  const setPane = quest ? setQuestPane : setJournalPane
+  const showMap = () => {
+    setJournalPane('map')
+    onAllLoot(false)
+  }
+  const setPane = (next) => {
+    if (quest) setQuestPane(next)
+    else if (next === 'map' && allLoot) showMap()
+    else setJournalPane(next)
+  }
   const chooseBoss = (target) => {
     if (!target) return
     setOverviewChosen(false)
@@ -64,7 +72,7 @@ export default function JournalWorkspace({ name, section, atlas, boss, allLoot, 
   const mapPanel = <MapPanel name={name} map={map} floorId={floorId} onFloor={setFloorId} selectedKey={selectedKey} onPin={(key) => chooseBoss(atlas.bosses.find((entry) => bossKey(entry) === key))} inactive={allLoot && !quest} />
   const paneBar = (
     <div className="gw-jw-panes" role="group" aria-label="Show">
-      {PANES[section].map(([id, label]) => <button key={id} type="button" aria-pressed={pane === id} onClick={() => setPane(id)}>{label}</button>)}
+      {PANES[section].map(([id, label]) => <button key={id} type="button" className="gw-tactile" aria-pressed={pane === id} onClick={() => setPane(id)}>{label}</button>)}
     </div>
   )
 
@@ -73,7 +81,7 @@ export default function JournalWorkspace({ name, section, atlas, boss, allLoot, 
       <div className={`gw-jw gw-jw--quests${map ? '' : ' gw-jw--nomap'}`} data-pane={pane}>
         {paneBar}
         {mapPanel}
-        <section className="gw-jw-panel gw-jw-checklist" aria-label="Preparation checklist"><div className="gw-jw-scroll">{quests}</div></section>
+        <section className="gw-jw-panel gw-jw-checklist gw-glass" aria-label="Preparation checklist"><div className="gw-jw-scroll">{quests}</div></section>
       </div>
     )
   }
@@ -83,17 +91,16 @@ export default function JournalWorkspace({ name, section, atlas, boss, allLoot, 
     <div className={`gw-jw gw-jw--journal${map ? '' : ' gw-jw--nomap'}${atlas.bosses.length ? '' : ' gw-jw--norail'}${allLoot ? ' gw-jw--expanded' : ''}`} data-pane={pane}>
       {paneBar}
       {atlas.bosses.length ? (
-        <div className="gw-jw-panel gw-jw-encounters">
+        <div className="gw-jw-panel gw-jw-encounters gw-glass">
           <BossRail bosses={atlas.bosses} selected={selected} onBoss={chooseBoss} onOverview={() => { setOverviewChosen(true); setJournalPane('details'); onOverview() }} sourceRows={sourceRows} wishes={lootProps?.wishes} numbered={Boolean(map?.pins.length)} />
         </div>
       ) : null}
       {mapPanel}
-      <section className="gw-jw-panel gw-jw-details" aria-label={allLoot ? 'All dungeon loot' : 'Encounter details'}
+      <section className="gw-jw-panel gw-jw-details gw-glass" aria-label={allLoot ? 'All dungeon loot' : 'Encounter details'}
         onKeyDown={(event) => {
           if (allLoot && event.key === 'Escape') {
             event.stopPropagation()
-            setJournalPane('map')
-            onAllLoot(false)
+            showMap()
           }
         }}>
         <div className="gw-jw-dock">
@@ -104,8 +111,8 @@ export default function JournalWorkspace({ name, section, atlas, boss, allLoot, 
                   <h3><Icon name="loot" size={16} /> All Dungeon Loot</h3>
                   <span>{selected ? `${selected.name} selected · Choose a boss on the left to jump to its drops` : `Browse drops in ${name} by source`}</span>
                 </div>
-                <button type="button" className="gw-jw-dockbar__map" onClick={() => { setJournalPane('map'); onAllLoot(false) }}>
-                  <Icon name="map" size={15} /> Show Map <Icon name="chevron-down" size={13} />
+                <button type="button" className="gw-jw-dockbar__map gw-tactile" onClick={showMap}>
+                  <Icon name="map" size={15} /> Show Map <Icon name="chevron" className="gw-jw-chevron--down" size={13} />
                 </button>
               </header>
               <div className="gw-jw-scroll gw-jw-lootbrowser" ref={lootScrollRef} aria-label="Loot grouped by source">{loot}</div>
@@ -113,7 +120,7 @@ export default function JournalWorkspace({ name, section, atlas, boss, allLoot, 
           ) : selected ? <BossDetail key={selectedKey} boss={selected} index={index} bosses={atlas.bosses} atlas={atlas} rows={sourceRows(selected)} onBoss={chooseBoss} role={role} onRole={onRole} character={character} lootProps={lootProps} mechanicsOpen={mechanicsOpen} onMechanics={setMechanicsOpen} />
             : <div className="gw-jw-scroll">{overview}</div>}
         </div>
-        {!allLoot ? <button type="button" className="gw-jw-lootswitch" aria-expanded={false} onClick={() => { setJournalPane('details'); setLootJump(null); onAllLoot(true) }}><Icon name="loot" size={13} /> All loot <Icon name="chevron-up" size={13} /></button> : null}
+        {!allLoot ? <button type="button" className="gw-jw-lootswitch gw-tactile" aria-expanded={false} onClick={() => { setJournalPane('details'); setLootJump(null); onAllLoot(true) }}><Icon name="loot" size={13} /> All loot <Icon name="chevron" className="gw-jw-chevron--up" size={13} /></button> : null}
       </section>
     </div>
   )

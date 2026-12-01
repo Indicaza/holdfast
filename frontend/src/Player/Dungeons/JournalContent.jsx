@@ -319,28 +319,30 @@ export function BossDetail({ boss, index, bosses, atlas, rows, role, onRole, cha
       <header className="gw-jw-boss__head">
         <BossPortrait boss={boss} size={72} />
         <div className="gw-jw-boss__title">
-          <p className="gw-jw-boss__eyebrow">Encounter {index + 1} of {bosses.length} · {rows.length} drop{rows.length === 1 ? '' : 's'}</p>
           <h3>{boss.name}</h3>
+          <p className="gw-jw-boss__eyebrow">Encounter {index + 1} of {bosses.length}</p>
           {wanted ? <p className="gw-journal-boss__facts"><span className="gw-journal-tag gw-journal-tag--wish">{wanted} on the wishlist</span></p> : null}
           {previous || next ? (
             <nav className="gw-atlas-boss__pager" aria-label="Previous and next boss">
-              <button type="button" disabled={!previous} aria-label={previous ? `Previous boss: ${previous.name}` : 'No previous boss'} title={previous?.name} onClick={() => onBoss(previous)}><Icon name="back" size={14} /></button>
-              <button type="button" disabled={!next} aria-label={next ? `Next boss: ${next.name}` : 'No next boss'} title={next?.name} onClick={() => onBoss(next)}><Icon name="chevron" size={14} /></button>
+              <button type="button" className="gw-tactile" disabled={!previous} aria-label={previous ? `Previous boss: ${previous.name}` : 'No previous boss'} title={previous?.name} onClick={() => onBoss(previous)}><Icon name="back" size={14} /></button>
+              <button type="button" className="gw-tactile" disabled={!next} aria-label={next ? `Next boss: ${next.name}` : 'No next boss'} title={next?.name} onClick={() => onBoss(next)}><Icon name="chevron" size={14} /></button>
             </nav>
           ) : null}
         </div>
       </header>
       <div className="gw-jw-boss__body">
         <section className="gw-jw-boss__loot gw-atlas-boss__loot" aria-label={`${boss.name} loot`}>
+          <h4 className="gw-jw-boss__loot-title">Loot {rows.length ? <span>{rows.length}</span> : null}</h4>
+          <LootList rows={rows} empty={bossLootEmpty(boss, atlas)} label={`${boss.name} loot`} {...lootProps} />
           {boss.lootNotes?.length ? (
             <ul className="gw-atlas-plain gw-atlas-lootnotes">{boss.lootNotes.map((note) => <li key={note.itemId}><span className="gw-muted">Item {note.itemId}:</span> {note.note}</li>)}</ul>
           ) : null}
-          <LootList rows={rows} empty={bossLootEmpty(boss, atlas)} label={`${boss.name} loot`} {...lootProps} />
           <UnresolvedLoot entries={boss.unresolvedLoot} owner={boss.name} />
         </section>
         {hasGuide ? (
           <details className="gw-jw-mechanics" open={mechanicsOpen} onToggle={(event) => onMechanics?.(event.currentTarget.open)}>
             <summary>
+              <Icon name="chevron" size={14} />
               <span>Mechanics</span>
               {mechanicCount ? <span className="gw-jw-mechanics__count">{mechanicCount}</span> : null}
               {high ? <span className="gw-journal-tag gw-journal-tag--bad">{high} high priority</span> : null}
@@ -393,7 +395,7 @@ export function BossRail({ bosses, selected, onBoss, onOverview, sourceRows = ()
     <nav className="gw-atlas-rail" aria-label="Bosses">
       <ol ref={listRef}>
         <li>
-          <button type="button" aria-current={!selected ? 'true' : undefined} onClick={onOverview}>
+          <button type="button" className="gw-tactile" aria-current={!selected ? 'true' : undefined} onClick={onOverview}>
             <span className="gw-atlas-rail__icon" aria-hidden="true"><Icon name="overview" size={16} /></span>
             <span className="gw-atlas-rail__name">Dungeon overview</span>
           </button>
@@ -404,7 +406,7 @@ export function BossRail({ bosses, selected, onBoss, onOverview, sourceRows = ()
           const wanted = wishes ? rows.filter((row) => wishes.get(row.item.itemKey) && wishes.get(row.item.itemKey).state !== 'acquired').length : 0
           return (
             <li key={bossKey(boss)}>
-              <button type="button" className="gw-journal-rail__boss" aria-current={boss === selected ? 'true' : undefined} onClick={() => onBoss(boss)}>
+              <button type="button" className="gw-journal-rail__boss gw-tactile" aria-current={boss === selected ? 'true' : undefined} onClick={() => onBoss(boss)}>
                 <BossPortrait boss={boss} size={54} />
                 <span className="gw-atlas-rail__name">
                   <span className="gw-journal-rail__line">{numbered ? <span className="gw-atlas-rail__num" aria-hidden="true">{index + 1}</span> : null}{boss.name}</span>
@@ -441,17 +443,17 @@ export function LootSection({ groups, items, character, atlas, lootProps, select
     <div className="gw-atlas-section gw-atlas-lootsection">
       <div className="gw-atlas-lootbar">
         {hasReference ? (
-          <label className="gw-filter">
+          <label className="gw-filter gw-recessed">
             <span>Show</span>
             <select value={kind} onChange={(event) => setKind(event.target.value)} aria-label="Which loot">
               {LOOT_KINDS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
             </select>
           </label>
         ) : null}
-        {character ? <label className="gw-loot__check"><input type="checkbox" checked={usable} onChange={(event) => setUsable(event.target.checked)} /> Only what {character.name} can use ({usableKeys.size})</label> : null}
-        {character && wishCount ? <label className="gw-loot__check gw-atlas-lootbar__wish"><input type="checkbox" checked={wantedOnly} onChange={(event) => setWantedOnly(event.target.checked)} /> Wishlist only ({wishCount})</label> : null}
+        {character ? <label className="gw-loot__check"><input className="gw-checkbox" type="checkbox" checked={usable} onChange={(event) => setUsable(event.target.checked)} /> Only what {character.name} can use ({usableKeys.size})</label> : null}
+        {character && wishCount ? <label className="gw-loot__check gw-atlas-lootbar__wish"><input className="gw-checkbox" type="checkbox" checked={wantedOnly} onChange={(event) => setWantedOnly(event.target.checked)} /> Wishlist only ({wishCount})</label> : null}
         {onPlan ? (
-          <button type="button" className="gw-btn gw-btn--sm gw-atlas-lootbar__plan" aria-expanded={planning} onClick={onPlan}><Icon name="sparkle" size={14} /> Plan my gear</button>
+          <button type="button" className="gw-btn gw-btn--sm gw-tactile gw-atlas-lootbar__plan" aria-expanded={planning} onClick={onPlan}><Icon name="sparkle" size={14} /> Plan my gear</button>
         ) : null}
       </div>
       {planner}

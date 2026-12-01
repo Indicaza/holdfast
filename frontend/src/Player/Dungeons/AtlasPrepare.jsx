@@ -23,9 +23,9 @@ export function RoleSelect({ role, onRole, character = null }) {
   return (
     <div className="gw-atlas-rolebar">
       <div className="gw-seg gw-atlas-roles" role="group" aria-label="Quick guide role">
-        <button type="button" aria-pressed={!role} onClick={() => onRole('')}>All roles</button>
+        <button type="button" className="gw-tactile" aria-pressed={!role} onClick={() => onRole('')}>All roles</button>
         {ROLES.map(([id, label]) => (
-          <button key={id} type="button" aria-pressed={role === id} onClick={() => onRole(id)}>{label}</button>
+          <button key={id} type="button" className="gw-tactile" aria-pressed={role === id} onClick={() => onRole(id)}>{label}</button>
         ))}
       </div>
       {character && !role ? <span className="gw-muted gw-atlas-roles__hint">{character.name}'s role is not known: pick one</span> : null}

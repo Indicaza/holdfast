@@ -51,8 +51,8 @@ test('explore recommends dungeons for the character and says why', async ({ page
   // ?character= is the page's character here: it never opens the armory.
   await expect(page).toHaveURL(/character=/)
   await expect(page.locator('.modal--armory')).toHaveCount(0)
-  // Every card left is recommended and lists its reasons; level 20 suits Deadmines (15–28).
-  await expect(card.getByText(/^Why:/)).toContainText('suits Plannerine (level 20)')
+  // The compact recommendation keeps its full explanation on the label.
+  await expect(card.getByText('Recommended')).toHaveAttribute('title', /suits Plannerine \(level 20\)/)
   for (const label of await page.locator('.gw-atlas-grid a').evaluateAll((links) => links.map((link) => link.getAttribute('aria-label')))) {
     expect(label).toMatch(/recommended$/)
   }
