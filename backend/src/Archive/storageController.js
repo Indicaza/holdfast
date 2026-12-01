@@ -63,6 +63,14 @@ export const DEFAULT_CONTROLLER_CONFIG = Object.freeze({
   backlogThrottleExitBytes: 768 * MiB,
   backlogPauseEnterBytes: 2 * GiB,
   backlogPauseExitBytes: 1536 * MiB,
+  // What the Auction House itself may use (market_* and archive_* tables
+  // and indexes, measured every six hours), whatever the disk has free.
+  // Pre-migration backups, the nightly snapshot and the live database share
+  // the 15 GiB disk, so each byte here can be on it up to four times.
+  marketThrottleEnterBytes: 2.5 * GiB,
+  marketThrottleExitBytes: 2.25 * GiB,
+  marketPauseEnterBytes: 3 * GiB,
+  marketPauseExitBytes: 2.75 * GiB,
   // Minimum time in a state before the controller relaxes it by one level.
   cooldownSeconds: 1800,
   // Share of ingestion admitted while throttled: addon uploads are admitted
@@ -80,6 +88,7 @@ const SIGNALS = Object.freeze([
   { name: "runwayHours", reason: "runway_short", worse: "below", pause: ["pauseEnterRunwayHours", "pauseExitRunwayHours"], throttle: ["throttleEnterRunwayHours", "throttleExitRunwayHours"] },
   { name: "walBytes", reason: "wal_large", worse: "above", pause: ["walPauseEnterBytes", "walPauseExitBytes"], throttle: ["walThrottleEnterBytes", "walThrottleExitBytes"] },
   { name: "archiveBacklogBytes", reason: "archive_backlog", worse: "above", pause: ["backlogPauseEnterBytes", "backlogPauseExitBytes"], throttle: ["backlogThrottleEnterBytes", "backlogThrottleExitBytes"] },
+  { name: "marketBytes", reason: "market_budget", worse: "above", pause: ["marketPauseEnterBytes", "marketPauseExitBytes"], throttle: ["marketThrottleEnterBytes", "marketThrottleExitBytes"] },
 ]);
 
 const finite = (value) => typeof value === "number" && Number.isFinite(value);
@@ -141,6 +150,8 @@ export function controllerSignals(metrics, config = DEFAULT_CONTROLLER_CONFIG, p
     runwayHours,
     walBytes: finite(m.walBytes) ? m.walBytes : null,
     archiveBacklogBytes: finite(m.archiveBacklogBytes) ? m.archiveBacklogBytes : null,
+    // Undefined: this sample does not report a size. Null: it could not.
+    marketBytes: finite(m.marketBytes) || m.marketBytes === undefined ? m.marketBytes : null,
     replicasAway,
     ingestionBytesPerHour: rate,
   };
@@ -149,6 +160,7 @@ export function controllerSignals(metrics, config = DEFAULT_CONTROLLER_CONFIG, p
 // The level a signal asks for, given the current level: its enter
 // thresholds move up, its exit thresholds decide whether a level is kept.
 function signalLevel(signal, value, current, config) {
+  if (value === undefined) return 0;
   if (value === null) return current;
   const worse = (threshold) => (signal.worse === "below" ? value < config[threshold] : value > config[threshold]);
   const enter = worse(signal.pause[0]) ? 2 : worse(signal.throttle[0]) ? 1 : 0;
@@ -199,6 +211,11 @@ export function evaluateStorageController({ metrics, state = null, config = DEFA
       target = level;
       cause = signal.name === "archiveBacklogBytes" && signals.replicasAway ? "archive_backlog_replicas_away" : signal.reason;
     }
+  }
+  // Auction House size not measured for a day: the cap cannot be kept.
+  if (metrics?.marketSizeUnknown) {
+    target = LEVEL.paused;
+    cause = "market_size_unknown";
   }
   const sampled = metrics != null && signals.effectiveFreeBytes !== null;
   const lastSampleAt = sampled ? now : previous?.lastSampleAt ?? previous?.updatedAt ?? now;

@@ -404,7 +404,9 @@ export function readMetricInputsInDatabase(db, { marketKey, itemKey, sourceType,
   return { hourly, daily, hourlyHours: watched ? RETENTION.watchedHourlyHours : RETENTION.hourlyHours, watched };
 }
 
-// Live Auction House storage budgets: every market_* table and index.
+// Live Auction House storage budgets: every market_* and archive_* table
+// (sealed history waiting for replicas) and index. The storage controller
+// pauses ingestion at the critical budget (storageController.js).
 export const STORAGE_BUDGET = Object.freeze({ warningBytes: 2 * 1024 ** 3, criticalBytes: 3 * 1024 ** 3 });
 
 export function storageStatus(bytes) {
@@ -413,7 +415,7 @@ export function storageStatus(bytes) {
 
 export function marketStorageObjectsInDatabase(db) {
   return db.prepare(`SELECT name, tbl_name AS tableName FROM sqlite_master
-    WHERE type IN ('table', 'index') AND substr(tbl_name, 1, 7) = 'market_' ORDER BY tbl_name, name`).all();
+    WHERE type IN ('table', 'index') AND (substr(tbl_name, 1, 7) = 'market_' OR substr(tbl_name, 1, 8) = 'archive_') ORDER BY tbl_name, name`).all();
 }
 
 export function btreeBytesInDatabase(db, name) {

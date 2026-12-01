@@ -11,7 +11,7 @@
 // never crashes the loop: a busy decision write keeps the last persisted
 // gate, a busy prune backs off exponentially (60 s doubling to an hour).
 import { setImmediate as yieldToEventLoop } from "node:timers/promises";
-import { withGuildTransaction } from "../Data/database.js";
+import { withGuildDatabase, withGuildTransaction } from "../Data/database.js";
 import { storageControllerEnabled } from "./ingestionGate.js";
 import {
   evaluateStorageController,
@@ -36,6 +36,11 @@ export const RUNNER_DEFAULTS = Object.freeze({
   // Per-table protected/unprotected counts (full scans, in the worker).
   rowCountsEverySeconds: 1800,
   checkpointEverySeconds: 300,
+  // The Auction House's size: measured this often (kept across restarts),
+  // tried again this soon after a failure, and trusted this long.
+  marketSizeEverySeconds: 6 * 3600,
+  marketSizeRetrySeconds: 1800,
+  marketSizeTrustedSeconds: 24 * 3600,
 });
 
 const nowSeconds = () => Math.floor(Date.now() / 1000);
@@ -48,7 +53,17 @@ export function pruneBackoffSeconds(failures) {
 // Mutable state the loop keeps between ticks (in memory: a restart simply
 // starts the prune plan again; it is idempotent).
 export function createRunnerMemory() {
-  return { tasks: null, pending: undefined, partial: null, busyFailures: 0, backoffUntil: 0, lastRowCountsAt: 0, lastCheckpointAt: 0 };
+  return { tasks: null, pending: undefined, partial: null, busyFailures: 0, backoffUntil: 0, lastRowCountsAt: 0, lastCheckpointAt: 0, marketSize: undefined, marketSizeTriedAt: 0 };
+}
+
+// The last measured Auction House size ({ bytes, at }), or null.
+function savedMarketSize() {
+  try {
+    const saved = JSON.parse(withGuildDatabase(readStorageControllerRowInDatabase)?.detail || "{}").marketSize;
+    return Number.isFinite(saved?.bytes) && Number.isFinite(saved?.at) ? saved : null;
+  } catch {
+    return null;
+  }
 }
 
 function tryWrite(transaction, run) {
@@ -121,10 +136,19 @@ export async function runStorageControllerTick({
   const at = now();
   const result = { at, state: null, gate: null, changed: false, metrics: null, checkpoint: null, prune: null, busy: false, error: null };
   const countRows = at - memory.lastRowCountsAt >= rowCountsEverySeconds;
+  if (memory.marketSize === undefined) memory.marketSize = savedMarketSize();
+  const measureMarket = (!memory.marketSize || at - memory.marketSize.at >= RUNNER_DEFAULTS.marketSizeEverySeconds)
+    && at - memory.marketSizeTriedAt >= RUNNER_DEFAULTS.marketSizeRetrySeconds;
+  if (measureMarket) memory.marketSizeTriedAt = at;
   let metrics = null;
   try {
-    metrics = await sample({ checkpoint: false, countRows });
+    metrics = await sample({ checkpoint: false, countRows, measureMarket });
     if (countRows) memory.lastRowCountsAt = at;
+    if (metrics && "marketBytes" in metrics) {
+      if (measureMarket && Number.isFinite(metrics.marketBytes)) memory.marketSize = { bytes: metrics.marketBytes, at };
+      const known = memory.marketSize && at - memory.marketSize.at <= RUNNER_DEFAULTS.marketSizeTrustedSeconds;
+      metrics = { ...metrics, marketBytes: known ? memory.marketSize.bytes : null, marketSizeUnknown: !known };
+    }
   } catch (error) {
     result.error = `metrics: ${String(error.message || error).slice(0, 200)}`;
   }
@@ -151,7 +175,7 @@ export async function runStorageControllerTick({
     const keepCounts = rowCounts ?? priorDetail.rowCounts ?? null;
     const { rowCounts: _ignored, ...lean } = metrics || {};
     writeStorageControllerStateInDatabase(db, { state: decision.state, gate: decision.gate, metrics: metrics ? lean : null, config,
-      extra: { rowCounts: keepCounts, checkpoint: priorDetail.checkpoint ?? null, retention: retention ? "on" : "off", error: result.error } });
+      extra: { rowCounts: keepCounts, marketSize: memory.marketSize ?? null, checkpoint: priorDetail.checkpoint ?? null, retention: retention ? "on" : "off", error: result.error } });
     if (result.checkpoint) recordStorageCheckpointInDatabase(db, { at, result: result.checkpoint });
     return { decision, previous };
   });

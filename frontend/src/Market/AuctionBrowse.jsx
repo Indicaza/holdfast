@@ -187,8 +187,14 @@ function FilterMenu({ state, server, levels, setLevels }) {
 function SearchBar({ state, server, inputRef, onPick, home, picked, onFavorites, hasFavorites, publicData }) {
   const [value, setValue] = useState(state.q)
   const [levels, setLevels] = useState({ minLevel: state.minLevel, maxLevel: state.maxLevel })
-  useEffect(() => { setValue(state.q) }, [state.q])
-  useEffect(() => { setLevels({ minLevel: state.minLevel, maxLevel: state.maxLevel }) }, [state.minLevel, state.maxLevel])
+  // Follow the link while rendering, not in an effect: an effect also runs
+  // after the first render and would erase what was typed before it.
+  const [linked, setLinked] = useState(state)
+  if (linked.q !== state.q || linked.minLevel !== state.minLevel || linked.maxLevel !== state.maxLevel) {
+    setLinked(state)
+    if (linked.q !== state.q) setValue(state.q)
+    if (linked.minLevel !== state.minLevel || linked.maxLevel !== state.maxLevel) setLevels({ minLevel: state.minLevel, maxLevel: state.maxLevel })
+  }
   const search = (q = value) => goAuction({ ...state, ...levels, q: q.trim(), category: picked[0] || '', sub: picked[1] || '', slot: picked[2] || '', page: 1, sel: '' }, server)
   return (
     <form className="ah-search" role="search" aria-label="Search the auction house" onSubmit={(event) => { event.preventDefault(); search() }}>

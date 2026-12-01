@@ -188,3 +188,14 @@ test("no usable sample for 15 minutes pauses ingestion; samples coming back resu
   assert.equal(step({}, 1000 + config.cooldownSeconds).state.state, "throttled");
   assert.equal(step({}, 1000 + 2 * config.cooldownSeconds).state.state, "normal");
 });
+
+test("the Auction House's own size is capped however much disk is free", () => {
+  const step = driver();
+  assert.equal(step({ marketBytes: 2.4 * GiB }, 0).state.state, "normal");
+  const throttled = step({ marketBytes: 2.6 * GiB, filesystemFreeBytes: 12 * GiB }, 60);
+  assert.deepEqual([throttled.state.state, throttled.state.reason], ["throttled", "market_budget"]);
+  const paused = step({ marketBytes: 3.1 * GiB, filesystemFreeBytes: 12 * GiB }, 120);
+  assert.deepEqual([paused.gate.blizzard, paused.gate.addon, paused.state.reason], [false, false, "market_budget"]);
+  assert.equal(step({ marketBytes: 2.9 * GiB }, 120 + 10 * config.cooldownSeconds).state.state, "paused", "kept until it is clearly under the cap");
+  assert.equal(driver()({ marketBytes: null, marketSizeUnknown: true }, 0).state.reason, "market_size_unknown", "an unmeasured size is not a small one");
+});

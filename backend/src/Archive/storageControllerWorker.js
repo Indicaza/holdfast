@@ -9,7 +9,7 @@ import { parentPort, workerData } from "node:worker_threads";
 import { collectStorageControllerFigures, passiveCheckpoint } from "./storageControllerFigures.js";
 
 try {
-  const { databaseFile, now, checkpoint, countRows } = workerData;
+  const { databaseFile, now, checkpoint, countRows, measureMarket } = workerData;
   let checkpointResult = null;
   if (checkpoint) {
     const rw = new DatabaseSync(databaseFile);
@@ -18,7 +18,7 @@ try {
   const db = new DatabaseSync(databaseFile, { readOnly: true });
   try {
     db.exec("PRAGMA busy_timeout = 1000");
-    parentPort.postMessage({ ok: true, result: { ...collectStorageControllerFigures(db, { now, countRows }), checkpoint: checkpointResult } });
+    parentPort.postMessage({ ok: true, result: { ...collectStorageControllerFigures(db, { now, countRows, measureMarket }), checkpoint: checkpointResult } });
   } finally {
     db.close();
   }

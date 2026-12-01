@@ -337,3 +337,26 @@ test("the runner starts with the other services, ticks on its timer and stops", 
     disabled();
   });
 });
+
+test("the Auction House's size is measured every six hours, kept across restarts, and distrusted after a day", () => withHttpApp(async () => {
+  const measured = [];
+  let bytes = 1 * GiB;
+  const sample = async ({ measureMarket }) => {
+    if (measureMarket) measured.push(true);
+    return { ...(await metrics()()), marketBytes: measureMarket ? bytes : null };
+  };
+  const tick = (at, memory) => runStorageControllerTick({ now: () => at, sample, memory, retention: false, log: quiet });
+  const memory = createRunnerMemory();
+  assert.equal((await tick(T0, memory)).state.signals.marketBytes, 1 * GiB);
+  await tick(T0 + 60, memory);
+  assert.equal((await tick(T0 + 120, createRunnerMemory())).state.signals.marketBytes, 1 * GiB, "a restart reads the saved size");
+  assert.equal(measured.length, 1);
+  bytes = 3.5 * GiB;
+  assert.equal((await tick(T0 + 6 * HOUR, memory)).state.reason, "market_budget");
+  bytes = null;
+  const unknown = await tick(T0 + 31 * HOUR, memory);
+  assert.deepEqual([unknown.state.state, unknown.state.reason], ["paused", "market_size_unknown"]);
+  // A real measurement counts both the market and the archive tables.
+  const real = withGuildDatabase((db) => collectStorageControllerFigures(db, { now: T0, measureMarket: true }));
+  assert.ok(real.marketBytes > 0);
+}));

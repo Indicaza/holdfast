@@ -38,12 +38,14 @@ A fresh production database has no market in either rollout (0%, none listed), s
 
 Everything is done in Sync Console → Data ingestion and takes effect on the next poll. Nothing here needs a deploy, enables retention (`ARCHIVE_RETENTION` stays off) or deletes anything.
 
-1. **Check first.** `GET /api/admin/guildweaver/archive/storage`: `state` is `normal`, `stale` is `false`, `lastError` is empty and `signals.effectiveFreeBytes` is above 4 GiB. `GET /api/admin/storage/health`: explain any alert before going on (pre-migration backups also use the disk). No archive hold, kill switch off.
-2. **Check the rollouts.** Both must read 0% with no markets. If either does not, set it to 0% and save while both sources are still off.
-3. **One small house.** Blizzard rollout: the single line `api:us:house-125`, 0%. Turn on Blizzard only, leave in-game scans off, and save. Within a few minutes the log shows `[market] api:us:house-125: auctions recorded …` and Diagnostics shows the house collecting; every other house stays "not in rollout".
-4. **Wait 24 hours**, including one nightly backup. Compare `effectiveFreeBytes` with step 1. Look for repeated `refresh failed`, `database is locked` or `archive_storage_controller` lines in the log.
-5. **Add houses a few at a time** by key, your guild's first, a day apart. Leave the percentage at 0. With retention off, history only grows (about 350 MB a day for every house polled hourly, `DATA_RETENTION.md`). Stop adding houses if the measured growth leaves less than 30 days of effective free space, until retention is approved.
-6. **In-game scans** are separate and come last: list exact `game:…` markets. Players need an add-on and a bridge that know the capture switch, and the add-on sends nothing while the client hides its realm name. Link an in-game market to a Blizzard house only after checking it as described under "Not verified yet".
+Only the US Alliance PvP house is collected: **`api:us:house-110`** (CAMWOW US2 Realm 4 PvP). On 20 November, 14 of 14 in-game prices from that realm were inside house 110's low–high for the day, against 6–8 for the other active Alliance houses; as a control, the RP-PvP realm matched house 123, 14 of 14. This is evidence, not proof: check one unusual listing in the game (see "Not verified yet") before linking the two markets on Diagnostics. Until they are linked, the in-game market keeps its own old prices and house 110 has to be selected on the page.
+
+1. **Release the archive hold** (Sync Console → Archive devices) once any export that needs it is finished and verified. While it is on, a source cannot be turned on, and maintenance is skipped without a log line. `market_maintenance` should then appear in the log within about an hour.
+2. **Check storage.** `GET /api/admin/guildweaver/archive/storage`: `state` is `normal`, `stale` is `false`, `lastError` is empty, `signals.marketBytes` is a number under 2.5 GiB and `signals.effectiveFreeBytes` is above 4 GiB. The first size measurement can take several minutes after a deploy. Explain any alert in `GET /api/admin/storage/health`.
+3. **Turn it on.** Set the Blizzard rollout to the single line `api:us:house-110` and 0%. Leave in-game scans off with an empty 0% rollout. Turn on Blizzard and save. Within a few minutes the log shows `[market] api:us:house-110: auctions recorded …`; every other house stays "not in rollout".
+4. **Check the next day**, after a nightly backup: house 110 is current, `marketBytes` grew as expected, and the log has no repeated `refresh failed`.
+
+Collection throttles at 2.5 GiB and pauses at 3 GiB (`DATA_RETENTION.md`). With retention off nothing frees space, so it **will** reach the cap and pause. Nightly backups on a PC do not change that: only verified archive replicas (`gw archive`) allow history to be deleted, and only after `ARCHIVE_RETENTION=on` is approved ("Activation runbook"). By default that needs two replica computers.
 
 **Roll back:** "Stop all Auction House ingestion now" (kill switch), or "Pause both sources". Prices already stored stay, marked with their age.
 

@@ -69,13 +69,14 @@ export function deriveStorageMetrics({ fs, files, database, previous = null, now
     replicasRegistered: database.replicas.registered,
     quorumReady: database.replicas.quorumReady,
     replicaSource: database.replicas.source,
+    marketBytes: database.marketBytes ?? null,
     rowCounts: database.rowCounts ?? null,
   };
 }
 
 export function createStorageMetricsSampler({ dataDir, databaseFile, statfsImpl = statfs, collect = runStorageControllerWorker, clock = () => Date.now() } = {}) {
   let previous = null;
-  return async function sample({ checkpoint = false, countRows = false } = {}) {
+  return async function sample({ checkpoint = false, countRows = false, measureMarket = false } = {}) {
     const now = Math.floor(clock() / 1000);
     let fs = null;
     try {
@@ -85,7 +86,7 @@ export function createStorageMetricsSampler({ dataDir, databaseFile, statfsImpl 
       fs = null;
     }
     const files = { databaseBytes: await size(databaseFile), walBytes: await size(`${databaseFile}-wal`) };
-    const database = await collect({ databaseFile, now, checkpoint, countRows });
+    const database = await collect({ databaseFile, now, checkpoint, countRows, measureMarket });
     const metrics = deriveStorageMetrics({ fs, files, database, previous, now });
     if (database.checkpoint) metrics.checkpoint = database.checkpoint;
     previous = metrics;
