@@ -3,8 +3,9 @@ import { createBlizzardIconMediaResolver } from "./blizzardIconMedia.js";
 import { iconKnownInDatabase, sendIcon } from "./iconRegistry.js";
 import express from "express";
 import { gameInteger } from "./publicGameDataModel.js";
-import { publicRead, textInput } from "../PublicApi/publicApi.js";
-import { publicGameScopes, readPublicItem, searchPublicItems } from "./publicGameDataRepository.js";
+import { choiceInput, publicRead, textInput } from "../PublicApi/publicApi.js";
+import { CATALOG_RECORDS, CATALOG_SLOTS, CATALOG_SORTS, catalogCategory } from "./publicCatalog.js";
+import { publicCatalogFacets, publicGameScopes, readPublicItem, searchPublicItems } from "./publicGameDataRepository.js";
 
 const scope = {
   build: textInput(/^[A-Za-z0-9._-]{1,64}$/),
@@ -42,9 +43,20 @@ export function createPublicGameDataRouter({ iconMediaResolver } = {}) {
       after: boundedInteger(0, undefined, 0),
       limit: boundedInteger(1, 100, 40),
       quality: boundedInteger(0, 8, null),
+      category: catalogCategory,
+      slot: choiceInput(CATALOG_SLOTS.map(({ key }) => key), ""),
+      minLevel: boundedInteger(0, 1000, null),
+      maxLevel: boundedInteger(0, 1000, null),
+      profession: boundedInteger(1, undefined, null),
+      records: choiceInput(CATALOG_RECORDS, "all"),
+      sort: choiceInput(CATALOG_SORTS, "id"),
       q: (value = "") => value.length <= 100 && !/[\x00-\x1f\x7f]/.test(value) ? value.trim() : undefined,
     },
     read: ({ build, ...inputs }) => searchPublicItems({ ...inputs, gameBuild: build }),
+  }));
+  router.get("/facets", publicRead("catalog_facets", {
+    query: scope,
+    read: ({ build, locale }) => publicCatalogFacets({ gameBuild: build, locale }),
   }));
   router.get("/items/:itemId", publicRead("catalog", {
     params: { itemId: boundedInteger(1) },

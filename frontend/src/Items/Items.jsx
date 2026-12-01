@@ -1,24 +1,19 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { PublicDataContext } from '../Api/publicData.js'
 import { Button } from '../DesignSystem/index.js'
 import PageShell from '../PageShell/PageShell.jsx'
-import { GameTooltipCard, GameTooltipHover } from '../Intelligence/GameTooltip.jsx'
-import { ItemIcon } from '../WowAssets/WowIcon.jsx'
+import { GameTooltipCard } from '../Intelligence/GameTooltip.jsx'
 import { navigate } from '../Navigation/navigation.js'
-import { catalogLink, catalogParams } from './catalogLinks.js'
+import CatalogBrowse, { CatalogIcon, CatalogSearch, Field } from './CatalogBrowse.jsx'
+import { catalogLink, catalogRequest, catalogState } from './catalogLinks.js'
 import './Items.css'
 import { useSession } from '../Auth/sessionContext.js'
 import '../Player/PlayerApp.css'
 import { ItemMarketPanel } from '../Market/MarketComponents.jsx'
 import { storedMarket } from '../Market/marketFormat.js'
 import { useMarkets } from '../Market/useMarket.js'
-import { QUALITY_NAMES } from '../Intelligence/inventoryModel.js'
 
 const catalogApi = '/api/game-data/v1'
-
-function CatalogIcon({ item, size }) {
-  return <PublicDataContext.Provider value={true}><ItemIcon item={item} size={size} /></PublicDataContext.Provider>
-}
 
 function RecipeList({ title, recipes, references, scope, truncated }) {
   const names = new Map(references.map((item) => [item.itemId, item.name]))
@@ -115,21 +110,23 @@ function ItemFacts({ data, scope }) {
 export default function Items({ itemId = null, queryString = '' }) {
   const [scopes, setScopes] = useState(null)
   const [response, setResponse] = useState(null)
+  const [facetsFor, setFacetsFor] = useState(null)
   const [scopeError, setScopeError] = useState('')
   const [retry, setRetry] = useState(0)
   const query = new URLSearchParams(queryString)
   const requestedBuild = query.get('build')
   const requestedLocale = query.get('locale')
-  const q = query.get('q') || ''
-  const after = query.get('after') || ''
-  const quality = query.get('quality') || ''
-  const filters = { q, quality }
-  const browseState = { ...filters, after }
+  const state = catalogState(queryString)
   const scope = requestedBuild ? { gameBuild: requestedBuild, locale: requestedLocale || 'und' } : scopes?.[0]
   const gameBuild = scope?.gameBuild
   const locale = scope?.locale
-  const requestUrl = scope ? `${catalogApi}/items${itemId ? `/${itemId}` : ''}?${catalogParams(scope, itemId ? {} : browseState)}` : ''
+  const scopeQuery = scope ? `${new URLSearchParams({ build: gameBuild, locale })}` : ''
+  const requestUrl = !scope ? '' : `${catalogApi}${itemId ? `/items/${itemId}?${scopeQuery}` : catalogRequest(scope, state)}`
   const result = response?.url === requestUrl && response.retry === retry ? response : { loading: true }
+  // While the next results load, the last ones from this game version stay.
+  const browse = result.data?.items ? result.data
+    : result.loading && response?.scopeQuery === scopeQuery && response.data?.items ? response.data : null
+  const facets = facetsFor?.scopeQuery === scopeQuery ? facetsFor.data : null
 
   useEffect(() => {
     const controller = new AbortController()
@@ -146,7 +143,7 @@ export default function Items({ itemId = null, queryString = '' }) {
     if (!requestUrl) return undefined
     const controller = new AbortController()
     const setResult = (value) => {
-      if (!controller.signal.aborted) setResponse({ ...value, url: requestUrl, retry })
+      if (!controller.signal.aborted) setResponse({ ...value, url: requestUrl, scopeQuery, retry })
     }
     fetch(requestUrl, { signal: controller.signal }).then(async (response) => {
       if (response.status === 404) { setResult({ missing: true }); return }
@@ -158,48 +155,50 @@ export default function Items({ itemId = null, queryString = '' }) {
       setResult({ data: await response.json() })
     }).catch((error) => { if (error.name !== 'AbortError') setResult({ error: error.message }) })
     return () => controller.abort()
-  }, [requestUrl, retry])
+  }, [requestUrl, scopeQuery, retry])
+
+  // Categories and filters add to browsing, which works without them.
+  const browsing = !itemId
+  useEffect(() => {
+    if (!scopeQuery || !browsing) return undefined
+    const controller = new AbortController()
+    fetch(`${catalogApi}/facets?${scopeQuery}`, { signal: controller.signal })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => { if (data && !controller.signal.aborted) setFacetsFor({ scopeQuery, data }) })
+      .catch(() => {})
+    return () => controller.abort()
+  }, [scopeQuery, browsing, retry])
+
+  // A search from an item's page goes back to browsing. Refining one that is
+  // already showing replaces it, so Back leaves the search in one step.
+  const search = useCallback((q) => {
+    if (!gameBuild) return
+    const current = catalogState(window.location.search)
+    navigate(catalogLink(null, { gameBuild, locale }, { ...current, q, after: '' }),
+      { replace: browsing && Boolean(current.q), preserveScroll: browsing })
+  }, [gameBuild, locale, browsing])
 
   const empty = scopes?.length === 0 && !requestedBuild
   const error = result.error || (!scope ? scopeError : '')
   return <PageShell className="catalog-page" embedded
-    intro="Find items, observed loot sources, and crafting uses.">
+    intro="Browse items, and see where they were found and what they craft.">
     <div className="catalog-toolbar">
-      <form onSubmit={(event) => { event.preventDefault(); if (scope) navigate(catalogLink(null, scope, { ...filters, q: new FormData(event.currentTarget).get('q').trim() })) }}>
-        <label htmlFor="catalog-search">Search items</label>
-        <div><input id="catalog-search" name="q" type="search" placeholder="Item name or ID" maxLength={100} defaultValue={q} key={q} />
-          <Button type="submit" size="sm" disabled={!scope}>Search</Button></div>
-      </form>
-      {scope ? <label>Game version<select aria-label="Game version" value={`${gameBuild}/${locale}`} onChange={(event) => {
+      <CatalogSearch q={state.q} disabled={!scope} onSearch={search} />
+      {scope ? <Field id="catalog-version" label="Game version"><select id="catalog-version" className="gw-recessed" value={`${gameBuild}/${locale}`} onChange={(event) => {
         const [build, lang] = event.target.value.split('/')
-        navigate(catalogLink(itemId, { gameBuild: build, locale: lang }, filters))
+        navigate(catalogLink(itemId, { gameBuild: build, locale: lang }, { ...state, after: '' }))
       }}>
         {scopes?.some((entry) => entry.gameBuild === gameBuild && entry.locale === locale) ? null : <option value={`${gameBuild}/${locale}`}>Build {gameBuild} · {locale}</option>}
         {scopes?.map((entry) => <option key={`${entry.gameBuild}/${entry.locale}`} value={`${entry.gameBuild}/${entry.locale}`}>Build {entry.gameBuild} · {entry.locale === 'und' ? 'Language unknown' : entry.locale}</option>)}
-      </select></label> : null}
-      {scope && !itemId ? (
-        <label>Quality<select value={quality} onChange={(event) => navigate(catalogLink(null, scope, { q, quality: event.target.value }))}>
-          <option value="">Any quality</option>
-          {QUALITY_NAMES.map((name, id) => <option key={name} value={id}>{name}</option>)}
-          <option value="8">Token</option>
-        </select></label>
-      ) : null}
+      </select></Field> : null}
     </div>
-    {itemId && scope ? <a href={catalogLink(null, scope, browseState)}>← Browse items</a> : null}
+    {itemId && scope ? <a className="catalog-back" href={catalogLink(null, scope, state)}>← Browse items</a> : null}
     {error ? <div className="catalog-panel catalog-error" role="alert"><p>{error}</p>{result.invalid ? <Button href={catalogLink(null, scope)} size="sm" variant="secondary">Clear filters</Button> : <Button size="sm" variant="secondary" onClick={() => setRetry((value) => value + 1)}>Retry</Button>}</div>
       : empty ? <p className="catalog-panel">No game facts have synced yet. Check back after Guildweaver has collected item data.</p>
-      : result.loading ? <p className="catalog-panel" role="status">Loading game facts…</p>
       : result.missing ? <p className="catalog-panel">This item has not been observed in the selected game version.</p>
-      : result.data?.item ? <ItemFacts data={result.data} scope={scope} />
-      : result.data ? <>
-        <div className="catalog-grid">{result.data.items.map((item) => <a className="catalog-result" href={catalogLink(item.itemId, scope, browseState)} key={item.itemId}>
-          <GameTooltipHover item={item} anchor="parent">
-            <CatalogIcon item={item} size={40} /><span><strong className={item.qualityId == null ? '' : `item-quality-${item.qualityId}`}>{item.name}</strong><small>Item {item.itemId}</small></span>
-          </GameTooltipHover>
-        </a>)}</div>
-        {!result.data.items.length ? <p className="catalog-panel">No items match your search.</p> : null}
-        {result.data.nextAfter ? <a className="catalog-next" href={catalogLink(null, scope, { ...filters, after: result.data.nextAfter })}>Next items →</a> : null}
-      </> : null}
+      : itemId ? (result.data?.item ? <ItemFacts data={result.data} scope={scope} /> : <p className="catalog-panel" role="status">Loading game facts…</p>)
+      : scope ? <CatalogBrowse state={state} scope={scope} facets={facets} data={browse} loading={Boolean(result.loading)} />
+      : <p className="catalog-panel" role="status">Loading game facts…</p>}
     {scope ? <p className="catalog-api"><a href={requestUrl}>Public game-data JSON</a> · Client-reported game facts · No player profiles</p> : null}
   </PageShell>
 }

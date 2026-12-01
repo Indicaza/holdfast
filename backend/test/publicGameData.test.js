@@ -7,6 +7,7 @@ import { withGuildDatabase, migrateGuildDatabase } from '../src/Data/database.js
 import { withHttpApp, memberIds } from '../testSupport/httpHarness.js';
 import { gameInteger, gameText, gameLocale, publicItemDefinition, validMobLoot, validGameItem } from '../src/GameData/publicGameDataModel.js';
 import { projectPublicGameDataInDatabase, learnPublicItemInDatabase, recordGatheringFactsInDatabase } from '../src/GameData/publicGameDataProjection.js';
+import { syncMarketCatalogInDatabase } from '../src/Market/marketRepository.js';
 import { backfillPublicGameData } from '../src/GameData/backfillPublicGameData.js';
 
 const load = (name) => JSON.parse(fs.readFileSync(new URL(`./fixtures/guildweaver-${name}.v1.json`, import.meta.url), 'utf8'));
@@ -344,4 +345,92 @@ test('malformed source GUIDs return domain errors and backfill cannot publish a 
   const instance = structuredClone(definition); instance.payload.item.itemLink = 'item:2589:1234';
   withGuildDatabase((db) => projectPublicGameDataInDatabase(db, { eventType: 'game_item_definition', envelope: instance }));
   assert.equal(withGuildDatabase((db) => db.prepare('SELECT COUNT(*) AS n FROM public_game_items').get().n), 0);
+}));
+
+test('catalog browsing uses Auction House categories and never guesses missing facts', () => withHttpApp(async ({ request }) => {
+  const add = (itemId, name, item = {}) => {
+    const value = structuredClone(definition);
+    value.payload.item = { ...value.payload.item, itemId, name, ...item };
+    value.payload.reference = `item:${itemId}`;
+    ingest(value);
+  };
+  const mail = { itemClass: { id: 4, name: 'Armor' }, itemSubclass: { id: 3, name: 'Mail' }, equipLocation: 'INVTYPE_CHEST' };
+  add(300, 'Zinc Chain', { ...mail, qualityId: 2, requiredLevel: 20 });
+  add(301, 'amber Chain', { ...mail, qualityId: 3, requiredLevel: 40 });
+  add(302, 'Plain Chain', { ...mail, qualityId: 2, requiredLevel: undefined });
+  add(303, 'Odd Key', { itemClass: { id: 13, name: 'Key' }, itemSubclass: { id: 0, name: 'Key' } });
+  add(304, 'Broken Axe', { itemClass: { id: 2, name: 'Weapon' }, itemSubclass: { id: null, name: '' } });
+  const book = structuredClone(professions);
+  book.gameBuild = definition.gameBuild;
+  book.locale = definition.locale;
+  book.payload.professions[0].recipes[0].reagents[0] = { itemId: 300, name: 'Zinc Chain', quantity: 1, required: true };
+  ingest(book);
+  withGuildDatabase((db) => {
+    const context = { gameBuild: '70338', locale: 'en_US' };
+    learnPublicItemInDatabase(db, { itemId: 305 }, context);
+    learnPublicItemInDatabase(db, { itemId: 306, name: 'Iconless Chain' }, context);
+    syncMarketCatalogInDatabase(db);
+    db.prepare(`INSERT INTO public_game_recipes (recipe_id, game_build, locale, crafted_item_id, name, definition_json, captured_at)
+      VALUES (9999, '70338', 'en_US', 301, 'Broken', 'broken', '')`).run();
+  });
+  const find = async (query) => {
+    const response = await request(`/api/game-data/v1/items?${scope}&${query}`);
+    assert.equal(response.status, 200, query);
+    return response.json;
+  };
+  const ids = async (query) => (await find(query)).items.map((item) => item.itemId);
+
+  assert.deepEqual(await ids('category=armor/mail/chest'), [300, 301, 302]);
+  assert.deepEqual((await find('category=armor&limit=1')).items[0].category, ['Armor', 'Mail', 'Chest']);
+  assert.equal((await find('category=armor&limit=1')).total, 3);
+  assert.deepEqual(await ids('slot=chest&quality=2'), [300, 302]);
+  // An unknown level is not level 0.
+  assert.deepEqual(await ids('category=armor&maxLevel=30'), [300]);
+  assert.deepEqual(await ids('category=armor&minLevel=0'), [300, 301]);
+  assert.ok((await ids('category=unclassified&records=resolved')).includes(303));
+  assert.ok((await ids('category=unclassified&records=resolved')).includes(304));
+  assert.ok(!(await ids('category=weapons')).includes(304));
+
+  // Browsing leaves incomplete records out; a name or an exact id finds them.
+  const resolved = await ids('records=resolved');
+  assert.ok(!resolved.includes(305) && !resolved.includes(306));
+  assert.deepEqual(await ids('records=resolved&q=iconless'), [306]);
+  assert.deepEqual(await ids('records=resolved&q=305'), [305]);
+  assert.deepEqual(await ids('records=resolved&q=item%203'), []);
+  assert.ok((await ids('')).includes(305));
+
+  // Every sort pages through each match once, in order.
+  for (const [sort, expected] of [['name', [301, 302, 300]], ['quality', [301, 302, 300]], ['id', [300, 301, 302]]]) {
+    const seen = [];
+    let after = 0;
+    do {
+      const page = await find(`category=armor&sort=${sort}&limit=1&after=${after}`);
+      seen.push(...page.items.map((item) => item.itemId));
+      after = page.nextAfter;
+    } while (after);
+    assert.deepEqual(seen, expected, sort);
+  }
+
+  const response = await request(`/api/game-data/v1/facets?${scope}`);
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('cache-control'), /^public/);
+  const facets = response.json;
+  const armor = facets.categories.find((entry) => entry.key === 'armor');
+  assert.equal(armor.items, 3);
+  assert.equal(armor.subcategories.find((entry) => entry.key === 'mail').items, 3);
+  assert.deepEqual(facets.slots, [{ key: 'chest', label: 'Chest', items: 3 }]);
+  assert.deepEqual(facets.levels, { max: 40 });
+  assert.equal(facets.unclassified, (await find('category=unclassified&records=resolved')).total);
+  assert.equal(facets.items - facets.incomplete, (await find('records=resolved')).total);
+  const [profession] = facets.professions;
+  assert.ok(profession.name);
+  assert.ok((await ids(`profession=${profession.id}`)).includes(300));
+  assert.deepEqual(await ids('profession=999999'), []);
+
+  for (const query of ['category=nope', 'category=armor/nope', 'category=Armor', 'category=armor/mail/chest/x', 'category=armor/', 'slot=nope',
+    'slot=', 'minLevel=-1', 'maxLevel=1001', 'profession=0', 'records=some', 'sort=price', 'sort=name&sort=id']) {
+    const rejected = await request(`/api/game-data/v1/items?${scope}&${query}`);
+    assert.equal(rejected.status, 400, query);
+  }
+  assert.equal((await request(`/api/game-data/v1/facets?${scope}&member=PRIVATE`)).status, 400);
 }));

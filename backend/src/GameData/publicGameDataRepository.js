@@ -1,6 +1,7 @@
 import { withGuildDatabase } from "../Data/database.js";
 import { referenceItemFacts, referenceSourcesOf } from "../Atlas/referenceLoot.js";
 import { pick } from "../PublicApi/publicApi.js";
+import { CATALOG_FROM, catalogOrder, catalogWhere, categoryLabels, readCatalogFacets } from "./publicCatalog.js";
 import { gameInteger, gameText, publicItemDefinition, publishableSql } from "./publicGameDataModel.js";
 
 function itemFromRow(row) {
@@ -38,14 +39,27 @@ export function publicGameScopes() {
     FROM public_game_items GROUP BY game_build, locale ORDER BY MAX(captured_at) DESC, game_build DESC, locale LIMIT 100`).all() }));
 }
 
-export function searchPublicItems({ gameBuild, locale, q = "", after = 0, limit = 40, quality = null }) {
+export function searchPublicItems({ gameBuild, locale, q = "", after = 0, limit = 40, quality = null, category = "", slot = "",
+  minLevel = null, maxLevel = null, profession = null, records = "all", sort = "id" }) {
   return withGuildDatabase((db) => {
-    const pattern = `%${q.replace(/[\\%_]/g, "\\$&")}%`;
-    const rows = db.prepare(`SELECT * FROM public_game_items WHERE game_build = ? AND locale = ? AND item_id > ?
-      AND (? IS NULL OR quality_id = ?) AND (? = '' OR name LIKE ? ESCAPE '\\' OR CAST(item_id AS TEXT) = ?) ORDER BY item_id LIMIT ?`)
-      .all(gameBuild, locale, after, quality, quality, q, pattern, q, limit + 1);
-    return { schemaVersion: 1, gameBuild, locale, items: rows.slice(0, limit).map(itemFromRow),
+    const where = catalogWhere({ gameBuild, locale, q, quality, category, slot, minLevel, maxLevel, profession, records });
+    const from = catalogOrder(db, { sort, after, gameBuild, locale });
+    const rows = db.prepare(`SELECT p.*, m.item_class_id AS class_id, m.item_subclass_id AS subclass_id, m.inventory_type
+      FROM ${CATALOG_FROM} WHERE ${where.sql} AND ${from.sql} ORDER BY ${from.order} LIMIT ?`)
+      .all(...where.params, ...from.params, limit + 1);
+    const { total } = db.prepare(`SELECT COUNT(*) AS total FROM ${CATALOG_FROM} WHERE ${where.sql}`).get(...where.params);
+    return { schemaVersion: 1, gameBuild, locale, total,
+      items: rows.slice(0, limit).map((row) => ({ ...itemFromRow(row), category: categoryLabels(row) })),
       nextAfter: rows.length > limit ? rows[limit - 1].item_id : null };
+  });
+}
+
+export function publicCatalogFacets({ gameBuild, locale }) {
+  return withGuildDatabase((db) => {
+    const { professions, ...facets } = readCatalogFacets(db, { gameBuild, locale });
+    return { schemaVersion: 1, gameBuild, locale, ...facets,
+      professions: professions.map(({ id, name }) => ({ id: gameInteger(id, 1), name: gameText(name, 80) }))
+        .filter((entry) => entry.id && entry.name).sort((a, b) => a.name.localeCompare(b.name)) };
   });
 }
 
