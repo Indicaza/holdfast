@@ -86,7 +86,7 @@ function GuestAccount({ session }) {
 
 function ServerPicker({ servers, server, onChange }) {
   return (
-    <label className="gw-server">
+    <label className="gw-server gw-recessed">
       <span className="gw-server__label">Server</span>
       <select aria-label="Server" value={server} onChange={(event) => onChange(event.target.value)} disabled={!servers.length}>
         <option value="">All servers</option>
@@ -104,7 +104,7 @@ function SyncStatus({ sync, ready, paused, server, collapsed }) {
   const detail = paused ? 'Live updates paused' : sync?.connectedDevices ? `${sync.connectedDevices} device${sync.connectedDevices === 1 ? '' : 's'} connected` : 'No device connected'
   return (
     <Tip label={`${headline} · ${detail}`} side="right" disabled={!collapsed}>
-      <a className="gw-sync" href={dashboardHref('sync', server)} aria-label={`${headline}. ${detail}. Open devices and sync`}>
+      <a className="gw-sync gw-tactile" href={dashboardHref('sync', server)} aria-label={`${headline}. ${detail}. Open devices and sync`}>
         <span className={`gw-dot gw-dot--${sync?.state || 'unknown'}`} aria-hidden="true" />
         <span className="gw-sync__copy" aria-hidden="true">
           <strong>{headline}</strong>

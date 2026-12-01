@@ -265,13 +265,16 @@ test('signed in, every page is in one app frame; signing out leaves nothing behi
 test('on a phone the dashboard drawer and the avatar menu both work', async ({ page, context }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await authenticate(context, 'player')
+  await page.addInitScript(() => window.localStorage.setItem('guildweaver:dashboard:rail', 'collapsed'))
   await page.goto('/dashboard')
   await expect(account(page)).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1)
 
   const menuButton = page.getByRole('button', { name: 'Open dashboard navigation' })
   await menuButton.click()
-  await expect(page.getByRole('link', { name: 'Guildweaver home' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Guildweaver home' }).getByText('Guildweaver', { exact: true })).toBeVisible()
+  await expect(rail(page).getByText('Characters', { exact: true })).toBeVisible()
+  await expect(page.getByRole('combobox', { name: 'Server' })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.locator('.gw--mobile-open')).toHaveCount(0)
   await expect(menuButton).toBeFocused()
