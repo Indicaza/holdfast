@@ -719,6 +719,12 @@ export function readReceiptInDatabase(db, { replicaId, batchId }) {
 // Payloads of batches every required replica holds are dropped after a
 // grace period; headers stay (manifest, chain). Never while the quorum is
 // not ready. Bounded: at most `limit` batches per call.
+// Bytes of sealed payloads still stored: the replication backlog plus what
+// is inside its grace period. Headers only, never the payloads.
+export function heldPayloadBytesInDatabase(db) {
+  return Number(db.prepare("SELECT COALESCE(SUM(bytes), 0) AS bytes FROM archive_batches INDEXED BY archive_batches_held_idx WHERE payload_dropped_at IS NULL").get().bytes);
+}
+
 export function dropReplicatedPayloadsInDatabase(db, { now = nowSeconds(), graceSeconds = payloadGraceSeconds(), limit = 50, env = process.env } = {}) {
   const protection = archiveProtectionInDatabase(db, { env });
   if (!protection.quorumReady) return { dropped: 0, bytes: 0 };

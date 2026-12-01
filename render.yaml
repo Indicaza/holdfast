@@ -27,6 +27,8 @@ services:
         value: "2592000"
       - key: DISCORD_PRUNE_MIN_AGE_DAYS
         value: "7"
+      - key: ARCHIVE_REQUIRED_REPLICAS
+        value: "1"
       - key: BLIZZARD_REGION
         value: us
       - key: BLIZZARD_LOCALE

@@ -57,6 +57,7 @@ for (const [key, value] of Object.entries({
   TRUST_PROXY: "1",
   DISCORD_SESSION_REVERIFY_SECONDS: "2592000",
   DISCORD_PRUNE_MIN_AGE_DAYS: "7",
+  ARCHIVE_REQUIRED_REPLICAS: "1",
 })) {
   assert.deepEqual(environment.get(key), { key, value });
 }
