@@ -1047,7 +1047,7 @@
 
 .gw-rmap__layers.is-open {
   width: min(27rem, calc(100% - 24px));
-  height: min(37rem, calc(100% - 24px));
+  height: min(37rem, calc(100% - 4.25rem));
 }
 
 .gw-rmap__layers-header {
@@ -1129,7 +1129,7 @@
 
 @media (max-width: 620px) {
   .gw-rmap__layers.is-open {
-    height: min(31rem, 76%, calc(100% - 24px));
+    height: min(31rem, 76%, calc(100% - 4.25rem));
   }
 }
 
