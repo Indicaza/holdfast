@@ -18,7 +18,8 @@ function record(db, market, now, observedAt, price, items = [[2589, "Linen Cloth
       quantity: 12, listings: 3, ladder: [[price, 12, 3]], pricePoints: [[price, 12, 3]] })) });
 }
 
-test("public auction reads are read-only, cacheable and isolated from other realms and linked houses", () => withHttpApp(async ({ request }) => {
+test("public auction reads are read-only, cacheable and isolated from other realms and linked houses", (t) => withHttpApp(async ({ request }) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
   const now = Math.floor(Date.now() / 1000);
   const paths = [
     "/markets",
