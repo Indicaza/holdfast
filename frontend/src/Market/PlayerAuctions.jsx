@@ -4,13 +4,15 @@ import { useCallback, useEffect, useMemo, useRef } from 'react'
 
 import { usePublicData } from '../Api/publicData.js'
 import { useSession } from '../Auth/sessionContext.js'
+import { Icon } from '../Player/ui.jsx'
 import { navigate } from '../Navigation/navigation.js'
 import AuctionBrowse from './AuctionBrowse.jsx'
 import { auctionBack, auctionForward, auctionHistory, goAuction, startAuctionHistory } from './auctionNavigation.js'
 import { InspectorLayer } from './ItemInspector.jsx'
 import MarketDiagnostics from './MarketDiagnostics.jsx'
+import ShoppingLists from './ShoppingLists.jsx'
 import { factionForServer, marketChoices } from './marketBrowse.js'
-import { auctionHref, formatAge, formatDateTime, isBlankState, readAuctionState, storeAuctionQuery, storedAuctionQuery, updatesText } from './marketFormat.js'
+import { auctionHref, collectionText, formatAge, formatDateTime, isBlankState, readAuctionState, storeAuctionQuery, storedAuctionQuery, updatesText } from './marketFormat.js'
 import { useInspectors } from './useInspectors.js'
 import { useMarketResource, useMarkets } from './useMarket.js'
 
@@ -19,8 +21,8 @@ import { useMarketResource, useMarkets } from './useMarket.js'
 function HousePicker({ choices, market, onChange }) {
   return (
     <label className="ah-house">
-      <span className="gw-sr">Auction house</span>
-      <select value={market?.marketKey || ''} onChange={(event) => onChange(event.target.value)} aria-label="Auction house">
+      <span>Market</span>
+      <select className="gw-recessed" value={market?.marketKey || ''} onChange={(event) => onChange(event.target.value)} aria-label="Auction house">
         {!market ? <option value="" disabled>Choose an auction house</option> : null}
         {choices.map((group) => (
           <optgroup key={group.label} label={group.label}>
@@ -42,10 +44,16 @@ function HouseFreshness({ market }) {
   const state = paused || (failing ? 'Updates delayed' : market.lastCheckedAt && market.stale ? 'Out of date' : null)
   const title = [market.lastCheckedAt ? `Last updated ${formatDateTime(market.lastCheckedAt)}.` : null,
     state && market.lastCheckedAt ? 'Prices shown are the last ones seen.' : null].filter(Boolean).join(' ')
+  const collection = collectionText(market.collection)
   return (
-    <span className={`ah-fresh${state ? ' ah-fresh--warn' : ''}`} title={title || undefined}>
-      {[checked, state].filter(Boolean).join(' · ')}
-    </span>
+    <div className="ah-fresh" title={title || undefined}>
+      <span>{checked}</span>
+      {state || collection?.text === 'Collecting' ? (
+        <span className={state ? 'ah-status ah-status--warn' : 'ah-status'} title={collection?.text}>
+          {state || 'Collecting'}
+        </span>
+      ) : null}
+    </div>
   )
 }
 
@@ -66,8 +74,8 @@ export default function PlayerAuctions({ server = '', queryString = '', characte
     const last = storedAuctionQuery()
     if (isBlankState(queryString) && last && !isBlankState(last)) {
       const params = new URLSearchParams(last)
-      for (const key of ['item', 'key', 'sel']) params.delete(key)
-      if (['history', 'diagnostics'].includes(params.get('tab'))) params.delete('tab')
+      for (const key of ['item', 'key', 'sel', 'list', 'add']) params.delete(key)
+      if (['history', 'diagnostics', 'shopping', 'lists'].includes(params.get('tab'))) params.delete('tab')
       if (server) params.set('server', server)
       navigate(`/dashboard/auctions?${params}`, { replace: true, preserveScroll: true })
     }
@@ -88,6 +96,12 @@ export default function PlayerAuctions({ server = '', queryString = '', characte
   const inspectors = useInspectors({ persistent: !publicData })
   const { open: openInspector, close: closeInspector } = inspectors.actions
   const diagnostics = state.tab === 'diagnostics' && isAdmin
+  const shopping = state.tab === 'shopping' && !publicData
+  const changeView = (tab, extra = {}) => goAuction({ ...state, item: null, key: '', list: '', add: '', tab, ...extra }, server)
+  const swapped = requested.market && marketKey && requested.market !== marketKey
+  const marketNotice = swapped ? `Requested market unavailable. Showing ${market?.name}.`
+    : publicData && requested.market && !market && markets.length ? 'That house is unavailable. Choose a house to browse.'
+      : choices.otherServers && (!publicData || !market) ? 'No auction data for this server yet.' : ''
 
   // A link to an item (dungeon loot, the item catalog) opens its window, on
   // History for a history link.
@@ -123,51 +137,50 @@ export default function PlayerAuctions({ server = '', queryString = '', characte
   const steps = auctionHistory()
 
   if (status === 'loading') return <div className="ah ah--loading" aria-busy="true"><div className="ah-loading" aria-label="Loading">Loading</div></div>
-  if (status === 'error') return <div className="ah"><p className="ah-empty">The Auction House could not be loaded. <button type="button" className="ah-button" onClick={reload}>Retry</button></p></div>
-  const swapped = requested.market && marketKey && requested.market !== marketKey
+  if (status === 'error') return <div className="ah"><p className="ah-empty">The Auction House could not be loaded. <button type="button" className="ah-button gw-tactile" onClick={reload}>Retry</button></p></div>
   return (
     <div className="ah" data-tab={diagnostics ? 'diagnostics' : 'browse'}>
-      <div className="ah__window">
-        <div className="ah__background" aria-hidden="true" />
-        <div className="ah__portrait" aria-hidden="true" />
-        <div className="ah__frame" aria-hidden="true">
-          {['top-left', 'top-right', 'bottom-left', 'bottom-right', 'top', 'bottom', 'left', 'right'].map((piece) => <span key={piece} className={`ah__piece ah__piece--${piece}`} />)}
-        </div>
-        <div className="ah__band">
+      <div className="ah__window gw-glass">
+        <header className="ah__band">
           <div className="ah__band-side">
             {markets.length || steps.canBack || steps.canForward ? <span className="ah-nav" role="group" aria-label="Auction House history">
-              <button type="button" onClick={auctionBack} disabled={!steps.canBack} aria-label="Back" title="Back">◀</button>
-              <button type="button" onClick={auctionForward} disabled={!steps.canForward} aria-label="Forward" title="Forward">▶</button>
+              <button type="button" className="ah-button gw-tactile" onClick={auctionBack} disabled={!steps.canBack} aria-label="Back" title="Back"><Icon name="back" size={15} /></button>
+              <button type="button" className="ah-button gw-tactile" onClick={auctionForward} disabled={!steps.canForward} aria-label="Forward" title="Forward"><Icon name="back" className="ah-forward" size={15} /></button>
             </span> : null}
-            {inspectors.windows.length ? (
-              <>
-                <button type="button" className="ah-band-button" onClick={inspectors.actions.reset} title="Put every item window back in a neat stack">Reset windows</button>
-                <button type="button" className="ah-band-button" onClick={inspectors.actions.closeAll} title="Close every item window that is not pinned">Close all</button>
-              </>
+            <h2 className="ah__title">{diagnostics ? 'Auction House Diagnostics' : shopping ? 'Shopping lists' : 'Browse Auctions'}</h2>
+            {!publicData && !diagnostics ? (
+              <button type="button" className="ah-button gw-tactile" onClick={() => changeView(shopping ? 'browse' : 'shopping')}>
+                {shopping ? 'Browse Auctions' : 'Shopping lists'}
+              </button>
             ) : null}
-            {isAdmin ? <a className="ah-band-link" href={auctionHref({ ...state, tab: diagnostics ? 'browse' : 'diagnostics' }, server)}>{diagnostics ? 'Back to the Auction House' : 'Diagnostics'}</a> : null}
+            {inspectors.windows.length ? (
+              <div className="ah-window-actions">
+                <button type="button" className="ah-button gw-tactile" onClick={inspectors.actions.reset}>Reset windows</button>
+                <button type="button" className="ah-button gw-tactile" onClick={inspectors.actions.closeAll} title="Close every unpinned item window">Close all</button>
+              </div>
+            ) : null}
+            {isAdmin ? <a className="ah-button gw-tactile" href={auctionHref({ ...state, tab: diagnostics ? 'browse' : 'diagnostics' }, server)}>{diagnostics ? 'Back to the Auction House' : 'Diagnostics'}</a> : null}
           </div>
-          <h2 className="ah__title">{diagnostics ? 'Auction House Diagnostics' : 'Browse Auctions'}</h2>
           <div className="ah__band-side ah__band-side--end">
             {markets.length ? <HousePicker choices={choices.groups} market={market} onChange={(next) => goAuction({ ...state, market: next, page: 1, sel: '' }, server)} /> : null}
             <HouseFreshness market={market} />
-            {choices.otherServers && (!publicData || !market) ? <span className="ah-fresh ah-fresh--warn" role="status">No auction data from this server yet</span> : null}
-            {publicData && requested.market && !market && markets.length ? <span className="ah-fresh ah-fresh--warn" role="status">That house is unavailable. Choose a house to browse.</span> : null}
-            {swapped ? <span className="ah-fresh ah-fresh--warn" role="status">That house is not available; showing {market?.name}</span> : null}
           </div>
-        </div>
-        {!markets.length && !diagnostics ? (
+        </header>
+        {marketNotice ? <p className="ah-market-notice" role="status">{marketNotice}</p> : null}
+        {!markets.length && !diagnostics && !shopping ? (
           <div className="ah-empty ah-empty--wide">
             <strong>No auction data yet.</strong>
             <p>Prices appear after a player with Guildweaver opens the Auction House in the game and syncs.</p>
           </div>
         ) : null}
-        {markets.length && !diagnostics && (!publicData || marketKey) ? (
+        {markets.length > 0 && !diagnostics && !shopping && (!publicData || marketKey) ? (
           <>
             <AuctionBrowse state={state} server={server} active inputRef={inputRef} favorites={favoriteSet} favoriteRows={favoriteRows}
-              favoritesStatus={favoriteData.status} onFavoritesChange={reloadFavorites} onInspect={onInspect} />
+              favoritesStatus={favoriteData.status} onFavoritesChange={reloadFavorites} onInspect={onInspect}
+              onAddToList={!publicData ? (itemId) => changeView('shopping', { add: String(itemId) }) : undefined} />
           </>
         ) : null}
+        {shopping ? <ShoppingLists key={marketKey} market={market} listId={state.list} addItemId={state.add} onSelect={(list, options) => goAuction({ ...state, list }, server, options)} onClearItem={() => goAuction({ ...state, add: '' }, server, { replace: true })} onInspect={onInspect} /> : null}
         {diagnostics ? <div className="ah-pane ah-pane--single"><section className="ah-pane__right"><MarketDiagnostics /></section></div> : null}
       </div>
       {!publicData || marketKey ? <InspectorLayer inspectors={inspectors} marketKey={marketKey} marketName={market?.name || ''} favorites={favoriteSet} onFavoritesChange={reloadFavorites} /> : null}

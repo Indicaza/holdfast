@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
+import { Icon } from '../Player/ui.jsx'
 import { usePublicData } from '../Api/publicData.js'
 import { AuctionItem, FavoriteStar } from './AuctionParts.jsx'
 import { goAuction } from './auctionNavigation.js'
@@ -12,8 +13,8 @@ import { marketWrite, useMarketApi, useMarketResource, useSuggestions } from './
 // list on the left, the results list (Price, Name, Available) on the right.
 
 const COLUMNS = [
-  { id: 'price', label: 'Price', numeric: true, firstDir: 'asc' },
   { id: 'name', label: 'Name', firstDir: 'asc' },
+  { id: 'price', label: 'Price', numeric: true, firstDir: 'asc' },
   { id: 'level', label: 'Req. Lvl', numeric: true, firstDir: 'desc', detail: true },
   { id: 'quantity', label: 'Available', numeric: true, firstDir: 'desc' },
 ]
@@ -76,11 +77,11 @@ function NameField({ value, onChange, inputRef, marketKey, onPick, onSubmit }) {
     onPick(entry)
   }
   return (
-    <div className="ah-search__box">
-      <span className="ah-search__icon" aria-hidden="true" />
-      <input ref={inputRef} type="search" value={value} placeholder="Search" autoComplete="off" maxLength={100}
-        aria-label="Name" aria-autocomplete="list" aria-expanded={open && options.length > 0} aria-controls="ah-suggest" role="combobox"
-        aria-activedescendant={active >= 0 ? `ah-opt-${active}` : undefined}
+    <div className="ah-search__box gw-recessed">
+      <Icon name="search" size={17} />
+      <input ref={inputRef} type="search" value={value} placeholder="Search item name or ID" autoComplete="off" maxLength={100}
+        aria-label="Name" aria-autocomplete="list" aria-expanded={open && options.length > 0} aria-controls={open && options.length ? 'ah-suggest' : undefined} role="combobox"
+        aria-activedescendant={open && options[active] ? `ah-opt-${active}` : undefined}
         onChange={(event) => { clearTimeout(blurTimer.current); onChange(event.target.value); setOpen(true); setActive(-1) }}
         onFocus={() => { clearTimeout(blurTimer.current); setOpen(true) }}
         onBlur={() => { clearTimeout(blurTimer.current); blurTimer.current = setTimeout(() => setOpen(false), 150) }}
@@ -96,9 +97,9 @@ function NameField({ value, onChange, inputRef, marketKey, onPick, onSubmit }) {
           }
         }} />
       {value ? <button type="button" className="ah-search__clear" aria-label="Clear search text" title="Clear"
-        onMouseDown={(event) => event.preventDefault()} onClick={() => { onChange(''); inputRef.current?.focus() }} /> : null}
+        onMouseDown={(event) => event.preventDefault()} onClick={() => { onChange(''); inputRef.current?.focus() }}><Icon name="close" size={15} /></button> : null}
       {open && options.length ? (
-        <ul id="ah-suggest" className="ah-suggest" role="listbox" aria-label={showRecent ? 'Recent searches' : 'Suggestions'}>
+        <ul id="ah-suggest" className="ah-suggest gw-glass" role="listbox" aria-label={showRecent ? 'Recent searches' : 'Suggestions'}>
           {showRecent ? <li className="ah-suggest__head" aria-hidden="true">Recent</li> : null}
           {options.map((entry, index) => (
             <li key={entry.recent ? `r:${entry.name}` : entry.itemId} id={`ah-opt-${index}`} role="option" aria-selected={index === active}
@@ -120,21 +121,16 @@ function NameField({ value, onChange, inputRef, marketKey, onPick, onSubmit }) {
   )
 }
 
-// The Filter dropdown (WowStyle1FilterDropdown): Level Range, then a
-// checkbox per rarity, as in the game. A rarity applies when it is ticked;
-// a level range on Enter or Search. The red X on the button clears them.
-// The game's "Uncollected Only" and "Usable Only" are left out: the website
-// cannot tell what a character has collected or can use.
 function FilterMenu({ state, server, levels, setLevels }) {
   const [open, setOpen] = useState(false)
   const ref = useRef(null)
   useEffect(() => {
     if (!open) return undefined
     const close = (event) => { if (!ref.current?.contains(event.target)) setOpen(false) }
-    const escape = (event) => { if (event.key === 'Escape') { event.preventDefault(); setOpen(false) } }
+    const escape = (event) => { if (event.key === 'Escape' && !event.defaultPrevented) { event.preventDefault(); setOpen(false); if (ref.current?.contains(event.target)) ref.current.querySelector('button')?.focus() } }
     document.addEventListener('pointerdown', close)
-    document.addEventListener('keydown', escape)
-    return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', escape) }
+    document.addEventListener('keydown', escape, true)
+    return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', escape, true) }
   }, [open])
   // Ticks show at once; the results follow.
   const [checked, setChecked] = useState(() => rarityList(state.rarity))
@@ -142,19 +138,19 @@ function FilterMenu({ state, server, levels, setLevels }) {
   const active = Boolean(state.rarity || state.minLevel || state.maxLevel || levels.minLevel || levels.maxLevel)
   const apply = (patch) => goAuction({ ...state, ...levels, ...patch, page: 1, sel: '' }, server)
   const level = (name) => (
-    <input aria-label={name === 'minLevel' ? 'Minimum level' : 'Maximum level'} inputMode="numeric" value={levels[name]} maxLength={3}
+    <input className="gw-recessed" aria-label={name === 'minLevel' ? 'Minimum level' : 'Maximum level'} inputMode="numeric" value={levels[name]} maxLength={3}
       onChange={(event) => setLevels({ ...levels, [name]: event.target.value.replace(/\D/g, '') })}
       onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); apply({}) } }} />
   )
   return (
     <div className="ah-filter" ref={ref}>
-      <button type="button" className="ah-filter__button" aria-expanded={open} aria-haspopup="true" onClick={() => setOpen((value) => !value)}>Filter</button>
+      <button type="button" className="ah-button gw-tactile" aria-expanded={open} aria-controls={open ? "ah-filters" : undefined} onClick={() => setOpen((value) => !value)}>Filter{active ? <span className="ah-filter-dot" aria-hidden="true" /> : null}</button>
       {active ? (
-        <button type="button" className="ah-filter__clear" aria-label="Clear filters" title="Clear filters"
-          onClick={() => { setLevels({ minLevel: '', maxLevel: '' }); goAuction({ ...state, minLevel: '', maxLevel: '', rarity: '', page: 1, sel: '' }, server) }} />
+        <button type="button" className="ah-button gw-tactile" aria-label="Clear filters" title="Clear filters"
+          onClick={() => { setLevels({ minLevel: '', maxLevel: '' }); goAuction({ ...state, minLevel: '', maxLevel: '', rarity: '', page: 1, sel: '' }, server) }}><Icon name="close" size={16} /></button>
       ) : null}
       {open ? (
-        <div className="ah-filter__menu" role="group" aria-label="Filters">
+        <div className="ah-filter__menu gw-glass" id="ah-filters" role="group" aria-label="Filters">
           <div className="ah-filter__title" id="ah-filter-level">Level Range</div>
           <div className="ah-filter__levels" role="group" aria-labelledby="ah-filter-level">
             {level('minLevel')}<span aria-hidden="true">-</span>{level('maxLevel')}
@@ -165,7 +161,7 @@ function FilterMenu({ state, server, levels, setLevels }) {
               const on = checked.includes(rarity.id)
               return (
                 <label key={rarity.id} className={`ah-check ah-check--q${rarity.id}`}>
-                  <input type="checkbox" checked={on}
+                  <input type="checkbox" className="gw-checkbox" checked={on}
                     onChange={() => {
                       const next = on ? checked.filter((id) => id !== rarity.id) : [...checked, rarity.id]
                       setChecked(next)
@@ -176,6 +172,7 @@ function FilterMenu({ state, server, levels, setLevels }) {
               )
             })}
           </div>
+          <button type="button" className="ah-button gw-tactile" onClick={() => { apply({}); setOpen(false); ref.current?.querySelector('button')?.focus() }}>Apply filters</button>
         </div>
       ) : null}
     </div>
@@ -198,15 +195,14 @@ function SearchBar({ state, server, inputRef, onPick, home, picked, onFavorites,
   const search = (q = value) => goAuction({ ...state, ...levels, q: q.trim(), category: picked[0] || '', sub: picked[1] || '', slot: picked[2] || '', page: 1, sel: '' }, server)
   return (
     <form className="ah-search" role="search" aria-label="Search the auction house" onSubmit={(event) => { event.preventDefault(); search() }}>
-      {!publicData ? <button type="button" className={`ah-fav-button${home ? ' is-on' : ''}${hasFavorites ? '' : ' is-empty'}`} title="Favorites" aria-label="Show favorites" aria-pressed={home}
+      {!publicData ? <button type="button" className="ah-button ah-fav-button gw-tactile" title="Favorites" aria-label="Show favorites" aria-pressed={home}
         onClick={() => { setValue(''); onFavorites(); goAuction({ market: state.market, tab: 'browse' }, server) }}>
-        <img src="/auction-art/favorite.webp" alt="" width="40" height="36" />
+        <span aria-hidden="true">{hasFavorites ? '★' : '☆'}</span><span>Favorites</span>
       </button> : null}
       <NameField value={value} onChange={setValue} inputRef={inputRef} marketKey={state.market} onSubmit={search}
         onPick={(entry) => { setValue(entry.name); onPick(entry) }} />
-      <span className="ah-spacer" />
+      <button type="submit" className="ah-button ah-button--search gw-tactile">Search</button>
       <FilterMenu state={state} server={server} levels={levels} setLevels={setLevels} />
-      <button type="submit" className="ah-button ah-button--search">Search</button>
     </form>
   )
 }
@@ -217,6 +213,7 @@ function SearchBar({ state, server, inputRef, onPick, home, picked, onFavorites,
 // choosing one with subcategories only opens it, and Search shows all of
 // it (opening a branch never replaces the results).
 const CategoryList = memo(function CategoryList({ categories, picked, onPick }) {
+  const [mobileOpen, setMobileOpen] = useState(false)
   const render = (nodes, parent, depth) => nodes.map((node) => {
     const keys = [...parent, node.key]
     const path = keys.join('/')
@@ -226,8 +223,9 @@ const CategoryList = memo(function CategoryList({ categories, picked, onPick }) 
     const expanded = onPath && children.length > 0
     return (
       <li key={path} role="treeitem" aria-selected={exact} aria-expanded={children.length ? expanded : undefined}>
-        <button type="button" className={`ah-cat ah-cat--depth-${Math.min(depth, 2)}${onPath ? ' is-selected' : ''}`}
-          aria-expanded={children.length ? expanded : undefined} onClick={() => onPick(keys, !children.length)}>
+        <button type="button" className={`ah-cat gw-tactile${onPath ? ' is-selected' : ''}`}
+          aria-expanded={children.length ? expanded : undefined} onClick={() => onPick(keys, !children.length)} aria-current={exact ? 'true' : undefined} style={{ '--ah-category-depth': depth }}>
+          {children.length ? <Icon className={expanded ? 'ah-cat-chevron is-open' : 'ah-cat-chevron'} name="chevron" size={14} /> : <span className="ah-cat-leaf" aria-hidden="true" />}
           <span className="ah-cat__label">{node.label}</span>
         </button>
         {expanded ? <ul role="group">{render(children, keys, depth + 1)}</ul> : null}
@@ -235,8 +233,10 @@ const CategoryList = memo(function CategoryList({ categories, picked, onPick }) 
     )
   })
   return (
-    <nav className="ah-cats" aria-label="Categories">
-      <ul role="tree" aria-label="Item categories">{render(categories, [], 0)}</ul>
+    <nav className="ah-cats gw-glass" aria-label="Categories">
+      <h3>Categories</h3>
+      <button type="button" className="ah-cats-toggle ah-button gw-tactile" aria-expanded={mobileOpen} aria-controls="ah-categories" onClick={() => setMobileOpen((value) => !value)}>Categories <Icon name="chevron" size={15} /></button>
+      <ul id="ah-categories" className={mobileOpen ? 'is-open' : undefined} role="tree" aria-label="Item categories">{render(categories, [], 0)}</ul>
     </nav>
   )
 })
@@ -267,7 +267,7 @@ function NothingListed({ state, data, onInspect }) {
       {known.length ? (
         <ul className="ah-known">{known.map((row) => (
           <li key={row.item.itemId}>
-            <button type="button" className="ah-band-button" onClick={() => onInspect(row)}><AuctionItem item={row.item} size={22} /></button>
+            <button type="button" className="ah-button gw-tactile" onClick={() => onInspect(row)}><AuctionItem item={row.item} size={22} /></button>
             <ListingState listing={row.listing} observedAt={row.observedAt} note={row.listingNote} ageSeconds={row.ageSeconds} />
           </li>
         ))}</ul>
@@ -277,7 +277,7 @@ function NothingListed({ state, data, onInspect }) {
   )
 }
 
-export default function AuctionBrowse({ state, server, active, inputRef, favorites, favoriteRows, favoritesStatus, onFavoritesChange, onInspect }) {
+export default function AuctionBrowse({ state, server, active, inputRef, favorites, favoriteRows, favoritesStatus, onFavoritesChange, onInspect, onAddToList }) {
   const publicData = usePublicData()
   const api = useMarketApi()
   const home = !publicData && isHome(state)
@@ -326,7 +326,8 @@ export default function AuctionBrowse({ state, server, active, inputRef, favorit
     if (!active) return undefined
     function onKey(event) {
       if ((event.key === '/' && !typing(event)) || (event.altKey && event.key.toLowerCase() === 'k')) { event.preventDefault(); inputRef.current?.focus(); return }
-      if (typing(event) || event.metaKey || event.ctrlKey || event.altKey) return
+      if (event.defaultPrevented || typing(event) || event.metaKey || event.ctrlKey || event.altKey) return
+      if (event.key === 'Enter' && event.target.closest?.('button, a')) return
       const index = rows.findIndex((row) => rowId(row) === sel)
       const move = (delta) => {
         const next = Math.max(0, Math.min(rows.length - 1, (index < 0 ? (delta > 0 ? -1 : rows.length) : index) + delta))
@@ -359,13 +360,13 @@ export default function AuctionBrowse({ state, server, active, inputRef, favorit
         onInspect({ itemId: entry.itemId, itemKey: '', name: entry.name, qualityId: entry.qualityId })
       }} />
       <CategoryList categories={data?.categories || []} picked={picked} onPick={pick} />
-      <section className="ah-list" aria-label="Results" aria-busy={status === 'loading' || status === 'refreshing'}>
+      <section className="ah-list gw-glass" aria-label="Results" aria-busy={status === 'loading' || status === 'refreshing'}>
         <div className="ah-list__context">
           {home ? 'Favorites' : state.q ? <>Results for “{state.q}”{where ? <small>in {where}</small> : null}</> : where || 'Results'}
         </div>
         {status === 'loading' ? <div className="ah-loading" aria-label="Searching">Searching</div> : null}
-        {status === 'error' || status === 'missing' ? <div className="ah-empty">The auction house could not be searched. <button type="button" className="ah-button" onClick={search.reload}>Retry</button></div> : null}
-        {home && status !== 'loading' && !rows.length ? (
+        {status === 'error' || status === 'missing' ? <div className="ah-empty">{home ? 'Favorites could not be loaded.' : 'The auction house could not be searched.'} <button type="button" className="ah-button gw-tactile" onClick={home ? onFavoritesChange : search.reload}>Retry</button></div> : null}
+        {home && status === 'ready' && !rows.length ? (
           <div className="ah-empty">No favorites yet.<p>Search for an item or pick a category, then click the star to keep an item here with its price on this auction house.</p></div>
         ) : null}
         {!home && data && !rows.length && status !== 'loading' ? (state.q ? <NothingListed state={state} data={data} onInspect={inspect} />
@@ -381,7 +382,7 @@ export default function AuctionBrowse({ state, server, active, inputRef, favorit
                       <th key={column.id} scope="col" className={`ah-col-${column.detail ? 'detail' : column.id}`} aria-sort={sorted ? (state.dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
                         {home ? <span className={`ah-head${column.numeric ? ' ah-head--num' : ''}`}>{column.label}</span> : (
                           <button type="button" className={`ah-head${column.numeric ? ' ah-head--num' : ''}`} onClick={() => goAuction({ ...state, ...nextSort(state, column), page: 1, sel: '' }, server)}>
-                            {column.label}{sorted ? <span className={`ah-head__arrow${state.dir === 'desc' ? ' ah-head__arrow--desc' : ''}`} aria-hidden="true" /> : null}
+                            {column.label}{sorted ? <span className="ah-head__arrow" aria-hidden="true">{state.dir === 'desc' ? '↓' : '↑'}</span> : null}
                           </button>
                         )}
                       </th>
@@ -412,28 +413,23 @@ export default function AuctionBrowse({ state, server, active, inputRef, favorit
             <span aria-live="polite">{rows.length ? `${from}–${to} of ${total.toLocaleString('en-US')}` : 'No results on this page'}{data?.pageLimit && state.page === data.pageLimit && total > pages * pageSize ? ' · Narrow your search for more results' : ''}</span>
             <span className="ah-spacer" />
             <nav className="ah-pager" aria-label="Pages">
-              <button type="button" className="ah-button" style={{ minWidth: 0 }} disabled={state.page <= 1} onClick={() => goAuction({ ...state, page: state.page - 1, sel: '' }, server)} aria-label="Previous page">◀</button>
+              <button type="button" className="ah-button gw-tactile" disabled={state.page <= 1} onClick={() => goAuction({ ...state, page: state.page - 1, sel: '' }, server)} aria-label="Previous page"><Icon name="back" size={15} /></button>
               <span>{state.page} / {pages}</span>
-              <button type="button" className="ah-button" style={{ minWidth: 0 }} disabled={state.page >= pages} onClick={() => goAuction({ ...state, page: state.page + 1, sel: '' }, server)} aria-label="Next page">▶</button>
+              <button type="button" className="ah-button gw-tactile" disabled={state.page >= pages} onClick={() => goAuction({ ...state, page: state.page + 1, sel: '' }, server)} aria-label="Next page"><Icon name="back" size={15} className="ah-forward" /></button>
             </nav>
           </footer>
         ) : null}
-        <div className="ah-selection" aria-label="Selected item">
-          {selected ? (
-            <>
-              <AuctionItem item={rowItem(selected)} variantName={rowVariant(selected)} isVariant={Boolean(selected.variant)} size={22} />
+        {selected ? (
+          <div className="ah-selection" aria-label="Selected item">
+              <strong>{rowVariant(selected) || rowItem(selected).name}</strong>
               {selected.listing === 'listed' ? (
-                <>
-                  <span>Buyout <Coins value={selected.minUnitBuyout} /> each</span>
-                  <span><strong>{selected.quantity.toLocaleString('en-US')}</strong> available</span>
-                  <Freshness price={selected} />
-                </>
+                <Freshness price={selected} />
               ) : <ListingState listing={selected.listing} observedAt={selected.observedAt} note={selected.listingNote} ageSeconds={selected.ageSeconds} />}
               <span className="ah-spacer" />
-              <button type="button" className="ah-button" onClick={() => inspect(selected)} title="Open (Enter or double-click)">Open</button>
-            </>
-          ) : <span>{publicData ? 'Open an item by name to check its prices and history. Prices are observed asking prices.' : 'Click an item to select it, double-click to open it. Buying happens in the game.'}</span>}
-        </div>
+              {onAddToList ? <button type="button" className="ah-button gw-tactile" onClick={() => onAddToList(selected.item.itemId)}>Add to list</button> : null}
+              <button type="button" className="ah-button gw-tactile" onClick={() => inspect(selected)} title="Open (Enter or double-click)">Open</button>
+          </div>
+        ) : null}
       </section>
     </div>
   )

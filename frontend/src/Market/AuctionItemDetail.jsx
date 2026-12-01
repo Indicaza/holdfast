@@ -39,7 +39,7 @@ export function ItemPrices({ market, marketName, onOpenVariant, limit = 0 }) {
           <span>Versions here</span>
           <ul>{data.variants.map((entry) => (
             <li key={entry.itemKey}>
-              <button type="button" className={entry.itemKey === focusKey ? 'is-active' : ''}
+              <button type="button" className="ah-button gw-tactile" aria-pressed={entry.itemKey === focusKey}
                 onClick={() => onOpenVariant?.({ itemId: item.itemId, itemKey: entry.itemKey === `i:${item.itemId}` ? '' : entry.itemKey, name: entry.variantName || item.name, qualityId: item.qualityId })}>
                 {entry.label}<small>{entry.quantity.toLocaleString('en-US')} listed</small>
               </button>

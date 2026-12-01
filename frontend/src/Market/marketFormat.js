@@ -1,11 +1,8 @@
 // Formatting, URL state and chart math for the Auction House. Pure: tested
 // without a browser.
 
-// The Auction House is one screen, Browse; Diagnostics is for administrators.
-// Links to tabs that no longer exist (Sell, Shopping, older names) land on
-// Browse; a history link opens the item's window on History.
-const TABS = Object.freeze(['browse', 'diagnostics'])
-const TAB_ALIASES = { buy: 'browse', sell: 'browse', appraiser: 'browse', shopping: 'browse', lists: 'browse', favorites: 'browse' }
+const TABS = Object.freeze(['browse', 'shopping', 'diagnostics'])
+const TAB_ALIASES = { buy: 'browse', sell: 'browse', appraiser: 'browse', lists: 'shopping', favorites: 'browse' }
 const LINK_TABS = Object.freeze(['history'])
 
 // An empty sort lets the server choose: relevance for a search, name for
@@ -35,7 +32,7 @@ export function rarityList(value) {
   return value ? value.split(',') : [...ALL_RARITIES]
 }
 
-const STATE_KEYS = ['tab', 'market', 'q', 'category', 'sub', 'slot', 'rarity', 'minLevel', 'maxLevel', 'listed', 'below', 'sort', 'dir', 'page', 'sel', 'item', 'key', 'range', 'stack']
+const STATE_KEYS = ['tab', 'market', 'q', 'category', 'sub', 'slot', 'rarity', 'minLevel', 'maxLevel', 'listed', 'below', 'sort', 'dir', 'page', 'sel', 'list', 'add', 'item', 'key', 'range', 'stack']
 const DEFAULTS = { tab: 'browse', sort: '', dir: 'asc', page: 1, range: '7d', below: false, listed: false, stack: false }
 
 function level(value) {
@@ -50,6 +47,8 @@ export function readAuctionState(queryString = '') {
   state.sort = SORTS.includes(state.sort) ? state.sort : ''
   state.dir = state.dir === 'desc' ? 'desc' : 'asc'
   state.page = Math.max(1, Math.trunc(Number(state.page)) || 1)
+  state.list = /^\d{1,12}$/.test(state.list) ? state.list : ''
+  state.add = /^\d{1,9}$/.test(state.add) ? state.add : ''
   state.item = /^\d+$/.test(state.item) ? Number(state.item) : null
   state.key = /^i:\d+(:[sb][\d.-]+)*$/.test(state.key) ? state.key : ''
   state.range = RANGES.some((range) => range.id === state.range) ? state.range : '7d'

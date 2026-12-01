@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-import { Change, Coins, Freshness } from './MarketComponents.jsx'
+import { Change, Coins } from './MarketComponents.jsx'
 import { costToBuy } from './marketBrowse.js'
 import { formatAge, SOURCE_LABELS } from './marketFormat.js'
 
@@ -44,7 +44,7 @@ export function PriceList({ ladder, points = [], limit = 0 }) {
       </table>
       <form className="ah-buycost" onSubmit={(event) => event.preventDefault()}>
         <label>Cost to buy
-          <input type="number" min="1" max={total} inputMode="numeric" value={want} placeholder="quantity" aria-label="Quantity to buy"
+          <input className="gw-recessed" type="number" min="1" max={total} inputMode="numeric" value={want} placeholder="quantity" aria-label="Quantity to buy"
             onChange={(event) => setWant(event.target.value.replace(/\D/g, '').slice(0, 9))} />
         </label>
         <span>of {total.toLocaleString('en-US')} listed</span>
@@ -78,7 +78,6 @@ export function ItemSummary({ summary, metrics, publicData = false }) {
         {summary.referenceDays >= 3 ? <small>{summary.referenceDays} days observed</small> : <small>not enough data</small>}</div> : <div><dt>7-day median</dt><dd>{median === null ? <span className="ah-faint" title={metrics?.median7d?.reason}>not enough data</span> : <Coins value={median} />}</dd>
         {median !== null ? <small>{metrics.median7d.samples} hours observed</small> : null}</div>}
       <div><dt>24 hours</dt><dd><Change pct={metrics?.change24h?.pct ?? summary.change24hPct} /></dd>{metrics?.change24h?.reason ? <small title={metrics.change24h.reason}>no comparison yet</small> : null}</div>
-      <div><dt>Seen</dt><dd><Freshness price={summary} /></dd></div>
     </dl>
   )
 }
