@@ -53,8 +53,8 @@ describe('character-aware discovery', () => {
     const deadmines = card('The Deadmines')
     // 2 wishlist items list Deadmines as a source; Corsair's Overshirt
     // matches by its reference item id.
-    await waitFor(() => expect(deadmines.textContent).toContain('3 wishlist items'))
-    await waitFor(() => expect(deadmines.textContent).toMatch(/\d+ drops a Rogue can use/))
+    await waitFor(() => expect(deadmines.textContent).toContain('3 wishlist drops'))
+    await waitFor(() => expect(deadmines.textContent).toMatch(/\d+ usable/))
     await waitFor(() => expect(deadmines.textContent).toContain('Run 2×'))
     expect(deadmines.textContent).toContain('best 28:20')
     expect(card('Wailing Caverns').textContent).toContain('Not run yet')
@@ -69,7 +69,7 @@ describe('character-aware discovery', () => {
     await waitFor(() => expect(window.location.search).toContain('rec=1'))
     const links = screen.getAllByRole('link').map((link) => link.getAttribute('aria-label'))
     expect(links).toEqual([expect.stringMatching(/^The Deadmines.*recommended$/), expect.stringMatching(/^Wailing Caverns.*recommended$/)])
-    const why = within(card('The Deadmines')).getByText(/^Why:/).textContent
+    const why = within(card('The Deadmines')).getByText('Recommended').getAttribute('title')
     expect(why).toContain('Levels 17–26 suits Rook (level 20)')
     expect(why).toContain('3 wishlist items drop here')
     expect(why).toMatch(/\d+ drops a Rogue can use/)
@@ -85,14 +85,14 @@ describe('character-aware discovery', () => {
     await waitFor(() => expect(window.location.search).toContain('character=char-2'))
     fireEvent.click(await screen.findByRole('checkbox', { name: /Recommended for Brick/ }))
     await waitFor(() => expect(screen.getAllByRole('link').map((link) => link.getAttribute('aria-label'))).toEqual([expect.stringMatching(/^Molten Core/)]))
-    expect(card('Molten Core').textContent).toContain('Level 60 suits Brick')
+    expect(within(card('Molten Core')).getByText('Recommended').getAttribute('title')).toContain('Level 60 suits Brick')
   })
 
   test('without reference fields (sprint-1 backend) the cards still work', async () => {
     api({ list: FIXTURE_DUNGEON_LIST_SPRINT1, wishlists: { 'char-1': FIXTURE_WISHLIST } })
     renderWithSession(<Page />)
     await screen.findByRole('link', { name: /^The Deadmines/ })
-    await waitFor(() => expect(card('The Deadmines').textContent).toContain('2 wishlist items'))
+    await waitFor(() => expect(card('The Deadmines').textContent).toContain('2 wishlist drops'))
     expect(card('The Deadmines').textContent).not.toContain('reference')
   })
 

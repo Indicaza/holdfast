@@ -206,12 +206,12 @@ export default function DungeonDetailModal({
         </div>
         <nav className="gw-seg gw-atlas-tabs gw-jw-tabs" aria-label={`${name} sections`}>
           {sections.map(([id, label]) => (
-            <button key={id} type="button" aria-current={section === id ? 'page' : undefined} onClick={() => onNavigate({ section: id, boss, allLoot: id === 'journal' && allLoot })}>{label}</button>
+            <button key={id} type="button" className="gw-tactile" aria-current={section === id ? 'page' : undefined} onClick={() => onNavigate({ section: id, boss, allLoot: id === 'journal' && allLoot })}>{label}</button>
           ))}
         </nav>
         <div className="gw-jw-head__actions">
           {characters.length > 1 && onCharacter ? (
-            <label className="gw-filter gw-atlas-modal__character">
+            <label className="gw-filter gw-recessed gw-atlas-modal__character">
               <span className="gw-sr-only">Character</span>
               <select value={character?.id || ''} onChange={(event) => onCharacter(event.target.value)} aria-label="Character">
                 {characters.map((option) => <option key={option.id} value={option.id}>{option.name}{option.level ? ` · ${option.level}` : ''}</option>)}
@@ -219,7 +219,7 @@ export default function DungeonDetailModal({
             </label>
           ) : character ? <span className="gw-atlas-modal__who">For {character.name}{character.level ? ` · ${character.level}` : ''}</span> : null}
           {showMapLink && atlas.entrance ? <a className="gw-atlas-maplink" href={worldMapHref({ ...merged, instanceId: gameInstanceId, atlas })}><Icon name="map" size={14} /> World map</a> : null}
-          {layout === 'dialog' ? <button type="button" className="gw-icon-btn gw-icon-btn--quiet" aria-label="Close" data-autofocus onClick={onClose}><Icon name="close" /></button> : null}
+          {layout === 'dialog' ? <button type="button" className="gw-icon-btn gw-tactile" aria-label="Close" data-autofocus onClick={onClose}><Icon name="close" /></button> : null}
         </div>
       </header>
 
