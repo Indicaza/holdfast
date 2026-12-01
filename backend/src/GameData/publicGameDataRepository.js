@@ -43,10 +43,10 @@ export function searchPublicItems({ gameBuild, locale, q = "", after = 0, limit 
   minLevel = null, maxLevel = null, profession = null, records = "all", sort = "id" }) {
   return withGuildDatabase((db) => {
     const where = catalogWhere({ gameBuild, locale, q, quality, category, slot, minLevel, maxLevel, profession, records });
-    const from = catalogOrder(db, { sort, after, gameBuild, locale });
+    const from = catalogOrder(db, { sort, q, after, gameBuild, locale });
     const rows = db.prepare(`SELECT p.*, m.item_class_id AS class_id, m.item_subclass_id AS subclass_id, m.inventory_type
-      FROM ${CATALOG_FROM} WHERE ${where.sql} AND ${from.sql} ORDER BY ${from.order} LIMIT ?`)
-      .all(...where.params, ...from.params, limit + 1);
+      FROM ${CATALOG_FROM} WHERE ${where.sql} AND ${from.sql} ORDER BY ${from.order.sql} LIMIT ?`)
+      .all(...where.params, ...from.params, ...from.order.params, limit + 1);
     const { total } = db.prepare(`SELECT COUNT(*) AS total FROM ${CATALOG_FROM} WHERE ${where.sql}`).get(...where.params);
     return { schemaVersion: 1, gameBuild, locale, total,
       items: rows.slice(0, limit).map((row) => ({ ...itemFromRow(row), category: categoryLabels(row) })),

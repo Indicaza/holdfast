@@ -411,6 +411,26 @@ test('catalog browsing uses Auction House categories and never guesses missing f
     assert.deepEqual(seen, expected, sort);
   }
 
+  // Browsing lists unclassified items last, across pages, and hides none. A
+  // search keeps its plain order.
+  const every = await find('records=resolved&sort=name');
+  for (const sort of ['name', 'quality']) {
+    const seen = [];
+    let after = 0;
+    do {
+      const page = await find(`records=resolved&sort=${sort}&limit=1&after=${after}`);
+      seen.push(...page.items);
+      after = page.nextAfter;
+    } while (after);
+    const classified = seen.map((item) => item.category.length > 0);
+    assert.equal(new Set(seen.map((item) => item.itemId)).size, every.total, sort);
+    assert.equal(seen.length, every.total, sort);
+    assert.equal(classified.lastIndexOf(true) + 1, classified.indexOf(false), sort);
+  }
+  assert.deepEqual(await ids('records=resolved&sort=name&q=o'), (await find('records=resolved&sort=name&q=o')).items
+    .sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase())).map((item) => item.itemId));
+  assert.equal((await ids('records=resolved&sort=name&q=broken'))[0], 304);
+
   const response = await request(`/api/game-data/v1/facets?${scope}`);
   assert.equal(response.status, 200);
   assert.match(response.headers.get('cache-control'), /^public/);

@@ -23,7 +23,9 @@ export const CATALOG_SLOTS = Object.freeze([
 // "Item 12345" is stored for an item whose name nobody has reported.
 const NAMED = "(p.name <> '' AND p.name <> 'Item ' || p.item_id)";
 const RESOLVED = `(${NAMED} AND p.icon_file_id IS NOT NULL)`;
-const ANY_CATEGORY = { node: { rules: CATEGORY_TREE.flatMap((root) => root.rules) } };
+const ANY_CATEGORY = categorySql({ node: { rules: CATEGORY_TREE.flatMap((root) => root.rules) } });
+// 1 for an item no category takes, or whose class is unknown; otherwise 0.
+const UNCLASSIFIED_ROW = { sql: `NOT COALESCE(${ANY_CATEGORY.sql}, 0)`, params: ANY_CATEGORY.params };
 
 // "armor/mail/chest", exactly as the tree's keys have it, or undefined.
 export function catalogCategory(value = "") {
@@ -61,8 +63,7 @@ export function catalogWhere({ gameBuild, locale, q, quality, category, slot, mi
     else add(RESOLVED);
   }
   if (category === UNCLASSIFIED) {
-    const any = categorySql(ANY_CATEGORY);
-    add(`NOT COALESCE(${any.sql}, 0)`, ...any.params);
+    add(UNCLASSIFIED_ROW.sql, ...UNCLASSIFIED_ROW.params);
   } else if (category) {
     const within = categorySql(resolveCategory(...category.split("/")));
     add(within.sql, ...within.params);
@@ -93,17 +94,22 @@ const SORT_KEYS = {
 };
 
 // The order, and the rows after item `after`, which need not match the
-// filters itself. An item this game version does not have starts over, except
-// by id, where its place is known anyway.
-export function catalogOrder(db, { sort, after, gameBuild, locale }) {
-  const keys = SORT_KEYS[sort];
-  const order = keys.join(", ");
+// filters itself. Browsing by name or rarity lists unclassified items last,
+// so they never crowd out the rest; a search ranks them like any other item.
+// An item this game version does not have starts over, except by id, where
+// its place is known anyway.
+export function catalogOrder(db, { sort, q, after, gameBuild, locale }) {
+  const unclassifiedLast = !q && sort !== "id" ? [UNCLASSIFIED_ROW.sql] : [];
+  const keyParams = unclassifiedLast.length ? UNCLASSIFIED_ROW.params : [];
+  const keys = [...unclassifiedLast, ...SORT_KEYS[sort]];
+  const order = { sql: keys.join(", "), params: keyParams };
   if (!after) return { order, sql: "1", params: [] };
   if (sort === "id") return { order, sql: "p.item_id > ?", params: [after] };
-  const anchor = db.prepare(`SELECT ${keys.map((key, index) => `${key} AS k${index}`).join(", ")} FROM public_game_items p
-    WHERE p.item_id = ? AND p.game_build = ? AND p.locale = ?`).get(after, gameBuild, locale);
+  const anchor = db.prepare(`SELECT ${keys.map((key, index) => `${key} AS k${index}`).join(", ")} FROM ${CATALOG_FROM}
+    WHERE p.item_id = ? AND p.game_build = ? AND p.locale = ?`).get(...keyParams, after, gameBuild, locale);
   if (!anchor) return { order, sql: "1", params: [] };
-  return { order, sql: `(${order}) > (${keys.map(() => "?").join(", ")})`, params: keys.map((_, index) => anchor[`k${index}`]) };
+  return { order, sql: `(${order.sql}) > (${keys.map(() => "?").join(", ")})`,
+    params: [...keyParams, ...keys.map((_, index) => anchor[`k${index}`])] };
 }
 
 // What a game version's catalog can be filtered by. Category and slot counts
