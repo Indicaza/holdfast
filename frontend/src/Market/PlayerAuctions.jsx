@@ -162,7 +162,7 @@ export default function PlayerAuctions({ server = '', queryString = '', characte
             {isAdmin ? <a className="ah-button gw-tactile" href={auctionHref({ ...state, tab: diagnostics ? 'browse' : 'diagnostics' }, server)}>{diagnostics ? 'Back to the Auction House' : 'Diagnostics'}</a> : null}
           </div>
           <div className="ah__band-side ah__band-side--end">
-            {markets.length ? <HousePicker choices={choices.groups} market={market} onChange={(next) => goAuction({ ...state, market: next, page: 1, sel: '' }, server)} /> : null}
+            {markets.length ? <HousePicker choices={choices.groups} market={market} onChange={(next) => goAuction({ ...readAuctionState(window.location.search), market: next, page: 1, sel: '' }, server)} /> : null}
             <HouseFreshness market={market} />
           </div>
         </header>

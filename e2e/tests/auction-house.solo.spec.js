@@ -19,6 +19,13 @@ const inspector = (page, name) => page.getByRole('dialog', { name: `${name} insp
 const tree = (page) => page.getByRole('navigation', { name: 'Categories' })
 const categoryButton = (page, label) => tree(page).getByRole('button', { name: new RegExp(`^${label}\\s*\\d*$`) })
 
+test.beforeEach(async ({ context }, testInfo) => {
+  const clientIp = `2001:db8:395::${testInfo.line.toString(16)}`
+  await context.route('**/api/bridge/pairing/**', (route) => route.continue({
+    headers: { ...route.request().headers(), 'x-forwarded-for': clientIp },
+  }))
+})
+
 async function search(page, text) {
   await nameBox(page).fill(text)
   await page.getByRole('button', { name: 'Search', exact: true }).click()
