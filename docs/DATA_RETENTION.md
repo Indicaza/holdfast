@@ -89,7 +89,7 @@ Every 60 s (first run 45 s after start) a worker thread samples: filesystem free
 | WAL file | > 1 GiB / < 512 MiB | > 3 GiB / < 1.5 GiB |
 | archive backlog | > 1 GiB / < 768 MiB | > 2 GiB / < 1.5 GiB, **only while required replicas are away** |
 
-A worse signal moves the state up at once. A state is relaxed one level at a time, only after every signal has been past its exit threshold continuously for the cooldown (`ARCHIVE_CONTROLLER_COOLDOWN_SECONDS`, default 30 min) and the state has been held that long. While restricted, the runway uses the ingestion rate seen while normal. Missing metrics never relax the state. Above 256 MiB of WAL a `PASSIVE` checkpoint is requested from the worker (never `TRUNCATE` or `RESTART`), at most every 5 minutes. Other thresholds: `ARCHIVE_CONTROLLER_CONFIG` (JSON).
+A worse signal moves the state up at once. A state is relaxed one level at a time, only after every signal has been past its exit threshold continuously for the cooldown (`ARCHIVE_CONTROLLER_COOLDOWN_SECONDS`, default 30 min) and the state has been held that long. While restricted, the runway uses the ingestion rate seen while normal. Missing metrics never relax the state, and after 15 minutes without a usable sample ingestion pauses (`metrics_unavailable`). If the controller itself stops, the gate closes once its last decision is 15 minutes old (`controller_stale`) and follows the next decision. Above 256 MiB of WAL a `PASSIVE` checkpoint is requested from the worker (never `TRUNCATE` or `RESTART`), at most every 5 minutes. Other thresholds: `ARCHIVE_CONTROLLER_CONFIG` (JSON).
 
 | State | Blizzard polling | Addon scans |
 |---|---|---|

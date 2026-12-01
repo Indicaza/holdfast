@@ -386,6 +386,19 @@ function summaryRefresher(db, marketKey, now) {
 
 // Ingestion -------------------------------------------------------------------------
 
+// `resume`: the caller knows an earlier run began this observation but did
+// not finish it (a restart, a locked database). While it is still the
+// latest of its scope and the contents are the same, it is "recorded"
+// again with only the items not stored yet, so nothing is logged twice.
+function unfinishedSnapshotInDatabase(db, { marketKey, sourceType, scopeKey, snapshotId, rows }) {
+  const latest = db.prepare(`SELECT id, content_hash, observed_at FROM market_snapshots
+    WHERE market_key = ? AND source_type = ? AND scope_key = ? ORDER BY confirmed_at DESC, id DESC LIMIT 1`).get(marketKey, sourceType, scopeKey);
+  if (!latest || latest.id !== snapshotId || latest.content_hash !== snapshotHash(rows)) return null;
+  const stored = new Set(db.prepare("SELECT item_key FROM market_observations WHERE snapshot_id = ?").all(latest.id).map((row) => row.item_key));
+  return { status: "recorded", resumed: true, snapshotId: latest.id, scopeKey, observedAt: latest.observed_at,
+    items: rows.filter((item) => !stored.has(item.itemKey)) };
+}
+
 // Starts a snapshot. Decides what the observation is:
 //   duplicate   the same observation again (a retry): nothing changes
 //   too_old     older than MAX_OBSERVATION_AGE_SECONDS: refused
@@ -398,7 +411,7 @@ function summaryRefresher(db, marketKey, now) {
 // previous complete view listed become none listed. A failed or partial
 // answer never gets here empty.
 export function beginMarketSnapshotInDatabase(db, { market, sourceType, sourceId, coverage, scope = "", observedAt, contributor = "", items,
-  group = "", part = 1, parts = 1, allowEmpty = false, now = nowSeconds() }) {
+  group = "", part = 1, parts = 1, allowEmpty = false, resume = false, now = nowSeconds() }) {
   if (!SOURCE_TYPES.includes(sourceType) || !COVERAGES.includes(coverage)) return { status: "invalid" };
   let at = positiveInteger(observedAt);
   if (!at || at > now + 300) return { status: "invalid" };
@@ -407,8 +420,12 @@ export function beginMarketSnapshotInDatabase(db, { market, sourceType, sourceId
   if (!rows.length && !(allowEmpty === true && coverage === "full" && parts === 1)) return { status: "empty" };
   const source = text(sourceId, 120);
   const scopeKey = snapshotScope({ coverage, scope, items: rows });
-  if (db.prepare("SELECT 1 FROM market_snapshot_checks WHERE market_key = ? AND source_type = ? AND source_id = ?").get(market.marketKey, sourceType, source)) {
-    return { status: "duplicate" };
+  const checked = db.prepare("SELECT outcome, snapshot_id FROM market_snapshot_checks WHERE market_key = ? AND source_type = ? AND source_id = ?")
+    .get(market.marketKey, sourceType, source);
+  if (checked) {
+    const unfinished = resume && checked.outcome === "recorded"
+      ? unfinishedSnapshotInDatabase(db, { marketKey: market.marketKey, sourceType, scopeKey, snapshotId: checked.snapshot_id, rows }) : null;
+    return unfinished || { status: "duplicate" };
   }
   ensureMarketInDatabase(db, market);
   const check = db.prepare(`INSERT INTO market_snapshot_checks (market_key, source_type, source_id, scope_key, observed_at, checked_at, outcome, snapshot_id)
@@ -501,6 +518,26 @@ function observationSet(db, snapshot) {
   return ids.length >= snapshot.parts ? ids : null;
 }
 
+// Before migration 17 an API house had one scope, 'full'. Nothing writes
+// it any more, so an item last listed under it is in no current scope and
+// would stay listed forever. It is gone once neither endpoint has ever
+// observed it and both have a newer view (either one could be listing it).
+// Its "none listed" goes under the endpoint's scope; the old row is kept.
+const API_SCOPES = Object.freeze(["api:auctions", "api:commodities"]);
+
+function beforeApiScopesInDatabase(db, snapshot) {
+  if (snapshot.source_type !== "official_api") return [];
+  const seen = db.prepare("SELECT MAX(confirmed_at) AS at FROM market_snapshots WHERE market_key = ? AND source_type = ? AND scope_key = ?");
+  const views = API_SCOPES.map((scope) => seen.get(snapshot.market_key, snapshot.source_type, scope).at);
+  if (views.some((at) => at === null)) return [];
+  return db.prepare(`SELECT o.item_key, o.item_id FROM market_observations o
+      WHERE o.market_key = ? AND o.source_type = ? AND o.scope_key = 'full' AND o.quantity > 0 AND o.complete = 1 AND o.observed_at < ?
+        AND NOT EXISTS (SELECT 1 FROM market_observations c WHERE c.market_key = o.market_key AND c.item_key = o.item_key
+          AND c.source_type = o.source_type AND c.scope_key IN (?, ?))
+      ORDER BY o.item_key`)
+    .all(snapshot.market_key, snapshot.source_type, Math.min(...views, snapshot.observed_at), ...API_SCOPES);
+}
+
 // Items a full snapshot implies are no longer listed: every item the current
 // state of the same market, source and scope still shows as listed that
 // this observation (all its parts) did not see. That covers what the
@@ -521,6 +558,7 @@ export function absentMarketItemsInDatabase(db, { snapshotId }) {
           AND c.source_type = o.source_type AND c.snapshot_id IN (${marks}))
       ORDER BY o.item_key`)
     .all(snapshot.market_key, snapshot.source_type, snapshot.scope_key, ...current, snapshot.observed_at, ...current);
+  if (API_SCOPES.includes(snapshot.scope_key)) gone.push(...beforeApiScopesInDatabase(db, snapshot));
   if (current.length > 1) db.prepare("UPDATE market_markets SET last_full_at = MAX(COALESCE(last_full_at, 0), ?) WHERE market_key = ?").run(snapshot.observed_at, snapshot.market_key);
   return {
     observedAt: snapshot.observed_at,

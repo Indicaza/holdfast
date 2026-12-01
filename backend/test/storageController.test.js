@@ -175,3 +175,16 @@ test("configuration is validated: an exit threshold on the wrong side falls back
   assert.equal(storageGateFor("bogus").state, "paused", "an unknown state is the safe one");
   assert.equal(evaluateStorageController({ metrics: metrics({ filesystemFreeBytes: 4.5 * GiB }), now: 0, config: { ...config, throttle: 0.25 } }).gate.throttle, 0.25);
 });
+
+test("no usable sample for 15 minutes pauses ingestion; samples coming back resume it step by step", () => {
+  const step = driver();
+  assert.equal(step({}, 0).state.state, "normal");
+  assert.equal(step(null, 900).state.state, "normal", "a short gap holds the last decision");
+  assert.equal(step({ filesystemFreeBytes: null }, 901).state.reason, "metrics_unavailable", "database figures without disk figures are not a sample");
+  const paused = step(null, 960);
+  assert.equal(paused.state.state, "paused");
+  assert.deepEqual([paused.gate.blizzard, paused.gate.addon], [false, false]);
+  step({}, 1000);
+  assert.equal(step({}, 1000 + config.cooldownSeconds).state.state, "throttled");
+  assert.equal(step({}, 1000 + 2 * config.cooldownSeconds).state.state, "normal");
+});

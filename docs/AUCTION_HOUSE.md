@@ -22,9 +22,9 @@ Both sources are switched separately by a site administrator (Sync Console → D
 | `rollout.<source>.markets` | market keys always included (`api:…` for Blizzard, `game:…` for in-game; at most 200). |
 | `rollout.<source>.percent` | 0–100 of every other market, by a stable hash of the key: raising it only ever adds markets. |
 
-A fresh production database has no market in either rollout (0%, none listed), so turning a source on collects nothing until markets are added. A switch saved before rollouts existed covers every market, as it did. A `PUT` must name both `blizzard` and `addon`; `killSwitch` and each rollout part keep their saved value when left out. Enabling a source during an archive hold is refused.
+A fresh production database has no market in either rollout (0%, none listed), so turning a source on collects nothing until markets are added. A switch saved before rollouts existed covers every market if the source was on, and none if it was off, so turning it on starts only the markets chosen then. A `PUT` must name both `blizzard` and `addon`; `killSwitch` and each rollout part keep their saved value when left out. Enabling a source during an archive hold is refused.
 
-**Effective ingestion** = the administrator's controls (switch, kill switch, rollout) **and** no archive hold **and** the storage controller's gate (`Archive/ingestionGate.js` `readArchiveIngestionGate()`, owned by the storage controller; it can only restrict). Every answer is read again per upload and per poll, so a change, including rollback, applies to the next request without a deploy. Anything unreadable (gate, hold) counts as closed.
+**Effective ingestion** = the administrator's controls (switch, kill switch, rollout) **and** no archive hold **and** the storage controller's gate (`Archive/ingestionGate.js` `readArchiveIngestionGate()`, owned by the storage controller; it can only restrict). Every answer is read again per upload and per poll, so a change, including rollback, applies to the next request without a deploy. Anything unreadable (gate, hold), and a storage decision older than 15 minutes, counts as closed.
 
 - **Blizzard polling** runs only while the source is effectively on, and fetches only houses in its rollout; a house outside it stays due and is fetched once rolled in.
 - **In-game scans** are decided before anything is stored, per upload, for the scan's market. A paused upload is answered `423` with `{ error: "auction_ingestion_paused", outcome: "paused", source: "addon_scan", state, reason, retryAfterSeconds }`, `Retry-After` and `no-store`. Nothing is persisted or acknowledged. `state` is one of `paused_by_admin` (`kill_switch`, `source_disabled`), `paused_by_archive_hold`, `paused_by_storage` (the gate's reason, `storage_throttled`, `gate_unavailable`) or `not_in_rollout`. When the gate throttles, a stable share of uploads (by idempotency key) is admitted and the rest answered paused.
@@ -34,6 +34,19 @@ A fresh production database has no market in either rollout (0%, none listed), s
 
 **Collection status** (`Market/marketCollectionStatus.js`): per source, `collecting`, `stale` (on, but nothing observed for 24 hours: `staleSince` = last observation + 24 h), `not_configured` (no Blizzard credentials), or a paused state as above (also `paused_by_admin`/`rollout_empty` when a source is on with an empty rollout), with `lastObservedAt` (newest `last_checked_at` of that source's markets). Shown on the Sync Console (with uploads answered paused since restart), on Diagnostics, and per house on the Auction House page (`/api/market/markets` → `collection`, without administrator identities). A paused house shows "collection paused" beside its age: prices are the last observed asking prices.
 
+### Restoring collection
+
+Everything is done in Sync Console → Data ingestion and takes effect on the next poll. Nothing here needs a deploy, enables retention (`ARCHIVE_RETENTION` stays off) or deletes anything.
+
+1. **Check first.** `GET /api/admin/guildweaver/archive/storage`: `state` is `normal`, `stale` is `false`, `lastError` is empty and `signals.effectiveFreeBytes` is above 4 GiB. `GET /api/admin/storage/health`: explain any alert before going on (pre-migration backups also use the disk). No archive hold, kill switch off.
+2. **Check the rollouts.** Both must read 0% with no markets. If either does not, set it to 0% and save while both sources are still off.
+3. **One small house.** Blizzard rollout: the single line `api:us:house-125`, 0%. Turn on Blizzard only, leave in-game scans off, and save. Within a few minutes the log shows `[market] api:us:house-125: auctions recorded …` and Diagnostics shows the house collecting; every other house stays "not in rollout".
+4. **Wait 24 hours**, including one nightly backup. Compare `effectiveFreeBytes` with step 1. Look for repeated `refresh failed`, `database is locked` or `archive_storage_controller` lines in the log.
+5. **Add houses a few at a time** by key, your guild's first, a day apart. Leave the percentage at 0. With retention off, history only grows (about 350 MB a day for every house polled hourly, `DATA_RETENTION.md`). Stop adding houses if the measured growth leaves less than 30 days of effective free space, until retention is approved.
+6. **In-game scans** are separate and come last: list exact `game:…` markets. Players need an add-on and a bridge that know the capture switch, and the add-on sends nothing while the client hides its realm name. Link an in-game market to a Blizzard house only after checking it as described under "Not verified yet".
+
+**Roll back:** "Stop all Auction House ingestion now" (kill switch), or "Pause both sources". Prices already stored stay, marked with their age.
+
 ## Observations: retry, unchanged, new
 
 Every observation is logged in `market_snapshot_checks` (14 days):
@@ -42,6 +55,7 @@ Every observation is logged in `market_snapshot_checks` (14 days):
 - **unchanged**: the same contents as the latest snapshot of the same scope, observed later. The snapshot's `confirmed_at` moves forward, history gets a point at the new time, and prices stay current. No second copy is stored.
 - **not_modified**: Blizzard answered 304 for one endpoint. The market counts as checked, but its data keeps its own (older) age.
 - **recorded**: new contents. A full snapshot that no longer lists an item records it as *none listed* (quantity 0), so supply falls to zero instead of the last price lingering. Partial views never imply anything about items they did not see.
+- **resumed**: the server stopped partway through storing a Blizzard download. Its `Last-Modified` is saved only once everything is stored, so the next poll gets the same download, stores only the missing items, then marks what is gone. If Blizzard has newer data by then, that is stored instead.
 - **too_old**: older than 7 days. Refused, so history is never rewritten.
 
 Markets keep `last_checked_at`, `last_changed_at` and `last_full_at` separately.

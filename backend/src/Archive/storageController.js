@@ -22,6 +22,7 @@
 // and the state has been held at least that long (minimum dwell). A
 // signal that keeps swinging back restarts the calm period, so a sawtooth
 // keeps the restrictive state instead of flapping.
+import { CONTROLLER_STALE_SECONDS } from "./ingestionGate.js";
 import { archiveProtectedPredicate, archiveProtectionInDatabase } from "./ledger.js";
 import { GATED_TABLES, retentionTargetsInDatabase, runRawPruneBatchInDatabase } from "./storageControllerRetention.js";
 import { marketItemRangesInDatabase, runSeriesPruneStepInDatabase, seriesPruneSteps } from "../Market/marketSeries.js";
@@ -199,10 +200,17 @@ export function evaluateStorageController({ metrics, state = null, config = DEFA
       cause = signal.name === "archiveBacklogBytes" && signals.replicasAway ? "archive_backlog_replicas_away" : signal.reason;
     }
   }
-  if (metrics == null || signals.effectiveFreeBytes === null) {
-    // No usable sample: hold (never relax on missing data).
+  const sampled = metrics != null && signals.effectiveFreeBytes !== null;
+  const lastSampleAt = sampled ? now : previous?.lastSampleAt ?? previous?.updatedAt ?? now;
+  if (!sampled) {
+    // No usable sample: hold (never relax on missing data), and pause once
+    // the last one is too old to say anything about the disk.
     target = Math.max(target, current);
     if (target === current && previous) cause = previous.reason;
+    if (now - lastSampleAt > CONTROLLER_STALE_SECONDS) {
+      target = LEVEL.paused;
+      cause = "metrics_unavailable";
+    }
   }
   let level = current;
   let nextSince = since;
@@ -242,6 +250,7 @@ export function evaluateStorageController({ metrics, state = null, config = DEFA
     reason,
     since: nextSince,
     updatedAt: now,
+    lastSampleAt,
     transitions: (previous?.transitions ?? 0) + (previous && changed ? 1 : 0),
     referenceRateBytesPerHour,
     target: CONTROLLER_STATES[target],
@@ -275,12 +284,13 @@ export function readStorageControllerStateInDatabase(db) {
   if (!row || row.reason === "controller_not_started") return null;
   const detail = json(row.detail, {});
   return { state: row.state, reason: row.reason, since: row.since, updatedAt: row.updated_at, transitions: row.transitions,
-    referenceRateBytesPerHour: detail.referenceRateBytesPerHour ?? 0, calmSince: detail.calmSince ?? null };
+    referenceRateBytesPerHour: detail.referenceRateBytesPerHour ?? 0, calmSince: detail.calmSince ?? null,
+    lastSampleAt: detail.lastSampleAt ?? row.updated_at };
 }
 
 export function writeStorageControllerStateInDatabase(db, { state, gate, metrics = null, config = null, extra = {} }) {
   const storage = storageGateFor(state.state, state.reason, config || DEFAULT_CONTROLLER_CONFIG);
-  const detail = { referenceRateBytesPerHour: state.referenceRateBytesPerHour ?? 0, calmSince: state.calmSince ?? null, target: state.target ?? null, cooldownUntil: state.cooldownUntil ?? null,
+  const detail = { referenceRateBytesPerHour: state.referenceRateBytesPerHour ?? 0, calmSince: state.calmSince ?? null, lastSampleAt: state.lastSampleAt ?? null, target: state.target ?? null, cooldownUntil: state.cooldownUntil ?? null,
     signals: state.signals ?? null, levels: state.levels ?? null, metrics, composedGate: gate ?? null, ...extra };
   db.prepare(`INSERT INTO archive_storage_controller (id, state, reason, since, updated_at, blizzard, addon, throttle, transitions, detail)
       VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?)
