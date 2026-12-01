@@ -19,6 +19,13 @@ const inspector = (page, name) => page.getByRole('dialog', { name: `${name} insp
 const tree = (page) => page.getByRole('navigation', { name: 'Categories' })
 const categoryButton = (page, label) => tree(page).getByRole('button', { name: new RegExp(`^${label}\\s*\\d*$`) })
 
+test.beforeEach(async ({ context }, testInfo) => {
+  const clientIp = `2001:db8:395::${testInfo.line.toString(16)}`
+  await context.route('**/api/bridge/pairing/**', (route) => route.continue({
+    headers: { ...route.request().headers(), 'x-forwarded-for': clientIp },
+  }))
+})
+
 async function search(page, text) {
   await nameBox(page).fill(text)
   await page.getByRole('button', { name: 'Search', exact: true }).click()
@@ -52,7 +59,7 @@ test('search shows what is on the chosen auction house, found by name or id', as
     await expect(rows(page)).toHaveCount(1)
     await expect(row(page, 'Azure Silk Gloves').getByLabel('2g 60s 0c')).toBeVisible()
   }
-  await expect(results(page).getByRole('columnheader')).toHaveText([/Price/, /Name/, /Available/, /Favorite/])
+  await expect(results(page).getByRole('columnheader')).toHaveText([/Name/, /Price/, /Available/, /Favorite/])
   // Hovering the name shows the game's tooltip.
   await row(page, 'Azure Silk Gloves').locator('.ah-item__name').hover()
   await expect(page.getByRole('tooltip')).toContainText('Binds when equipped')
@@ -153,7 +160,7 @@ test('categories work as in the game: one open branch, a leaf shows its items, S
   await categoryButton(page, 'Hands').click()
   await expect(page).toHaveURL(/category=armor&sub=cloth&slot=hands/)
   await expect(rows(page)).toHaveText([/Azure Silk Gloves/])
-  await expect(results(page).getByRole('columnheader')).toHaveText([/Price/, /Name/, /Req\. Lvl/, /Available/, /Favorite/])
+  await expect(results(page).getByRole('columnheader')).toHaveText([/Name/, /Price/, /Req\. Lvl/, /Available/, /Favorite/])
   await expect(row(page, 'Azure Silk Gloves').locator('.ah-col-detail')).toHaveText('24')
   // The whole selected path keeps its rim.
   for (const label of ['Armor', 'Cloth', 'Hands']) await expect(categoryButton(page, label)).toHaveClass(/is-selected/)
@@ -182,7 +189,7 @@ test('categories work as in the game: one open branch, a leaf shows its items, S
   await expect(rows(page)).toHaveCount(3)
 })
 
-test('the Filter menu: a level range and a checkbox per rarity, cleared by the red X', async ({ page, context }) => {
+test('the Filter menu: a level range and a checkbox per rarity, with a clear action', async ({ page, context }) => {
   await authenticate(context, 'trader')
   await page.goto(`/dashboard/auctions?market=${encodeURIComponent(ALLIANCE)}`)
   await seed(page)
@@ -205,7 +212,7 @@ test('the Filter menu: a level range and a checkbox per rarity, cleared by the r
   await menu.getByRole('textbox', { name: 'Minimum level' }).press('Enter')
   await expect(page).toHaveURL(/minLevel=30/)
   await expect(row(page, 'Azure Silk Gloves')).toHaveCount(0)
-  // The red X clears every filter.
+  // Clear filters resets the level range and rarity.
   await clear.click()
   await expect(page).not.toHaveURL(/rarity=|minLevel=/)
   await expect(page.getByText('No favorites yet.')).toBeVisible()
@@ -367,29 +374,69 @@ test('favorites stay in the Auction House, with this house\'s prices, and privat
   await expect(page.getByText('No favorites yet.')).toBeVisible()
 })
 
-test('old Sell and Shopping links land on Browse; shopping lists are kept', async ({ page, context }) => {
+test('saved shopping lists reopen, price their contents and accept items from Browse', async ({ page, context }) => {
   await authenticate(context, 'shopper')
   await page.goto(`/dashboard/auctions?market=${encodeURIComponent(ALLIANCE)}`)
   await seed(page)
-  // A list made before the tab went away.
-  const made = await page.evaluate(async () => {
-    const headers = { 'Content-Type': 'application/json' }
-    const list = await (await fetch('/api/market/lists', { method: 'POST', headers, body: JSON.stringify({ name: 'Tailoring' }) })).json()
-    await fetch(`/api/market/lists/${list.list.id}/items/2770`, { method: 'PUT', headers, body: JSON.stringify({ quantity: 20 }) })
-    return list.list.id
-  })
-  await page.goto(`/dashboard/auctions?market=${encodeURIComponent(ALLIANCE)}&tab=shopping&list=${made}`)
-  await expect(frame(page).getByRole('heading', { name: 'Browse Auctions' })).toBeVisible()
-  await expect(page.getByText('No favorites yet.')).toBeVisible()
+  await frame(page).getByRole('button', { name: 'Shopping lists' }).click()
+  const shopping = frame(page).getByRole('region', { name: 'Shopping lists' })
+  await shopping.getByRole('textbox', { name: 'New list' }).fill('Tailoring')
+  await shopping.getByRole('button', { name: 'Create list' }).click()
+  await expect(shopping.getByRole('heading', { name: 'Tailoring' })).toBeVisible()
+  const made = new URL(page.url()).searchParams.get('list')
+  await frame(page).getByRole('button', { name: 'Browse Auctions' }).click()
+  await search(page, '2770')
+  await row(page, 'Copper Ore').click()
+  await frame(page).getByRole('button', { name: 'Add to list' }).click()
+  await expect(shopping.getByRole('spinbutton', { name: 'Item ID' })).toHaveValue('2770')
+  await shopping.getByRole('spinbutton', { name: 'Quantity' }).fill('20')
+  await shopping.getByRole('button', { name: 'Add item' }).click()
+  await expect(shopping.getByRole('spinbutton', { name: 'Target' })).toHaveValue('20')
+  await page.goto(`/dashboard/auctions?market=${encodeURIComponent(ALLIANCE)}&tab=lists&list=${made}`)
+  await expect(shopping.getByRole('heading', { name: 'Tailoring' })).toBeVisible()
+  await expect(shopping.getByText('Estimated remaining cost')).toBeVisible()
+  await expect(shopping.getByRole('button', { name: 'Copper Ore' })).toBeVisible()
+  await shopping.getByRole('spinbutton', { name: 'Bought' }).fill('1')
+  await shopping.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(shopping.getByRole('status')).toContainText('Shopping list updated.')
   // A Sell link with an item opens that item's window.
   await page.goto(`/dashboard/auctions?market=${encodeURIComponent(ALLIANCE)}&tab=sell&item=2770`)
   await expect(inspector(page, 'Copper Ore')).toBeVisible()
   await expect(page).not.toHaveURL(/tab=sell/)
   // The list and its item are still there, priced on the house.
   const lists = await page.evaluate(async (market) => (await fetch(`/api/market/lists?market=${encodeURIComponent(market)}`)).json(), ALLIANCE)
-  const kept = lists.lists.find((list) => list.id === made)
+  const kept = lists.lists.find((list) => String(list.id) === made)
   expect(kept.items.map((entry) => [entry.item.itemId, entry.quantity])).toEqual([[2770, 20]])
-  expect(kept.estimate.copper).toBe(70 * 20)
+  expect(kept.estimate.copper).toBe(70 * 19)
+})
+
+test('guests can browse at phone width without requesting favorites or shopping lists', async ({ page, context, browser }) => {
+  await authenticate(context, 'shopper')
+  await page.goto('/dashboard/auctions')
+  await seed(page)
+  const guest = await browser.newContext({ viewport: { width: 390, height: 844 }, baseURL: page.url() })
+  try {
+    const phone = await guest.newPage()
+    const privateRequests = []
+    phone.on('request', (request) => {
+      if (new URL(request.url()).pathname.startsWith('/api/market/')) privateRequests.push(request.url())
+    })
+    await phone.goto(`/dashboard/auctions?market=${encodeURIComponent(ALLIANCE)}&category=trade-goods&tab=shopping&list=1`)
+    await expect(frame(phone).getByRole('heading', { name: 'Browse Auctions' })).toBeVisible()
+    await expect(frame(phone).getByRole('button', { name: 'Shopping lists' })).toHaveCount(0)
+    await expect(frame(phone).getByRole('button', { name: 'Show favorites' })).toHaveCount(0)
+    const categories = tree(phone).getByRole('button', { name: 'Categories' })
+    await expect(categories).toHaveAttribute('aria-expanded', 'false')
+    await categories.click()
+    await expect(categoryButton(phone, 'Trade Goods').first()).toBeVisible()
+    await categories.click()
+    await row(phone, 'Linen Cloth').getByRole('button', { name: 'Linen Cloth' }).click()
+    await expect(inspector(phone, 'Linen Cloth')).toBeVisible()
+    expect(await phone.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    expect(privateRequests).toEqual([])
+  } finally {
+    await guest.close()
+  }
 })
 
 test('the Auction House fills the page at common desktop sizes', async ({ page, context }) => {

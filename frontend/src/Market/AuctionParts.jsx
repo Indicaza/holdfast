@@ -28,12 +28,12 @@ export function AuctionItem({ item, size = 28, variantName = '', isVariant = fal
 export function FavoriteStar({ itemId, favorite, onChange }) {
   const [busy, setBusy] = useState(false)
   return (
-    <button type="button" className={`ah-star${favorite ? ' is-on' : ''}`} disabled={busy} aria-pressed={favorite}
+    <button type="button" className={`ah-star gw-tactile${favorite ? ' is-on' : ''}`} disabled={busy} aria-pressed={favorite}
       aria-label={favorite ? 'Remove from favorites' : 'Add to favorites'} title={favorite ? 'Favorite (F)' : 'Add to favorites (F)'}
       onClick={async (event) => {
         event.stopPropagation()
         setBusy(true)
         try { await marketWrite(`/api/market/favorites/${itemId}`, { method: favorite ? 'DELETE' : 'PUT' }); onChange?.() } finally { setBusy(false) }
-      }} />
+      }}><span aria-hidden="true">{favorite ? '★' : '☆'}</span></button>
   )
 }

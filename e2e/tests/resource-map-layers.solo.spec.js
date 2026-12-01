@@ -49,6 +49,8 @@ test('map layers expand in place while the main navigation and camera stay uncha
 })
 
 test('map links update waypoints, filtered resources and entrance pins without remounting', async ({ page, context }) => {
+  const herb = { sourceKey: 'herbalism:herb-node:peacebloom', name: 'Peacebloom', discipline: 'herbalism', observations: 1, zones: 0 }
+  await page.route('**/api/intelligence/farming/map*', (route) => route.fulfill({ json: { sources: [herb], zones: [], points: [] } }))
   await openMap(page, context, '?zone=1436&mark=0.55,0.48&label=First+stop&discipline=herbalism&dungeons=0')
   const map = page.locator('.gw-rmap--full')
   await expect(map.getByRole('button', { name: 'First stop (marked spot)' })).toBeVisible()
@@ -58,9 +60,11 @@ test('map links update waypoints, filtered resources and entrance pins without r
   const layers = map.getByRole('region', { name: 'Map layer controls' })
   const toggle = layers.getByRole('button', { name: /Map layers/ })
   await toggle.click()
-  const hiddenResource = layers.getByRole('checkbox', { name: /Show .* on the map/ }).first()
+  const herbalism = layers.getByRole('button', { name: 'Herbalism', exact: true })
+  await expect(herbalism).toBeVisible()
+  if (await herbalism.getAttribute('aria-expanded') === 'false') await herbalism.click()
+  const hiddenResource = layers.getByRole('checkbox', { name: 'Show Peacebloom on the map', exact: true })
   await expect(hiddenResource).toBeVisible()
-  const resourceName = await hiddenResource.getAttribute('aria-label')
   await hiddenResource.uncheck()
 
   await page.evaluate(() => {
@@ -79,7 +83,8 @@ test('map links update waypoints, filtered resources and entrance pins without r
   await expect(map).toHaveAttribute('data-navigation-probe', 'retained')
   await expect(map.getByRole('button', { name: 'Second stop (marked spot)' })).toBeVisible()
   if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click()
-  await expect(layers.getByRole('checkbox', { name: resourceName, exact: true })).not.toBeChecked()
+  if (await herbalism.getAttribute('aria-expanded') === 'false') await herbalism.click()
+  await expect(hiddenResource).not.toBeChecked()
 })
 
 test('clearing URL filters uses the latest zone after in-map navigation', async ({ page, context }) => {

@@ -80,7 +80,7 @@ const InspectorWindow = memo(function InspectorWindow({ win, order, focusAt, mar
     else update(win.id, { x: win.x + delta[0], y: win.y + delta[1] })
   }
   return (
-    <section ref={ref} className={`gw-insp${win.collapsed ? ' is-collapsed' : ''}${win.pinned ? ' is-pinned' : ''}${flash ? ' is-flash' : ''}`}
+    <section ref={ref} className={`gw-insp gw-glass${win.collapsed ? ' is-collapsed' : ''}${win.pinned ? ' is-pinned' : ''}${flash ? ' is-flash' : ''}`}
       role="dialog" aria-modal="false" aria-label={`${title} inspector`} tabIndex={-1} data-inspector={win.id}
       style={{ left: win.x, top: win.y, width: win.width, height: win.collapsed ? undefined : win.height, zIndex: 90 + order }}
       onPointerDownCapture={() => raise(win.id)}
@@ -90,11 +90,11 @@ const InspectorWindow = memo(function InspectorWindow({ win, order, focusAt, mar
         tabIndex={0} onKeyDown={onTitleKey} title="Drag to move · arrows move · Shift+arrows resize · double-click to collapse">
         <AuctionItem item={{ itemId: win.itemId, name: title, qualityId: win.qualityId }} size={18} tooltip={false} />
         <span className="gw-insp__spacer" />
-        <button type="button" className={`gw-insp__icon${win.pinned ? ' is-on' : ''}`} aria-pressed={win.pinned} aria-label={win.pinned ? 'Unpin' : 'Pin on top'}
+        <button type="button" className={`gw-insp__icon gw-tactile${win.pinned ? ' is-on' : ''}`} aria-pressed={win.pinned} aria-label={win.pinned ? 'Unpin' : 'Pin on top'}
           title={win.pinned ? 'Pinned: stays on top and through "Close all"' : 'Pin: keep on top and through "Close all"'} onClick={() => update(win.id, { pinned: !win.pinned })}>⌖</button>
-        <button type="button" className="gw-insp__icon" aria-label={win.collapsed ? 'Expand' : 'Collapse'} aria-expanded={!win.collapsed}
+        <button type="button" className="gw-insp__icon gw-tactile" aria-label={win.collapsed ? 'Expand' : 'Collapse'} aria-expanded={!win.collapsed}
           onClick={() => update(win.id, { collapsed: !win.collapsed })}>{win.collapsed ? '▢' : '–'}</button>
-        <button type="button" className="gw-insp__icon" aria-label="Close" title="Close (Esc)" onClick={() => close(win.id)}>×</button>
+        <button type="button" className="gw-insp__icon gw-tactile" aria-label="Close" title="Close (Esc)" onClick={() => close(win.id)}>×</button>
       </header>
       {win.collapsed ? null : (
         <>
@@ -124,7 +124,7 @@ const InspectorContent = memo(function InspectorContent({ itemId, itemKey, marke
   }, [data, here, onIdentity])
   if (detail.status === 'loading') return <div className="ah-loading" aria-label="Loading">Loading</div>
   if (publicData && detail.status === 'missing') return <div className="ah-empty">This item is unavailable on this auction house.</div>
-  if (detail.status === 'error' || detail.status === 'missing') return <div className="ah-empty">This item could not be loaded. <button type="button" className="ah-button" onClick={detail.reload}>Retry</button></div>
+  if (detail.status === 'error' || detail.status === 'missing') return <div className="ah-empty">This item could not be loaded. <button type="button" className="ah-button gw-tactile" onClick={detail.reload}>Retry</button></div>
   if (!data) return null
   const item = data.item
   return (
@@ -133,7 +133,7 @@ const InspectorContent = memo(function InspectorContent({ itemId, itemKey, marke
       <p className="ah-facts">{itemFacts(item)}</p>
       <p className="ah-insp__house"><span title={marketKey}>{marketName}</span>{here && here.quantity > 0 ? <> · <Freshness price={here} /></> : null}</p>
       <nav className="ah-insp__tabs" role="tablist" aria-label="Item window sections">
-        {TABS.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? 'is-active' : ''} onClick={() => onTab(id)}>{label}</button>)}
+        {TABS.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className="ah-button gw-tactile" onClick={() => onTab(id)}>{label}</button>)}
       </nav>
       {tab === 'overview' ? (
         <div className="ah-insp__panel" role="tabpanel" aria-label="Prices">
@@ -142,7 +142,7 @@ const InspectorContent = memo(function InspectorContent({ itemId, itemKey, marke
         </div>
       ) : (
         <div className="ah-insp__panel" role="tabpanel" aria-label="History">
-          <MarketCharts history={history.data} range={range} onRange={setRange} bounded={publicData} compact status={history.status} onRetry={history.reload} />
+          <MarketCharts history={history.data} range={range} onRange={setRange} bounded={publicData} compact workspace status={history.status} onRetry={history.reload} />
           <MetricsTable metrics={analysis.data?.metrics} />
           <p className="ah-prices__note">{analysis.data?.disclaimer || 'Observed asking prices and listed supply, not sales.'}</p>
         </div>
@@ -158,7 +158,7 @@ export function InspectorLayer({ inspectors, marketKey, marketName, favorites, o
   const order = stackOrder(windows)
   if (!windows.length || typeof document === 'undefined') return null
   return createPortal(
-    <div className="gw-insp-layer" aria-label="Item inspectors">
+    <div className="gw-insp-layer gw-embed" aria-label="Item inspectors">
       {windows.map((win) => (
         <InspectorWindow key={win.id} win={win} order={order.indexOf(win.id)} focusAt={focus?.id === win.id ? focus.at : 0} marketKey={marketKey} marketName={marketName}
           favorite={favorites.has(win.itemId)} onFavoritesChange={onFavoritesChange} actions={actions} />

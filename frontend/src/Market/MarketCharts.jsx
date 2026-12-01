@@ -62,7 +62,7 @@ const PRICE_LINES = [
 
 // Price history over supply, sharing one time axis and one crosshair.
 // Values are observed asking prices per unit; gaps stay gaps.
-export function MarketCharts({ history, range, onRange, bounded = false, onRetry, compact = false, status = 'ready' }) {
+export function MarketCharts({ history, range, onRange, bounded = false, onRetry, compact = false, workspace = false, status = 'ready' }) {
   const all = useMemo(() => history?.series || [], [history])
   const [sourceIndex, setSourceIndex] = useState(0)
   useEffect(() => { setSourceIndex(0) }, [history?.itemKey, history?.marketKey])
@@ -148,12 +148,12 @@ export function MarketCharts({ history, range, onRange, bounded = false, onRetry
     <div className="gw-mc__bar">
       <div className="gw-seg gw-seg--xs" role="group" aria-label="Time range">
         {RANGES.filter((entry) => !bounded || entry.id !== 'all').map((entry) => (
-          <button type="button" key={entry.id} className={range === entry.id ? 'is-active' : ''} aria-pressed={range === entry.id} onClick={() => onRange?.(entry.id)}>{entry.label}</button>
+          <button type="button" key={entry.id} className={workspace ? 'gw-tactile' : range === entry.id ? 'is-active' : undefined} aria-pressed={range === entry.id} onClick={() => onRange?.(entry.id)}>{entry.label}</button>
         ))}
       </div>
       <div className="gw-mc__legend" role="group" aria-label="Lines">
         {PRICE_LINES.map((line) => (
-          <button type="button" key={line.key} className={`gw-mc__key${shown[line.key] ? '' : ' is-off'}`} aria-pressed={shown[line.key]}
+          <button type="button" key={line.key} className={`gw-mc__key${workspace ? ' gw-tactile' : ''}${shown[line.key] ? '' : ' is-off'}`} aria-pressed={shown[line.key]}
             onClick={() => setShown((current) => ({ ...current, [line.key]: !current[line.key] }))}>
             <i style={{ background: line.dashed ? 'transparent' : line.color, borderTop: line.dashed ? `2px dashed ${line.color}` : undefined }} />{line.label}
           </button>
@@ -162,7 +162,7 @@ export function MarketCharts({ history, range, onRange, bounded = false, onRetry
       {all.length > 1 ? (
         <label className="gw-mc__source">
           <span className="gw-sr">Source</span>
-          <select value={sourceIndex} onChange={(event) => setSourceIndex(Number(event.target.value))} aria-label="History source">
+          <select className={workspace ? 'gw-recessed' : undefined} value={sourceIndex} onChange={(event) => setSourceIndex(Number(event.target.value))} aria-label="History source">
             {all.map((entry, index) => <option key={`${entry.marketKey}:${entry.source}`} value={index}>{SOURCE_LABELS[entry.source] || entry.source}{entry.marketKey !== history.marketKey ? ' (linked)' : ''} · {entry.points.length}</option>)}
           </select>
         </label>
@@ -247,7 +247,7 @@ export function MarketCharts({ history, range, onRange, bounded = false, onRetry
         <span>Supply</span>
         <div className="gw-seg gw-seg--xs" role="group" aria-label="Supply measure">
           {[['quantity', 'Quantity listed'], ['listings', 'Auctions']].map(([value, label]) => (
-            <button type="button" key={value} className={measure === value ? 'is-active' : ''} aria-pressed={measure === value} onClick={() => setMeasure(value)}>{label}</button>
+            <button type="button" key={value} className={workspace ? 'gw-tactile' : measure === value ? 'is-active' : undefined} aria-pressed={measure === value} onClick={() => setMeasure(value)}>{label}</button>
           ))}
         </div>
         <span className="gw-muted">scale 0–{supplyTop.toLocaleString('en-US')}</span>
