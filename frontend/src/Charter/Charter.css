@@ -2,65 +2,25 @@
    PAGE
    ============================================================ */
 
-.page-shell:has(.charter) {
-  --charter-gold: var(--color-accent-bright);
-  --charter-silver: #e7edf3;
-  --charter-gap: clamp(var(--space-4), 2vw, var(--space-5));
-  --charter-section-space: clamp(var(--space-12), 5vw, var(--space-16));
-  --charter-rule: linear-gradient(
-    90deg,
-    transparent,
-    rgba(221, 193, 125, 0.42) 26%,
-    var(--charter-gold) 50%,
-    rgba(221, 193, 125, 0.42) 74%,
-    transparent
-  );
-  --charter-sigil-shadow: drop-shadow(0 1px 0 rgba(10, 18, 31, 0.95))
-    drop-shadow(1px 2px 0 rgba(10, 18, 31, 0.8));
-
-  overflow-x: clip;
-  background:
-    radial-gradient(circle at 50% 0%, rgba(29, 69, 111, 0.34), transparent 38rem),
-    radial-gradient(circle at 14% 32%, rgba(16, 39, 66, 0.34), transparent 34rem),
-    radial-gradient(circle at 86% 62%, rgba(16, 39, 66, 0.24), transparent 38rem),
-    linear-gradient(180deg, var(--color-blue-900) 0%, var(--color-blue-950) 44%, #040b14 100%);
-}
+.page-shell:has(.charter) { overflow-x: clip; }
 
 /* The charter has its own hero. */
 .page-shell:has(.charter) .page-shell__header { display: none; }
 
 .page-shell:has(.charter) .page-shell__main {
-  padding-block: clamp(var(--space-6), 3vw, var(--space-10)) var(--space-16);
+  padding-block: clamp(var(--space-8), 4vw, var(--space-12)) var(--space-16);
 }
 
 .page-shell:has(.charter) .page-shell__body {
   width: 100%;
-  max-width: 68rem;
+  max-width: 64rem;
   margin-top: 0;
 }
 
-.page-shell:has(.charter) .page-shell__background {
-  opacity: 0.16;
-  background:
-    linear-gradient(rgba(223, 229, 236, 0.018) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(223, 229, 236, 0.018) 1px, transparent 1px);
-  background-size: 3.5rem 3.5rem;
-}
-
-.charter { position: relative; }
-
-.charter .charter__sigil {
-  height: auto;
-  margin-inline: auto;
-  filter: var(--charter-sigil-shadow);
-  pointer-events: none;
-}
-
-.charter :is(.charter__principles, .charter__ask) h2 {
+.charter :is(.charter__section-header, .charter__ask) h2 {
   margin: 0;
-  color: var(--charter-gold);
+  color: var(--color-accent-bright);
   font-size: var(--font-size-xl);
-  letter-spacing: -0.015em;
 }
 
 .charter ul {
@@ -75,18 +35,18 @@
    HERO
    ============================================================ */
 
-.charter__hero { text-align: center; }
-
-.charter__hero .charter__sigil { width: clamp(6rem, 9vw, 8rem); }
+.charter__hero {
+  margin-bottom: var(--space-10);
+  text-align: center;
+}
 
 .charter__label {
   display: block;
-  margin-top: var(--space-4);
   color: var(--color-accent-bright);
   font-family: var(--font-body);
-  font-size: var(--font-size-fib-13);
+  font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
-  letter-spacing: var(--letter-spacing-caps);
+  letter-spacing: var(--letter-spacing-wide);
   line-height: 1.5;
   text-transform: uppercase;
 }
@@ -94,39 +54,20 @@
 .charter__headline {
   display: block;
   margin-top: var(--space-2);
-  color: var(--color-text-strong);
-  font-size: clamp(2.25rem, 5vw, var(--font-size-fib-55));
-  letter-spacing: -0.02em;
+  font-size: clamp(2rem, 4vw, 2.75rem);
+  letter-spacing: -0.015em;
 }
 
 .charter .charter__intro {
   max-width: 40rem;
-  margin: var(--space-4) auto 0;
+  margin: var(--space-3) auto 0;
   font-size: var(--font-size-md);
-  line-height: 1.65;
   text-wrap: pretty;
-}
-
-.charter__hero::after {
-  display: block;
-  width: min(22rem, 70%);
-  height: 2px;
-  margin: var(--space-8) auto 0;
-  background: var(--charter-rule);
-  content: "";
 }
 
 /* ============================================================
    PRINCIPLES
-
-   A card is a molded key (theme/buttons.css) the size of a card. Pressing it
-   slides a well out from beneath it, and the open card stays lit.
    ============================================================ */
-
-.charter__principles {
-  position: relative;
-  margin-top: var(--space-10);
-}
 
 .charter__section-header {
   display: flex;
@@ -134,7 +75,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2) var(--space-4);
-  margin-bottom: var(--space-4);
+  margin-bottom: var(--space-3);
 }
 
 /* The label, not the button's padding, lines up with the cards. */
@@ -143,321 +84,255 @@
 .charter__grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: var(--charter-gap);
-}
-
-/* Two shared rows, card and panel: cards in a row match in height, and opening
-   one does not stretch its neighbor. */
-.charter__principle {
-  display: grid;
-  grid-row: span 2;
-  grid-template-rows: subgrid;
-  min-width: 0;
-  padding-bottom: var(--charter-gap);
+  grid-auto-rows: 1fr;
+  gap: var(--space-4);
 }
 
 .charter__card {
-  --card-light: var(--rubber-light);
-  --card-backlight: transparent;
-
   position: relative;
-  z-index: 1;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   grid-template-rows: auto 1fr;
-  align-items: start;
-  column-gap: var(--space-5);
+  column-gap: var(--space-4);
   padding: var(--space-5);
-  border: 1px solid transparent;
-  border-radius: var(--radius-lg);
-  background:
-    linear-gradient(145deg, rgba(160, 198, 250, 0.075), transparent 48%, rgba(2, 8, 20, 0.12))
-    var(--rubber);
-  box-shadow:
-    inset 0 -3px 3px -2px var(--card-backlight),
-    inset 1px 1px 0.5px var(--card-light),
-    -1.5px -1.5px 3px var(--card-light),
-    3px 3px 6px var(--rubber-cast),
-    1px 1px 1px var(--rubber-cast);
-  transition: background-color 200ms var(--ease-standard), box-shadow 200ms var(--ease-standard);
+  border: var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  transition:
+    background-color var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard);
 }
 
-.charter__principle--open .charter__card { --card-backlight: rgba(236, 190, 88, 0.6); }
-
-@media (hover: hover) and (pointer: fine), (pointer: none) {
-  .charter__card:hover {
-    background-color: var(--rubber-lit);
-    box-shadow:
-      inset 0 -3px 3px -2px var(--card-backlight),
-      inset 1px 1px 0.5px var(--card-light),
-      -2px -2px 4px var(--card-light),
-      5px 6px 11px var(--rubber-cast),
-      1px 2px 2px var(--rubber-cast);
-  }
-}
-
-.charter__card:has(.charter__toggle:active) {
-  background-color: var(--rubber-well);
-  box-shadow:
-    inset 0 -3px 3px -2px var(--card-backlight),
-    inset 1px 1px 0.5px transparent,
-    0 0 0 transparent,
-    1px 1px 2px var(--rubber-cast),
-    0 0 0 transparent;
-  transition-duration: 100ms;
-}
-
-.charter__shield {
+.charter__icon {
   grid-row: 1 / -1;
-  width: 3.25rem;
+  width: 1.5rem;
+  margin-top: 0.1rem;
   fill: none;
-  stroke: var(--charter-gold);
+  stroke: var(--color-accent);
   stroke-linecap: round;
   stroke-linejoin: round;
-  stroke-width: 1.6;
-}
-
-.charter__shield-field {
-  fill: rgba(29, 69, 111, 0.5);
-  stroke: var(--color-accent);
+  stroke-width: 1.8;
 }
 
 .charter .charter__card h3 {
   margin: 0;
-  font-size: var(--font-size-lg);
+  font-size: var(--font-size-fib-21);
 }
 
-.charter__toggle {
+.charter__open {
   padding: 0;
   border: 0;
   background: none;
   text-align: left;
 }
 
-/* The whole card is the button, so the button must not become its own
-   containing block: that drops the sitewide brightness filter. */
-.charter .charter__principle .charter__card .charter__toggle { filter: none; }
+/* The whole card is the button. The sitewide brightness filter would make the
+   button its own containing block and shrink its target. */
+.charter .charter__grid .charter__card .charter__open { filter: none; }
 
-.charter__toggle::after {
+.charter__open::after {
   position: absolute;
   inset: 0;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   content: "";
 }
 
-.charter__toggle:focus-visible { outline: none; }
+.charter__open:focus-visible { outline: none; }
 
-.charter__toggle:focus-visible::after {
+.charter__open:focus-visible::after {
   outline: var(--focus-ring-width) solid var(--focus-ring-color);
-  outline-offset: 1px;
+  outline-offset: 2px;
 }
 
 .charter .charter__summary {
   grid-column: 2;
-  margin-top: var(--space-2);
-  line-height: 1.55;
+  margin-top: var(--space-1);
   text-wrap: pretty;
 }
 
 .charter__chevron {
   grid-area: 1 / 3;
-  width: 0.5rem;
-  height: 0.5rem;
-  margin: 0.4rem 0.15rem 0 0;
-  border: solid var(--charter-gold);
-  border-width: 0 1.5px 1.5px 0;
+  width: 0.4rem;
+  height: 0.4rem;
+  margin-top: 0.55rem;
+  border: solid var(--color-text-muted);
+  border-width: 1.5px 1.5px 0 0;
   rotate: 45deg;
-  transition: rotate var(--duration-normal) var(--ease-standard);
-}
-
-.charter__principle--open .charter__chevron { rotate: 225deg; }
-
-/* Hidden panels leave the tab order and the accessibility tree. */
-.charter__panel {
-  display: grid;
-  grid-template-rows: 0fr;
-  align-self: start;
-  margin: calc(-1 * var(--radius-lg)) var(--space-2) 0;
-  visibility: hidden;
   transition:
-    grid-template-rows var(--duration-normal) var(--ease-standard),
-    visibility var(--duration-normal);
+    border-color var(--duration-fast) var(--ease-standard),
+    translate var(--duration-fast) var(--ease-standard);
 }
 
-.charter__principle--open .charter__panel {
-  grid-template-rows: 1fr;
-  visibility: visible;
+@media (hover: hover) {
+  .charter__card:hover {
+    border-color: var(--color-border-strong);
+    background-color: var(--color-blue-850);
+  }
+
+  .charter__card:hover .charter__chevron {
+    border-color: var(--color-accent-bright);
+    translate: 2px 0;
+  }
 }
 
-.charter__panel-clip {
-  min-height: 0;
-  overflow: hidden;
-}
-
-.charter__prose {
-  padding: calc(var(--radius-lg) + var(--space-5)) var(--space-5) var(--space-5);
-  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
-  background: var(--rubber-well);
-  box-shadow:
-    inset 2px 2px 4px var(--rubber-cast),
-    inset -1px -1px 2px var(--rubber-light);
-}
-
-.charter .charter__prose p {
-  line-height: 1.65;
-  text-wrap: pretty;
-}
-
-.charter .charter__prose p + p { margin-top: var(--space-4); }
-
-.charter .charter__prose strong {
-  color: var(--charter-silver);
-  font-weight: var(--font-weight-semibold);
-}
-
-.charter .charter__prose .charter__callout {
-  padding: var(--space-2) var(--space-4);
-  border-left: 2px solid var(--charter-gold);
-  background: linear-gradient(90deg, rgba(196, 166, 103, 0.085), transparent);
-}
-
-.charter__callout a {
-  color: var(--charter-gold);
-  text-decoration: underline;
-  text-decoration-color: rgba(221, 193, 125, 0.48);
-  text-decoration-thickness: 1px;
-  text-underline-offset: 0.2em;
-  transition:
-    color var(--duration-fast) var(--ease-standard),
-    text-decoration-color var(--duration-fast) var(--ease-standard);
-}
-
-.charter__callout a:hover,
-.charter__callout a:focus-visible {
-  color: var(--charter-silver);
-  text-decoration-color: currentColor;
-}
+.charter__card:has(.charter__open:active) { background-color: var(--color-surface-strong); }
 
 /* ============================================================
-   WHAT WE ASK OF YOU
+   WHAT WE ASK OF YOU, AND THE CLOSING
    ============================================================ */
 
 .charter__ask {
-  position: relative;
-  margin-top: calc(var(--charter-section-space) - var(--charter-gap));
+  margin-top: var(--space-12);
   text-align: center;
 }
 
 .charter .charter__expectations {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  margin-top: var(--space-5);
-  border-block: var(--border-accent);
+  margin-top: var(--space-4);
+  border-block: var(--border-subtle);
 }
 
 .charter__expectations li {
-  padding: var(--space-6) var(--space-4);
+  padding: var(--space-5) var(--space-3);
   color: var(--color-text-strong);
   font-family: var(--font-display);
-  font-size: var(--font-size-lg);
+  font-size: var(--font-size-fib-21);
   line-height: 1.3;
-  text-wrap: balance;
 }
-
-.charter__expectations li + li { border-left: var(--border-subtle); }
 
 .charter .charter__parting {
   max-width: 42rem;
-  margin: var(--space-6) auto 0;
-  font-size: var(--font-size-md);
-  line-height: 1.65;
+  margin: var(--space-5) auto 0;
   text-wrap: pretty;
 }
 
-/* ============================================================
-   CLOSING
-   ============================================================ */
-
-.charter__closing {
+/* Shared by the page and the full charter's modal. */
+.charter-closing {
   margin-top: var(--space-10);
+  font-family: var(--font-display);
   text-align: center;
 }
 
-.charter__closing .charter__sigil { width: 6rem; }
-
-.charter .charter__maxim {
-  margin-top: var(--space-4);
-  color: var(--charter-gold);
-  font-family: var(--font-display);
-  font-size: clamp(1.875rem, 4vw, 2.5rem);
-  line-height: 1.1;
+.charter-closing .charter-closing__maxim {
+  color: var(--color-accent-bright);
+  font-size: var(--font-size-xl);
+  line-height: 1.2;
 }
 
-.charter__maxim::after {
-  display: block;
-  width: min(18rem, 60%);
-  height: 2px;
-  margin: var(--space-4) auto 0;
-  background: var(--charter-rule);
-  content: "";
+.charter-closing .charter-closing__motto {
+  margin-top: var(--space-3);
+  color: var(--color-text-strong);
+  font-size: var(--font-size-md);
 }
 
-.charter .charter__motto {
-  margin-top: var(--space-4);
-  color: var(--charter-gold);
-  font-family: var(--font-display);
-  font-size: var(--font-size-lg);
-  line-height: 1.35;
-}
-
-.charter__motto em {
-  display: block;
-  margin-top: var(--space-1);
+.charter-closing .charter-closing__translation {
+  margin-top: 0;
   color: var(--color-text-muted);
-  font-family: var(--font-body);
   font-size: var(--font-size-body);
+  font-style: italic;
 }
 
-.charter .public-join-callout { margin-top: var(--charter-section-space); }
+.charter .public-join-callout { margin-top: var(--space-12); }
 
 /* ============================================================
-   SIDE SIGILS: in the margins, where the window is wide enough
+   READING MODAL: smoked glass over the blurred page
    ============================================================ */
 
-@media (min-width: 90rem) {
-  .charter__principles::before,
-  .charter__principles::after,
-  .charter__ask::before {
-    position: absolute;
-    width: 7.25rem;
-    height: 7.25rem;
-    background: center / contain no-repeat;
-    content: "";
-    filter: var(--charter-sigil-shadow);
-    pointer-events: none;
-  }
-
-  .charter__principles::before {
-    top: 5rem;
-    left: -9.5rem;
-    background-image: url("../assets/03.png");
-    rotate: -7deg;
-  }
-
-  .charter__principles::after {
-    top: 17rem;
-    right: -9.5rem;
-    background-image: url("../assets/08.png");
-    rotate: -8deg;
-  }
-
-  .charter__ask::before {
-    top: 2rem;
-    left: -9.5rem;
-    background-image: url("../assets/05.png");
-    rotate: 6deg;
-  }
+/* No -webkit- copy: the build adds it, and drops this one if both are here. */
+.modal.modal--charter {
+  background: rgba(3, 8, 15, 0.5);
+  backdrop-filter: blur(16px) saturate(1.1);
 }
+
+.modal__panel.modal__panel--charter {
+  --charter-modal-gutter: clamp(var(--space-5), 5vw, var(--space-10));
+
+  width: min(100%, 43rem);
+  border: var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: rgba(9, 20, 36, 0.78);
+  box-shadow: var(--shadow-panel);
+  overscroll-behavior: contain;
+}
+
+/* The title and the close button stay in reach while the text scrolls. */
+.modal__panel--charter .modal__close {
+  position: sticky;
+  top: var(--space-2);
+  margin: var(--space-2) var(--space-3) calc(-2.75rem - var(--space-2)) auto;
+}
+
+.modal__panel--charter .modal__header {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  align-content: center;
+  min-height: calc(2.75rem + 2 * var(--space-2));
+  padding: var(--space-3) calc(2.75rem + var(--space-6)) var(--space-3) var(--charter-modal-gutter);
+  border-bottom: var(--border-subtle);
+  background: #091424;
+}
+
+.modal__panel--charter .modal__header h1 {
+  max-width: none;
+  font-size: var(--font-size-lg);
+  line-height: 1.2;
+  letter-spacing: normal;
+}
+
+.modal__panel--charter .modal__body {
+  padding: var(--space-6) var(--charter-modal-gutter) var(--space-8);
+}
+
+.charter-reading {
+  color: var(--color-text);
+  font-size: 1.0625rem;
+  line-height: 1.7;
+}
+
+.charter-reading p { text-wrap: pretty; }
+
+.charter-reading :is(p, ul) + p { margin-top: var(--space-4); }
+
+.charter-reading section + section {
+  margin-top: var(--space-8);
+  padding-top: var(--space-8);
+  border-top: var(--border-subtle);
+}
+
+.charter-reading h2 {
+  margin-bottom: var(--space-4);
+  color: var(--color-accent-bright);
+  font-size: var(--font-size-lg);
+}
+
+.charter-reading strong {
+  color: var(--color-text-strong);
+  font-weight: var(--font-weight-semibold);
+}
+
+.charter-reading .charter__callout {
+  padding-left: var(--space-4);
+  border-left: 2px solid var(--color-accent);
+}
+
+.charter-reading a {
+  color: var(--color-accent-bright);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+.charter-reading a:hover { color: var(--color-text-strong); }
+
+.charter-reading__expectations {
+  margin: 0;
+  padding-left: var(--space-5);
+}
+
+.charter-reading__expectations li::marker { color: var(--color-accent); }
 
 /* ============================================================
    SMALLER SCREENS
@@ -465,40 +340,25 @@
 
 @media (max-width: 60rem) {
   .charter .charter__expectations { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .charter__expectations li:nth-child(odd) { border-left: 0; }
-  .charter__expectations li:nth-child(n + 3) { border-top: var(--border-subtle); }
 }
 
 @media (max-width: 48rem) {
-  .charter__grid { grid-template-columns: minmax(0, 1fr); }
+  .charter__hero { margin-bottom: var(--space-8); }
 
-  .charter__card {
-    column-gap: var(--space-4);
-    padding: var(--space-4);
+  .charter__grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: auto;
+    gap: var(--space-3);
   }
 
-  .charter__shield { width: 2.75rem; }
-  .charter .charter__card h3 { font-size: var(--font-size-fib-21); }
-
-  .charter__prose { padding-inline: var(--space-4); }
-
-  .charter__expectations li {
-    padding: var(--space-4) var(--space-2);
-    font-size: var(--font-size-md);
-  }
+  .charter__card { padding: var(--space-4); }
 }
 
 @media (max-width: 30rem) {
-  .charter .charter__expectations { grid-template-columns: minmax(0, 1fr); }
-
-  .charter__expectations li {
-    padding-block: var(--space-3);
-    border-left: 0;
-    font-size: var(--font-size-fib-21);
+  .charter .charter__expectations {
+    grid-template-columns: minmax(0, 1fr);
+    padding-block: var(--space-2);
   }
 
-  .charter__expectations li + li {
-    border-top: var(--border-subtle);
-    border-left: 0;
-  }
+  .charter__expectations li { padding-block: var(--space-2); }
 }

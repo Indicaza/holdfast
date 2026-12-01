@@ -1,8 +1,8 @@
 export const recruitmentFacts = [
   {
-    id: 'founding',
-    label: 'Founding now',
-    value: 'Launch crew forming',
+    id: 'realm',
+    label: 'Alliance PvP',
+    value: 'Active and growing',
     detail:
       'Holdfast plays Alliance on a North American PvP realm in WoW Forever.',
   },
@@ -30,8 +30,8 @@ export const recruitmentFacts = [
 ]
 
 export const foundingMission = {
-  eyebrow: 'Founding mission',
-  title: 'Help found Holdfast.',
+  eyebrow: 'Holdfast',
+  title: 'Find your place here.',
   description:
-    'Join the launch crew, meet your guildmates, and help sign the in-game guild charter.',
+    'Meet your guildmates, join a group, and lend a hand in whatever way fits you.',
 }

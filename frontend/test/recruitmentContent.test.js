@@ -12,7 +12,7 @@ test('recruitment facts stay concise, complete, and unique', () => {
   assert.equal(new Set(recruitmentFacts.map((fact) => fact.id)).size, 4)
   assert.deepEqual(
     recruitmentFacts.map((fact) => fact.id),
-    ['founding', 'region', 'pace', 'recruiting'],
+    ['realm', 'region', 'pace', 'recruiting'],
   )
 
   for (const fact of recruitmentFacts) {
@@ -22,12 +22,20 @@ test('recruitment facts stay concise, complete, and unique', () => {
   }
 })
 
-test('founding copy identifies the live faction and ruleset', () => {
-  const founding = recruitmentFacts.find((fact) => fact.id === 'founding')
+test('recruitment copy identifies the live faction and ruleset', () => {
+  const realm = recruitmentFacts.find((fact) => fact.id === 'realm')
 
-  assert.match(founding.detail, /Alliance/)
-  assert.match(founding.detail, /American PvP realm/)
-  assert.match(foundingMission.description, /in-game guild charter/)
+  assert.match(realm.detail, /Alliance/)
+  assert.match(realm.detail, /American PvP realm/)
+})
+
+test('recruitment copy describes an active guild, not one being founded', () => {
+  const copy = JSON.stringify([
+    recruitmentFacts.map(({ label, value, detail }) => [label, value, detail]),
+    foundingMission,
+  ])
+
+  assert.doesNotMatch(copy, /found(ing|ed)?\b|launch|sign the/i)
 })
 
 test('founding mission sends visitors to recruitment and members to quests', () => {

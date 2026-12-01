@@ -1,13 +1,12 @@
 import { useState } from 'react'
 import Button from '../DesignSystem/Button.jsx'
 import { useGuildHref } from '../Guild/guildContext.js'
+import Modal from '../Modal/Modal.jsx'
 import PageShell from '../PageShell/PageShell.jsx'
 import PublicJoinCallout from '../PublicJoinCallout/PublicJoinCallout.jsx'
-import heroSigil from '../assets/06.png'
-import closingSigil from '../assets/02.png'
 import './Charter.css'
 
-// Each shield carries one charge, drawn on a 48 by 56 field.
+// A heraldic charge for each principle.
 const CHARGES = {
   // A keep with its gate open.
   return: <path d="M14 39V17h4v4h4v-4h4v4h4v-4h4v22h-6v-7a4 4 0 0 0-8 0v7zM14 25h20" />,
@@ -211,61 +210,83 @@ const EXPECTATIONS = [
   'Make some friends.',
 ]
 
-function Principle({ principle, open, onToggle, ranksHref }) {
-  const { id, title, summary, content } = principle
-  const panelId = `charter-${id}`
-  const summaryId = `${panelId}-summary`
+const PARTING = `Build something useful enough that the next person does not have to
+  start from zero. When your turn comes to wander away from Azeroth, leave
+  behind a guild a little stronger than the one that welcomed you.`
+
+function Expectations({ className }) {
+  return (
+    <ul className={className}>
+      {EXPECTATIONS.map((expectation) => <li key={expectation}>{expectation}</li>)}
+    </ul>
+  )
+}
+
+function Closing() {
+  return (
+    <div className="charter-closing">
+      <p className="charter-closing__maxim">Leave it stronger.</p>
+      <p className="charter-closing__motto" lang="la">Servimus ut permaneat.</p>
+      <p className="charter-closing__translation">We serve so that it may endure.</p>
+    </div>
+  )
+}
+
+function PrincipleCard({ principle, onOpen }) {
+  const { id, title, summary } = principle
+  const summaryId = `charter-${id}-summary`
 
   return (
-    <li className={`charter__principle${open ? ' charter__principle--open' : ''}`}>
-      <div className="charter__card">
-        <svg className="charter__shield" viewBox="0 0 48 56" aria-hidden="true">
-          <path className="charter__shield-field" d="M4 4h40v25c0 12-8 19-20 24C12 48 4 41 4 29z" />
-          {CHARGES[id]}
-        </svg>
-        <h3>
-          <button
-            type="button"
-            className="charter__toggle"
-            aria-expanded={open}
-            aria-controls={panelId}
-            aria-describedby={summaryId}
-            onClick={() => onToggle(id)}
-          >
-            {title}
-          </button>
-        </h3>
-        <p className="charter__summary" id={summaryId}>{summary}</p>
-        <span className="charter__chevron" aria-hidden="true" />
-      </div>
-
-      <div className="charter__panel" id={panelId}>
-        <div className="charter__panel-clip">
-          <div className="charter__prose">{content(ranksHref)}</div>
-        </div>
-      </div>
+    <li className="charter__card">
+      <svg className="charter__icon" viewBox="8 8 32 38" aria-hidden="true">{CHARGES[id]}</svg>
+      <h3>
+        <button
+          type="button"
+          className="charter__open"
+          aria-haspopup="dialog"
+          aria-describedby={summaryId}
+          onClick={() => onOpen(id)}
+        >
+          {title}
+        </button>
+      </h3>
+      <p className="charter__summary" id={summaryId}>{summary}</p>
+      <span className="charter__chevron" aria-hidden="true" />
     </li>
   )
 }
 
+function FullCharter({ ranksHref }) {
+  return (
+    <div className="charter-reading">
+      {PRINCIPLES.map(({ id, title, content }) => (
+        <section key={id}>
+          <h2>{title}</h2>
+          {content(ranksHref)}
+        </section>
+      ))}
+      <section>
+        <h2>What we ask</h2>
+        <Expectations className="charter-reading__expectations" />
+        <p>{PARTING}</p>
+      </section>
+      <Closing />
+    </div>
+  )
+}
+
+// What a reading modal can show, besides one principle by its id.
+const FULL_CHARTER = 'full'
+
 function Charter() {
   const ranksHref = useGuildHref()('/ranks')
-  const [openIds, setOpenIds] = useState([])
-  const allOpen = openIds.length === PRINCIPLES.length
-
-  function togglePrinciple(id) {
-    setOpenIds((ids) => (ids.includes(id) ? ids.filter((openId) => openId !== id) : [...ids, id]))
-  }
-
-  function toggleAll() {
-    setOpenIds(allOpen ? [] : PRINCIPLES.map(({ id }) => id))
-  }
+  const [reading, setReading] = useState(null)
+  const principle = PRINCIPLES.find(({ id }) => id === reading)
 
   return (
     <PageShell title="Holdfast Charter" centered>
       <article className="charter">
         <header className="charter__hero">
-          <img className="charter__sigil" src={heroSigil} alt="" width="300" height="300" />
           <h1>
             <span className="charter__label">The Holdfast Charter</span>{' '}
             <span className="charter__headline">Built to come back to.</span>
@@ -277,56 +298,52 @@ function Charter() {
           </p>
         </header>
 
-        <section className="charter__principles" aria-labelledby="charter-principles-title">
+        <section aria-labelledby="charter-principles-title">
           <div className="charter__section-header">
             <h2 id="charter-principles-title">Our principles</h2>
-            <Button variant="ghost" size="sm" className="charter__read-all" aria-expanded={allOpen} onClick={toggleAll}>
-              {allOpen ? 'Close full charter' : 'Read full charter'}
+            <Button
+              variant="ghost"
+              size="sm"
+              className="charter__read-all"
+              aria-haspopup="dialog"
+              onClick={() => setReading(FULL_CHARTER)}
+            >
+              Read full charter
             </Button>
           </div>
 
           <ul className="charter__grid">
-            {PRINCIPLES.map((principle) => (
-              <Principle
-                key={principle.id}
-                principle={principle}
-                open={openIds.includes(principle.id)}
-                onToggle={togglePrinciple}
-                ranksHref={ranksHref}
-              />
+            {PRINCIPLES.map((item) => (
+              <PrincipleCard key={item.id} principle={item} onOpen={setReading} />
             ))}
           </ul>
         </section>
 
         <section className="charter__ask" aria-labelledby="charter-ask-title">
           <h2 id="charter-ask-title">What we ask of you</h2>
-
-          <ul className="charter__expectations">
-            {EXPECTATIONS.map((expectation) => <li key={expectation}>{expectation}</li>)}
-          </ul>
-
-          <p className="charter__parting">
-            Build something useful enough that the next person does not have to
-            start from zero. When your turn comes to wander away from Azeroth,
-            leave behind a guild a little stronger than the one that welcomed
-            you.
-          </p>
+          <Expectations className="charter__expectations" />
+          <p className="charter__parting">{PARTING}</p>
         </section>
 
-        <footer className="charter__closing">
-          <img className="charter__sigil" src={closingSigil} alt="" width="300" height="300" loading="lazy" />
-          <p className="charter__maxim">Leave it stronger.</p>
-          <p className="charter__motto">
-            <span lang="la">Servimus ut permaneat.</span>
-            <em>We serve so that it may endure.</em>
-          </p>
-        </footer>
+        <Closing />
 
         <PublicJoinCallout
           title="Ready to help build it?"
           description="Meet the guild, find your place, and help us leave Azeroth a little stronger than we found it."
         />
       </article>
+
+      {principle ? (
+        <Modal title={principle.title} size="charter" align="left" onClose={() => setReading(null)}>
+          <div className="charter-reading">{principle.content(ranksHref)}</div>
+        </Modal>
+      ) : null}
+
+      {reading === FULL_CHARTER ? (
+        <Modal title="The Holdfast Charter" size="charter" align="left" onClose={() => setReading(null)}>
+          <FullCharter ranksHref={ranksHref} />
+        </Modal>
+      ) : null}
     </PageShell>
   )
 }
