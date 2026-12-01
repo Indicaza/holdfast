@@ -45,7 +45,7 @@ Only the US Alliance PvP house is collected: **`api:us:house-110`** (CAMWOW US2 
 3. **Turn it on.** Set the Blizzard rollout to the single line `api:us:house-110` and 0%. Leave in-game scans off with an empty 0% rollout. Turn on Blizzard and save. Within a few minutes the log shows `[market] api:us:house-110: auctions recorded …`; every other house stays "not in rollout".
 4. **Check the next day**, after a nightly backup: house 110 is current, `marketBytes` grew as expected, and the log has no repeated `refresh failed`.
 
-Collection throttles at 2.5 GiB and pauses at 3 GiB (`DATA_RETENTION.md`). With retention off nothing frees space, so it **will** reach the cap and pause. Nightly backups on a PC do not change that: only verified archive replicas (`gw archive`) allow history to be deleted, and only after `ARCHIVE_RETENTION=on` is approved ("Activation runbook"). By default that needs two replica computers.
+Collection throttles at 2.5 GiB and pauses at 3 GiB (`DATA_RETENTION.md`). With retention off nothing frees space, so it **will** reach the cap and pause. Nightly backups on a PC do not change that: only verified archive replicas (`gw archive`) allow history to be deleted, and only after `ARCHIVE_RETENTION=on` is approved ("Activation runbook"). Production is set up for one archive PC.
 
 **Roll back:** "Stop all Auction House ingestion now" (kill switch), or "Pause both sources". Prices already stored stay, marked with their age.
 

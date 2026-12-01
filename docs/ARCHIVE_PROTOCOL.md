@@ -195,7 +195,7 @@ console; using it does not require site.admin, and site.admin alone does not
 confer it. Revoking the device or the permission stops every v2 call at once
 (checked per request and again before serving bytes). Slots are never reused.
 `required = 1` replicas form the prune quorum; production refuses to prune any
-gated dataset while fewer than `ARCHIVE_REQUIRED_REPLICAS` (default 2)
+gated dataset while fewer than `ARCHIVE_REQUIRED_REPLICAS` (default 2; production uses 1)
 required replicas are registered.
 
 ## HTTP API (device bearer auth, under `/api/bridge/archive/v2`)

@@ -22,6 +22,7 @@ import {
   attestLegacyRecordsInDatabase,
   authorizeReplicaInDatabase,
   dropReplicatedPayloadsInDatabase,
+  heldPayloadBytesInDatabase,
   journalSeqInDatabase,
   listBatchHeadersInDatabase,
   listOutstandingBatchesInDatabase,
@@ -515,4 +516,19 @@ test("attested coverage: a record changed after the attestation stays an obligat
     partition: { market: API.marketKey, source: "official_api" }, records: stale, now: T + 130 }));
   assert.deepEqual([result.matched, result.mismatched, result.coveredBatches], [0, 2, 0]);
   assert.ok(outstandingIds(b).includes(daily.batchId));
+}));
+
+test("sealing waits while too many payloads are stored; the rows stay pending and are sealed once there is room", () => withHttpApp(async () => {
+  replicas("only-pc");
+  for (let hour = 0; hour < 4; hour += 1) snapshot(T + hour * 3600, 100 + hour);
+  const now = () => T + DAY;
+  const first = await runArchiveSealerTick({ now, batchesPerTick: 50, maxHeldBytes: 1 });
+  assert.deepEqual([first.sealed, first.skipped, first.more], [1, "held_payloads", false], "stops after the batch that reaches the limit");
+  assert.ok(withGuildDatabase(heldPayloadBytesInDatabase) > 0);
+  const waiting = await runArchiveSealerTick({ now, batchesPerTick: 50, maxHeldBytes: 1 });
+  assert.deepEqual([waiting.sealed, waiting.skipped], [0, "held_payloads"]);
+  const room = await runArchiveSealerTick({ now, batchesPerTick: 200 });
+  assert.ok(room.sealed > 0);
+  assert.equal(room.skipped, null);
+  assert.equal(withGuildDatabase((db) => archiveBacklogInDatabase(db)).unsealedTotal, 0, "nothing was lost");
 }));
