@@ -1,0 +1,441 @@
+.modal__panel--armory:has(.armory-shell--app) {
+  width: min(100%, 67rem);
+  border-color: rgb(255 255 255 / .13);
+  background: #101318;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .07), 0 1.5rem 4rem rgb(0 0 0 / .55);
+  color-scheme: dark;
+}
+
+.armory-shell--app {
+  --armory-line: var(--gw-line);
+  --armory-ink: var(--gw-text);
+  --armory-muted: var(--gw-dim);
+  --armory-page: var(--gw-bg-2);
+  background: linear-gradient(145deg, rgb(255 255 255 / .035), transparent 48%), var(--gw-panel);
+  font-size: .875rem;
+}
+
+.armory-shell--app :is(h2, h3) {
+  font-family: inherit;
+}
+
+.armory-app-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem 1.25rem;
+  padding: 1rem 3.65rem 1rem var(--armory-pad);
+}
+
+.armory-app-head {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: .15rem .75rem;
+}
+
+.armory-app-head__icon {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  grid-row: span 2;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--armory-class-color, var(--gw-dim)) 54%, var(--gw-panel));
+  border-radius: var(--gw-radius-sm);
+  background: var(--gw-bg-2);
+  color: var(--armory-class-color, var(--gw-dim));
+}
+
+.armory-app-head__text {
+  display: grid;
+  align-content: center;
+  min-width: 0;
+  gap: .2rem;
+}
+
+.armory-app-head h2 {
+  display: flex;
+  align-items: baseline;
+  gap: .4rem;
+  margin: 0;
+  color: var(--gw-text);
+  font-size: clamp(1.14rem, 2.5vw, 1.45rem);
+  font-weight: 680;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.armory-app-head__main {
+  color: var(--armory-class-color, var(--gw-dim));
+  font-size: .76rem;
+}
+
+.armory-app-head__text p,
+.armory-app-head__sync {
+  margin: 0;
+  color: var(--gw-dim);
+  font-size: .78rem;
+}
+
+.armory-app-head__sync {
+  grid-column: 2;
+}
+
+.armory-switcher {
+  display: grid;
+  flex: 0 1 15rem;
+  min-width: 0;
+  gap: .2rem;
+  color: var(--gw-dim);
+  font-size: .75rem;
+  font-weight: 600;
+}
+
+.armory-switcher select {
+  min-width: 0;
+  min-height: 2.3rem;
+  padding: .3rem 1.6rem .3rem .6rem;
+  font: inherit;
+  font-size: .82rem;
+  cursor: pointer;
+}
+
+.armory-shell--app .armory-tabs {
+  align-items: stretch;
+  gap: .35rem;
+  margin: 0 0 .65rem;
+  padding: 3px;
+}
+
+.armory-shell--app .armory-tabs__tab {
+  --interactive-radius: var(--gw-radius-sm);
+  justify-content: center;
+  min-height: 2.5rem;
+  padding: .45rem .9rem;
+  border: 1px solid transparent;
+  background: transparent;
+  box-shadow: none;
+  color: var(--key-ink);
+}
+
+.armory-shell--app .armory-tabs__tab[aria-selected="true"] {
+  border-color: var(--gw-material-edge);
+  color: var(--gw-text);
+}
+
+.armory-shell--app .armory-content,
+.armory-shell--app .armory-shell__state {
+  padding: .65rem;
+  border-color: var(--gw-material-edge);
+  border-radius: var(--gw-radius);
+  box-shadow: var(--gw-material-inset);
+  scrollbar-color: var(--gw-line-2) transparent;
+}
+
+.armory-shell--app .armory-empty,
+.armory-shell--app .talent-empty {
+  border: 0;
+  background: none;
+}
+
+.armory-shell--app .armory-empty > span {
+  display: none;
+}
+
+.armory-retry {
+  padding: .5rem .8rem;
+  cursor: pointer;
+}
+
+.armory-shell--app .character-sheet__stats,
+.armory-shell--app .paper-doll.paper-doll--sheet .paper-doll__layout {
+  border-color: var(--gw-material-edge);
+  border-radius: var(--gw-radius-sm);
+  background: linear-gradient(145deg, rgb(255 255 255 / .035), transparent 58%), var(--gw-panel);
+  box-shadow: inset 0 1px 0 var(--gw-material-light);
+}
+
+.armory-shell--app .paper-doll--sheet .paper-doll__figure--empty {
+  background:
+    linear-gradient(180deg, rgb(9 10 13 / .16), rgb(9 10 13 / .32)),
+    var(--paper-doll-scene, var(--gw-bg)) center bottom / cover no-repeat;
+  box-shadow: var(--gw-material-inset);
+}
+
+.armory-shell--app .paper-doll--sheet .paper-doll__weapons {
+  border-color: var(--gw-line);
+}
+
+.armory-shell--app .paper-doll--sheet .paper-doll__slot {
+  border: 1px solid var(--gw-material-edge);
+  border-radius: 5px;
+  background: var(--gw-material-well);
+  box-shadow: var(--gw-material-inset);
+}
+
+.armory-shell--app .paper-doll--sheet .paper-doll__slot--filled:hover {
+  border-color: var(--slot-quality);
+  filter: none;
+}
+
+.armory-shell--app .paper-doll--sheet .paper-doll__slot--filled:focus-visible,
+.armory-shell--app :is(.talent-node, .bag-slot, .organized-item, .prof-category__header, .prof-recipe):focus-visible {
+  outline: var(--focus-ring-width) solid var(--gw-material-focus);
+  outline-offset: 1px;
+}
+
+.armory-shell--app .character-sheet__stats {
+  padding: .8rem;
+  background-image: linear-gradient(180deg, rgb(16 19 24 / .89), var(--gw-panel) 15rem), var(--character-stats-art);
+  background-position: center top;
+  background-size: cover;
+  scrollbar-color: var(--gw-line-2) transparent;
+}
+
+.armory-shell--app .wow-stats__plate {
+  padding: .45rem .55rem;
+  border-bottom: 1px solid var(--gw-material-edge);
+  background: transparent;
+  filter: none;
+  color: var(--gw-text);
+  text-align: start;
+  text-shadow: none;
+}
+
+.armory-shell--app .wow-stats__ilvl {
+  padding: .5rem .55rem;
+  border-radius: var(--gw-radius-sm);
+  background: var(--gw-material-well);
+  box-shadow: var(--gw-material-inset);
+  color: var(--gw-text);
+  font-family: inherit;
+  text-align: start;
+  text-shadow: none;
+}
+
+.armory-shell--app .wow-stat {
+  padding-block: .28rem;
+}
+
+.armory-shell--app .wow-stat dt {
+  color: var(--gw-dim);
+}
+
+.armory-shell--app .wow-stats dl > .wow-stat:nth-child(even),
+.armory-shell--app .wow-stats dl > .wow-stat:hover {
+  background: var(--gw-hover);
+}
+
+.armory-shell--app .talent-panel {
+  border-color: var(--gw-material-edge);
+  border-radius: var(--gw-radius-sm);
+  box-shadow: none;
+}
+
+.armory-shell--app .talent-panel--invested {
+  border-color: color-mix(in srgb, var(--armory-class-color, var(--gw-dim)) 45%, var(--gw-panel));
+}
+
+.armory-shell--app .talent-panel__header {
+  background: var(--gw-panel-2);
+}
+
+.armory-shell--app .talent-panel__icon {
+  border: 1px solid var(--gw-material-edge);
+  border-radius: var(--gw-radius-sm);
+  box-shadow: none;
+}
+
+.armory-shell--app .talent-panel--invested .talent-panel__points b {
+  color: color-mix(in srgb, var(--armory-class-color, var(--gw-dim)) 54%, var(--gw-text));
+}
+
+.armory-shell--app :is(.inventory-pane__views, .organized-inventory, .professions-pane__page) {
+  border-color: var(--gw-material-edge);
+  border-radius: var(--gw-radius-sm);
+  background: var(--gw-panel);
+  box-shadow: none;
+}
+
+.armory-shell--app .inventory-pane__views {
+  margin: 3px auto .5rem 3px;
+  padding: 2px;
+  background: var(--gw-bg-2);
+}
+
+.armory-shell--app .inventory-pane__views button {
+  min-height: 2rem;
+  border-radius: var(--gw-radius-sm);
+  color: var(--key-ink);
+}
+
+.armory-shell--app .inventory-pane__views button[aria-pressed="true"] {
+  color: var(--gw-text);
+}
+
+.armory-shell--app .organized-inventory {
+  width: min(100%, 54rem);
+  margin: 0 auto 1rem;
+}
+
+.armory-shell--app .organized-inventory__toolbar {
+  border-color: var(--gw-line);
+  background: transparent;
+}
+
+.armory-shell--app .organized-inventory__toolbar strong {
+  color: var(--gw-text);
+}
+
+.armory-shell--app .organized-inventory__groups {
+  gap: .4rem;
+}
+
+.armory-shell--app .organized-group {
+  border-color: var(--gw-line);
+  background: var(--gw-bg-2);
+}
+
+.armory-shell--app .organized-group summary {
+  background: var(--gw-panel-2);
+  color: var(--gw-text);
+}
+
+.armory-shell--app .organized-group summary::before {
+  border-left-color: var(--gw-dim);
+}
+
+.armory-shell--app .organized-group summary:focus-visible {
+  outline: var(--focus-ring-width) solid var(--gw-material-focus);
+  outline-offset: -2px;
+}
+
+.armory-shell--app .organized-group ul {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+}
+
+.armory-shell--app .bag-window__background {
+  background: var(--gw-panel);
+}
+
+.armory-shell--app .bag-window__title {
+  color: var(--gw-text);
+}
+
+.armory-shell--app :is(.bag-search, .prof-list__search) {
+  border-color: var(--gw-material-edge);
+  border-radius: var(--gw-radius-sm);
+  background: var(--gw-material-well);
+  box-shadow: var(--gw-material-inset);
+  color: var(--gw-text);
+}
+
+.armory-shell--app .professions-pane {
+  --prof-gold: var(--gw-text);
+  --prof-edge: var(--gw-material-edge);
+  --prof-ink: var(--gw-bg-2);
+}
+
+.armory-shell--app .professions-pane__title {
+  padding: .65rem .8rem;
+  border-color: var(--gw-line);
+  background: var(--gw-panel-2);
+  box-shadow: none;
+}
+
+.armory-shell--app .professions-pane__portrait .wow-icon {
+  border-color: var(--gw-material-edge);
+  border-radius: var(--gw-radius-sm);
+  box-shadow: none;
+}
+
+.armory-shell--app .prof-rail-button {
+  --interactive-radius: var(--gw-radius-sm);
+  padding: .36rem;
+  border: 1px solid transparent;
+  border-radius: var(--gw-radius-sm);
+  background: transparent;
+  box-shadow: none;
+  filter: none;
+}
+
+.armory-shell--app .prof-rail-button[aria-pressed="true"] {
+  border-color: var(--gw-material-focus);
+}
+
+.armory-shell--app .prof-rail-button .wow-icon img {
+  transform: none;
+}
+
+.armory-shell--app .prof-overview--workspace {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+}
+
+.armory-shell--app .prof-overview--workspace .prof-card {
+  align-content: center;
+  min-height: 7.1rem;
+  padding: .75rem;
+  border: 1px solid var(--gw-material-edge);
+  border-radius: var(--gw-radius-sm);
+  background:
+    linear-gradient(95deg, var(--gw-panel-2) 25%, rgb(21 25 32 / .67)),
+    var(--prof-card) center / cover no-repeat;
+  box-shadow: inset 0 1px 0 var(--gw-material-light);
+}
+
+.armory-shell--app .prof-overview--workspace .prof-spell {
+  padding: .36rem .45rem;
+}
+
+.armory-shell--app :is(.prof-spell__icon, .prof-spell:hover .prof-spell__icon) {
+  box-shadow: 0 0 0 1px var(--gw-material-edge);
+}
+
+.armory-shell--app :is(.prof-list, .prof-schematic) {
+  border: 1px solid var(--gw-line);
+  background: var(--gw-bg-2);
+  box-shadow: none;
+}
+
+.armory-shell--app .prof-category__header {
+  min-height: 1.9rem;
+  border-radius: 4px;
+  background: var(--gw-panel-2);
+}
+
+.armory-shell--app .prof-recipe.is-selected {
+  background: var(--gw-hover);
+  box-shadow: inset 2px 0 var(--gw-material-focus);
+}
+
+@media (max-width: 40rem) {
+  .armory-app-bar {
+    flex-wrap: wrap;
+    padding: .85rem 3.2rem .55rem var(--armory-pad);
+  }
+
+  .armory-switcher {
+    flex-basis: 100%;
+  }
+
+  .armory-shell--app .armory-tabs__tab {
+    flex: 1 0 auto;
+    padding-inline: .45rem;
+  }
+
+  .armory-shell--app .armory-content {
+    padding: .45rem;
+  }
+
+  .armory-shell--app .organized-inventory__toolbar {
+    flex-wrap: wrap;
+    gap: .55rem;
+  }
+
+  .armory-shell--app .organized-inventory__toolbar .bag-search {
+    width: 100%;
+  }
+}

@@ -156,7 +156,7 @@
     }
   }
 
-  &:where([aria-current="page"], [aria-current="true"], [aria-pressed="true"], .navbar__menu-button[aria-expanded="true"], .navbar__account-button[aria-expanded="true"]) {
+  &:where([aria-current="page"], [aria-current="true"], [aria-pressed="true"], .gw-tactile[aria-selected="true"], .navbar__menu-button[aria-expanded="true"], .navbar__account-button[aria-expanded="true"]) {
     /* A latched key stays down: it does not swell on hover. */
     --key-scale: 1;
     color: var(--key-on-ink);
@@ -169,9 +169,9 @@
   }
 
   /* Pressed, but not latched: the well is unlit. */
-  &:where(:active):where(:not([aria-current="page"], [aria-current="true"], [aria-pressed="true"], .navbar__menu-button[aria-expanded="true"], .navbar__account-button[aria-expanded="true"])) { --key-on-backlight: transparent; }
+  &:where(:active):where(:not([aria-current="page"], [aria-current="true"], [aria-pressed="true"], .gw-tactile[aria-selected="true"], .navbar__menu-button[aria-expanded="true"], .navbar__account-button[aria-expanded="true"])) { --key-on-backlight: transparent; }
 
-  &:where(:active, [aria-current="page"], [aria-current="true"], [aria-pressed="true"], .navbar__menu-button[aria-expanded="true"], .navbar__account-button[aria-expanded="true"])::before {
+  &:where(:active, [aria-current="page"], [aria-current="true"], [aria-pressed="true"], .gw-tactile[aria-selected="true"], .navbar__menu-button[aria-expanded="true"], .navbar__account-button[aria-expanded="true"])::before {
     box-shadow:
       inset 0 0 0 transparent,
       inset 0 0 0 transparent,
@@ -181,7 +181,7 @@
       0 0 0 transparent;
   }
 
-  &:where(:active, [aria-current="page"], [aria-current="true"], [aria-pressed="true"], .navbar__menu-button[aria-expanded="true"], .navbar__account-button[aria-expanded="true"])::after { opacity: 1; }
+  &:where(:active, [aria-current="page"], [aria-current="true"], [aria-pressed="true"], .gw-tactile[aria-selected="true"], .navbar__menu-button[aria-expanded="true"], .navbar__account-button[aria-expanded="true"])::after { opacity: 1; }
 
   &:where(:disabled, [aria-disabled="true"]) { --key-scale: 1; }
 
@@ -190,7 +190,7 @@
     box-shadow: inset 1px 1px 2px var(--key-light);
   }
 
-  &:where(:disabled, [aria-disabled="true"]):where(:not([aria-current="page"], [aria-current="true"], [aria-pressed="true"], .navbar__menu-button[aria-expanded="true"], .navbar__account-button[aria-expanded="true"]))::after { opacity: 0; }
+  &:where(:disabled, [aria-disabled="true"]):where(:not([aria-current="page"], [aria-current="true"], [aria-pressed="true"], .gw-tactile[aria-selected="true"], .navbar__menu-button[aria-expanded="true"], .navbar__account-button[aria-expanded="true"]))::after { opacity: 0; }
 
   @media (prefers-reduced-motion: reduce) {
     &::before,
