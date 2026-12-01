@@ -1,7 +1,7 @@
 // The explore views' pure logic: where each drop is best farmed, and the
 // shared scale for rate bars. Tested without a browser.
 
-import { disciplineLabel, formatCount, formatRate, observationLabel } from '../Intelligence/Farming/farmingModel.js'
+import { disciplineLabel, formatCount, formatRate, observationLabel, sourceKindLabel, titleCase } from '../Intelligence/Farming/farmingModel.js'
 
 const CONFIDENCE_RANK = Object.freeze({ low: 0, medium: 1, high: 2, very_high: 3 })
 
@@ -79,27 +79,60 @@ export function sourceHref(sourceKey, { item = '' } = {}) {
   return `/map?${params}`
 }
 
-// Everything the palette can jump to, in the order it lists them: drops that
-// match the search, the sources that produce them, the player's characters
-// and the app's pages.
-export function paletteEntries({ query = '', sources = [], characters = [], views = [] } = {}) {
+// Opens a source's details on the map. Creatures' loot is only there (the drop
+// rates cover gathering), and so is everything a guest can open.
+export function mapSourceHref(sourceKey) {
+  const params = new URLSearchParams({ resource: sourceKey })
+  const server = new URLSearchParams(globalThis.location?.search || '').get('server')
+  if (server) params.set('server', server)
+  return `/map?${params}`
+}
+
+// Public sources carry their kind only in their key (mining:ore-vein:…).
+function sourceKind(source) {
+  return source.kind || String(source.sourceKey || '').split(':')[1] || ''
+}
+
+function sourceEntry(source, type, group, publicData) {
+  const place = source.primaryZone || (source.zones ? `${formatCount(source.zones)} zone${source.zones === 1 ? '' : 's'}` : '')
+  return {
+    id: `source:${source.sourceKey}`,
+    group,
+    kind: type,
+    type: type === 'creature' ? 'Creature' : sourceKindLabel(sourceKind(source)) || 'Resource',
+    remote: true,
+    label: source.name,
+    detail: [
+      source.discipline === 'loot' ? titleCase(source.creatureType) : disciplineLabel(source.discipline),
+      place,
+      `${formatCount(source.observations)} ${observationLabel(source.discipline, source.observations)}`,
+    ].filter(Boolean).join(' · '),
+    source,
+    href: publicData || source.discipline === 'loot' ? mapSourceHref(source.sourceKey) : sourceHref(source.sourceKey),
+  }
+}
+
+// Everything the palette can jump to, in the order it lists them: items (drops
+// that match, then the catalog), resources, creatures, the player's characters
+// and the app's pages. Sources and items are the server's answer to
+// `remoteQuery`, which trails what is typed (`query`) while a search runs.
+export function paletteEntries({ query = '', remoteQuery = query, sources = [], items = [], itemHref, characters = [], views = [], publicData = false } = {}) {
   const needle = query.trim().toLowerCase()
+  const searched = Boolean(remoteQuery?.trim())
   const matches = (value) => !needle || String(value || '').toLowerCase().includes(needle)
   const entries = []
 
-  if (needle) {
-    const drops = []
-    for (const source of sources) {
-      for (const match of source.matches || []) {
-        drops.push({ source, match })
-      }
-    }
-    drops.sort((a, b) => (Number(b.match.rate) || 0) - (Number(a.match.rate) || 0))
-    for (const { source, match } of drops.slice(0, 6)) {
+  if (searched) {
+    const drops = sources.flatMap((source) => (source.matches || []).map((match) => ({ source, match })))
+      .sort((a, b) => (Number(b.match.rate) || 0) - (Number(a.match.rate) || 0))
+      .slice(0, 6)
+    for (const { source, match } of drops) {
       entries.push({
         id: `drop:${source.sourceKey}:${match.itemKey}`,
-        group: 'Drops',
-        kind: 'drop',
+        group: 'Items',
+        kind: 'item',
+        type: 'Drop',
+        remote: true,
         label: match.name,
         detail: `${formatRate(match.rate)} from ${source.name}${source.primaryZone ? ` · ${source.primaryZone}` : ''}`,
         item: match,
@@ -107,19 +140,29 @@ export function paletteEntries({ query = '', sources = [], characters = [], view
         href: sourceHref(source.sourceKey, { item: match.itemKey }),
       })
     }
+    for (const item of items) {
+      entries.push({
+        id: `item:${item.itemId}`,
+        group: 'Items',
+        kind: 'item',
+        type: 'Item',
+        remote: true,
+        label: item.name,
+        detail: item.category?.length ? item.category.join(' · ') : 'Item Catalog',
+        item,
+        href: itemHref?.(item),
+      })
+    }
   }
 
-  for (const source of sources.slice(0, needle ? 8 : 5)) {
-    entries.push({
-      id: `source:${source.sourceKey}`,
-      group: needle ? 'Sources' : 'Most observed sources',
-      kind: 'source',
-      label: source.name,
-      detail: `${disciplineLabel(source.discipline)} · ${source.primaryZone || 'Zone unknown'} · ${formatCount(source.observations)} ${observationLabel(source.discipline, source.observations)}`,
-      item: source.icon,
-      source,
-      href: sourceHref(source.sourceKey),
-    })
+  const creatures = sources.filter((source) => sourceKind(source) === 'creature')
+  const resources = sources.filter((source) => sourceKind(source) !== 'creature')
+  if (searched) {
+    entries.push(...resources.slice(0, 6).map((source) => sourceEntry(source, 'resource', 'Resources', publicData)))
+    entries.push(...creatures.slice(0, 5).map((source) => sourceEntry(source, 'creature', 'Creatures', publicData)))
+  } else {
+    entries.push(...sources.slice(0, 5).map((source) =>
+      sourceEntry(source, sourceKind(source) === 'creature' ? 'creature' : 'resource', 'Most observed', publicData)))
   }
 
   for (const character of characters.filter((entry) => matches(entry.name) || matches(entry.className) || matches(entry.realm)).slice(0, needle ? 5 : 3)) {
@@ -127,6 +170,7 @@ export function paletteEntries({ query = '', sources = [], characters = [], view
       id: `character:${character.id}`,
       group: 'Your characters',
       kind: 'character',
+      type: 'Character',
       label: character.name,
       detail: [character.level ? `Level ${character.level}` : '', character.race, character.className, character.realm].filter(Boolean).join(' · '),
       character,
@@ -134,7 +178,7 @@ export function paletteEntries({ query = '', sources = [], characters = [], view
   }
 
   for (const view of views.filter((entry) => matches(entry.label) || matches(entry.description))) {
-    entries.push({ id: `view:${view.id}`, group: 'Go to', kind: 'view', label: view.label, detail: view.description, icon: view.icon, href: view.href })
+    entries.push({ id: `view:${view.id}`, group: 'Go to', kind: 'view', type: 'Page', label: view.label, detail: view.description, icon: view.icon, href: view.href })
   }
 
   return entries

@@ -64,19 +64,38 @@ test('a source link opens its page in Drop rates, keeping the item and server', 
   assert.equal(sourceHref('mining:ore-vein:copper'), '/map?source=mining%3Aore-vein%3Acopper&view=drops')
 })
 
-test('the palette lists matching drops by chance, then sources, characters and pages', () => {
+test('the palette lists items, then resources, creatures, characters and pages', () => {
   const sources = [
     source('Peacebloom', [], { matches: [{ ...lichen, rate: 0.024 }] }),
     source('Earthroot', [], { matches: [{ ...lichen, rate: 0.047 }] }),
+    { sourceKey: 'loot:creature:npc-30', name: 'Lichen Spider', discipline: 'loot', creatureType: 'beast', observations: 3, zones: 2 },
   ]
+  const items = [{ itemId: 99, name: 'Lichen Salve', category: ['Consumables', 'Potions'] }]
   const characters = [{ id: 'c1', name: 'Lichenna', className: 'Druid', level: 20 }, { id: 'c2', name: 'Mira', className: 'Rogue' }]
   const views = [{ id: 'farming', label: 'Drop rates', description: 'Every node', href: '/dashboard/farming' }]
-  const entries = paletteEntries({ query: 'lichen', sources, characters, views })
-  assert.deepEqual(entries.map((entry) => entry.group), ['Drops', 'Drops', 'Sources', 'Sources', 'Your characters'])
+  const entries = paletteEntries({ query: 'lichen', sources, items, itemHref: (item) => `/items/${item.itemId}`, characters, views })
+  assert.deepEqual(entries.map((entry) => entry.group), ['Items', 'Items', 'Items', 'Resources', 'Resources', 'Creatures', 'Your characters'])
+  assert.deepEqual(entries.map((entry) => entry.kind), ['item', 'item', 'item', 'resource', 'resource', 'creature', 'character'])
   assert.equal(entries[0].detail, '4.70% from Earthroot · Elwynn Forest')
   assert.match(entries[0].href, /source=herbalism%3Aherb-node%3Aearthroot&item=item%3A1/)
-  assert.equal(entries[4].character.id, 'c1')
+  assert.equal(entries[2].href, '/items/99')
+  assert.equal(entries[2].detail, 'Consumables · Potions')
+  assert.equal(entries[3].type, 'Herb')
+  // Drop rates do not cover creatures' loot, so they open on the map.
+  assert.equal(entries[5].href, '/map?resource=loot%3Acreature%3Anpc-30')
+  assert.equal(entries[5].detail, 'Beast · 2 zones · 3 loots')
+  assert.equal(entries[6].character.id, 'c1')
 
-  const idle = paletteEntries({ query: '', sources, characters, views })
-  assert.deepEqual(idle.map((entry) => entry.group), ['Most observed sources', 'Most observed sources', 'Your characters', 'Your characters', 'Go to'])
+  const idle = paletteEntries({ query: '', sources: sources.slice(0, 2), characters, views })
+  assert.deepEqual(idle.map((entry) => entry.group), ['Most observed', 'Most observed', 'Your characters', 'Your characters', 'Go to'])
+})
+
+test('the palette opens every source on the map for a guest, and matches pages before the server answers', () => {
+  const views = [{ id: 'map', label: 'World Atlas', href: '/map' }, { id: 'items', label: 'Item Catalog', href: '/items' }]
+  const [vein] = paletteEntries({ query: 'copper', sources: [{ sourceKey: 'mining:ore-vein:copper-vein', name: 'Copper Vein', discipline: 'mining', observations: 1 }], publicData: true })
+  assert.equal(vein.href, '/map?resource=mining%3Aore-vein%3Acopper-vein')
+  assert.equal(vein.type, 'Vein')
+
+  const typing = paletteEntries({ query: 'atlas', remoteQuery: null, views })
+  assert.deepEqual(typing.map((entry) => entry.label), ['World Atlas'])
 })

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { signInReturnTo } from '../Auth/returnTo.js'
 import { useSession } from '../Auth/sessionContext.js'
@@ -16,7 +16,7 @@ import PageLoading from '../PageLoading/PageLoading.jsx'
 import PageShell from '../PageShell/PageShell.jsx'
 import { accountMenuLinks, siteHomeLink } from '../navigation.js'
 import { matchRoute } from '../routing.js'
-import CommandPalette from './CommandPalette.jsx'
+import CommandPalette, { SearchTrigger } from './CommandPalette.jsx'
 import GuestPrompt from './GuestPrompt.jsx'
 import PlayerCharacters from './PlayerCharacters.jsx'
 import FavoriteAuctions from '../Market/FavoriteAuctions.jsx'
@@ -49,6 +49,8 @@ import './PlayerApp.css'
 const AccountPage = lazy(() => import('../Account/Account.jsx'))
 const Items = lazy(() => import('../Items/Items.jsx'))
 const Guildweaver = lazy(() => import('../Guildweaver/Guildweaver.jsx'))
+
+const NO_CHARACTERS = Object.freeze([])
 
 const WORKSPACE_TABS = {
   characters: [['roster', 'Characters', 'characters'], ['professions', 'Professions', 'professions']],
@@ -200,6 +202,7 @@ export default function PlayerDashboard({ section = 'dungeons', aliasView = '', 
   const toggleCollapsed = useCallback(() => setCollapsed((value) => !value), [setCollapsed])
   useSidebarShortcut(toggleCollapsed)
   const [searchOpen, setSearchOpen] = useState(false)
+  const searchTriggerRef = useRef(null)
   const openSearch = useCallback(() => setSearchOpen(true), [])
   const closeSearch = useCallback(() => setSearchOpen(false), [])
   const current = DASHBOARD_VIEWS.find((view) => view.id === section) || DASHBOARD_VIEWS[0]
@@ -221,7 +224,7 @@ export default function PlayerDashboard({ section = 'dungeons', aliasView = '', 
   const [mapRequest, setMapRequest] = useState(null)
   const openOnMap = useCallback((source) => setMapRequest({ ...source }), [])
   useEffect(() => { if (!isMap) setMapRequest(null) }, [isMap])
-  useSearchShortcut(session.authenticated ? openSearch : noop)
+  useSearchShortcut(session.status === 'ready' ? openSearch : noop)
 
   useEffect(() => {
     if (!serverScoped || !ready || urlServer === requested) return
@@ -306,7 +309,7 @@ export default function PlayerDashboard({ section = 'dungeons', aliasView = '', 
         mobileOpen={mobileOpen}
         onToggleCollapsed={toggleCollapsed}
         onToggleMobile={setMobileOpen}
-        onOpenSearch={guest ? undefined : openSearch}
+        search={<SearchTrigger ref={searchTriggerRef} open={searchOpen} onOpen={openSearch} />}
         fill={fill}
       >
         {!guest && visibleTabs?.length > 1 ? <WorkspaceTabs tabs={visibleTabs} active={activeTab} server={urlServer} /> : null}
@@ -326,10 +329,19 @@ export default function PlayerDashboard({ section = 'dungeons', aliasView = '', 
           <Suspense fallback={<SkeletonRows rows={5} label={`Loading ${current.label}`} />}>{content}</Suspense>
         </PublicDataContext.Provider>
       </PlayerShell>
-      {!guest ? <>
-        <CommandPalette open={searchOpen} onClose={closeSearch} characters={characters} views={views} onOpenCharacter={openCharacter} onOpenSource={isMap ? openOnMap : undefined} />
-        <CharacterProfileModal apiBase="/api/player/characters" appearance="app" characterId={characterId} onClose={() => openCharacter('')} />
-      </> : null}
+      {/* Signing in or out starts a new search: none of one's results reach the other. */}
+      <CommandPalette
+        key={guest ? 'guest' : userId}
+        open={searchOpen}
+        onClose={closeSearch}
+        triggerRef={searchTriggerRef}
+        characters={guest ? NO_CHARACTERS : characters}
+        views={views}
+        publicData={guest}
+        onOpenCharacter={openCharacter}
+        onOpenSource={isMap ? openOnMap : undefined}
+      />
+      {!guest ? <CharacterProfileModal apiBase="/api/player/characters" appearance="app" characterId={characterId} onClose={() => openCharacter('')} /> : null}
     </>
   )
 }
