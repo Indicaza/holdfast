@@ -1,18 +1,18 @@
-import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import { apiJson } from '../../Api/apiClient.js'
-import { usePublicData } from '../../Api/publicData.js'
-import { disciplineLabel, formatCount } from '../../Intelligence/Farming/farmingModel.js'
+import { PublicDataContext, usePublicData } from '../../Api/publicData.js'
+import { formatCount } from '../../Intelligence/Farming/farmingModel.js'
 import { useLiveRefresh } from '../../Live/liveUpdatesContext.js'
-import WowIcon from '../../WowAssets/WowIcon.jsx'
-import { DisciplineTag, Icon, Tip } from '../ui.jsx'
+import { Icon, Tip } from '../ui.jsx'
 import { AZEROTH_MAP_ID, AZEROTH_RECT, WORLD as WORLD_ART, atlasZone, getAtlas, locateWorldPoint, mapArtUrl } from './atlas.js'
 import {
   HOME_VIEW, MAX_ZOOM, MIN_ZOOM, ZONE_ZOOM, busiestSpots, clampView, fitBounds, fitScale, flightPath, formatCoords, portraitHome,
-  layerWeights, legendGroups, mapUrl, panBy, placeLabels, placePoints, smoothstep, sourceColors, toScreen, toWorld, viewAnchored,
+  isLegendCategorySearch, layerWeights, legendGroups, mapUrl, panBy, placeLabels, placePoints, smoothstep, sourceColors, toScreen, toWorld, viewAnchored,
   worldArtOpacity, zoneArtOpacity, zoneLabelOpacity, zoneTotals, zoomAt, zoomLevel,
 } from './mapModel.js'
 import ResourceDetails from './ResourceDetails.jsx'
+import ResourceLegend, { SourceIcon } from './ResourceLegend.jsx'
 import './ResourceMap.css'
 
 const MAP_TOPICS = ['farming']
@@ -22,21 +22,23 @@ function prefersReducedMotion() {
 }
 
 function useMapData(url, publicData) {
-  const [state, setState] = useState({ status: 'loading', data: null, url })
+  const [state, setState] = useState({ status: 'loading', data: null, url, publicData })
   const [version, setVersion] = useState(0)
-  useLiveRefresh(MAP_TOPICS, () => setVersion((value) => value + 1), { debounceMs: 1500, enabled: !publicData })
+  useLiveRefresh(MAP_TOPICS, () => setVersion((value) => value + 1), { debounceMs: 1500, enabled: Boolean(url) && !publicData })
   useEffect(() => {
+    if (!url) return undefined
     const controller = new AbortController()
-    apiJson(url, { signal: controller.signal })
-      .then((data) => { if (!controller.signal.aborted) setState({ status: 'ready', data, url }) })
+    apiJson(url, { signal: controller.signal, ...(publicData ? { credentials: 'omit' } : {}) })
+      .then((data) => { if (!controller.signal.aborted) setState({ status: 'ready', data, url, publicData }) })
       .catch((error) => {
         if (controller.signal.aborted || error?.name === 'AbortError') return
-        setState((current) => ({ ...current, status: 'error', url, ...(publicData ? { data: null } : {}) }))
+        setState((current) => ({ ...current, status: 'error', url, publicData, ...(publicData ? { data: null } : {}) }))
       })
     return () => controller.abort()
   }, [url, version, publicData])
   const retry = useCallback(() => setVersion((value) => value + 1), [])
-  if (publicData && state.url !== url) return { status: 'loading', data: null, retry }
+  if (!url) return { status: 'ready', data: null, retry }
+  if (state.url !== url && (publicData || state.publicData)) return { status: 'loading', data: null, retry }
   return { ...state, status: state.url === url || state.status === 'error' ? state.status : 'loading', retry }
 }
 
@@ -258,178 +260,6 @@ function drawPoints(canvas, { size, view, placed, colors, display, highlight, ma
   }
 }
 
-function SourceIcon({ source, size = 18 }) {
-  return (
-    <WowIcon
-      iconFileId={source.icon?.iconFileDataId}
-      itemId={source.icon?.itemId}
-      label={source.name}
-      quality={source.icon?.qualityId}
-      size={size}
-    />
-  )
-}
-
-const Legend = memo(function Legend({
-  mode, onMode, groups, colors, hidden, onToggle, onSolo, onGroup, onAll, onDetails, query, onQuery,
-  totalSources, shownSources, spots, spotZone, onSpot, sourcesByKey, unplaced, variant, art, entranceLayer = null, publicData,
-}) {
-  if (mode === 'hidden') return null
-  // The folded sidebar: one icon per resource, each a toggle.
-  if (mode === 'rail') {
-    return (
-      <aside className="gw-rmap__legend gw-rmap__legend--rail" aria-label="Map legend">
-        <ul>
-          {groups.flatMap((group) => group.sources).map((source) => {
-            const on = !hidden.has(source.sourceKey)
-            return (
-              <li key={source.sourceKey}>
-                <Tip label={`${on ? 'Hide' : 'Show'} ${source.name} · ${formatCount(source.observations)}`} side="right">
-                  <button
-                    type="button"
-                    className={on ? undefined : 'is-off'}
-                    aria-pressed={on}
-                    aria-label={`${on ? 'Hide' : 'Show'} ${source.name}`}
-                    style={{ '--swatch': colors.get(source.sourceKey) }}
-                    onClick={() => onToggle(source.sourceKey)}
-                  >
-                    <SourceIcon source={source} size={24} />
-                  </button>
-                </Tip>
-              </li>
-            )
-          })}
-        </ul>
-      </aside>
-    )
-  }
-  const docked = mode === 'sidebar'
-  const expanded = mode === 'expanded' || docked || mode === 'popover'
-  return (
-    <aside className={`gw-rmap__legend gw-rmap__legend--${mode}`} aria-label="Map legend">
-      {mode === 'popover' ? null : <header className="gw-rmap__legend-head">
-        <div>
-          <strong>Resources</strong>
-          <span>{shownSources} of {totalSources} shown</span>
-        </div>
-        {docked ? null : <div className="gw-rmap__legend-tools">
-          <Tip label={expanded ? 'Narrow legend' : 'Widen legend'}>
-            <button
-              type="button"
-              className="gw-rmap__icon-btn"
-              onClick={() => onMode(expanded ? 'compact' : 'expanded')}
-              aria-label={expanded ? 'Narrow the legend' : 'Widen the legend'}
-            >
-              <Icon name={expanded ? 'shrink' : 'expand'} size={15} />
-            </button>
-          </Tip>
-          <Tip label="Hide legend">
-            <button type="button" className="gw-rmap__icon-btn" onClick={() => onMode('hidden')} aria-label="Hide the legend">
-              <Icon name="close" size={15} />
-            </button>
-          </Tip>
-        </div>}
-      </header>}
-
-      {entranceLayer ? (
-        <div className="gw-rmap__legend-entrance">
-          <label>
-            <input type="checkbox" checked={entranceLayer.on} onChange={entranceLayer.toggle} />
-            <Icon name="dungeon" size={17} />
-            <span>Dungeon entrances</span>
-            <small>{formatCount(entranceLayer.known)}</small>
-          </label>
-          {entranceLayer.on && !entranceLayer.known ? <p role="status">No dungeon entrance positions are known yet.</p> : null}
-        </div>
-      ) : null}
-
-      {expanded && (publicData || totalSources > 6) ? (
-        <label className="gw-rmap__legend-search">
-          <Icon name="search" size={14} />
-          <input type="search" value={query} onChange={(event) => onQuery(event.target.value)} maxLength={publicData ? 100 : undefined} placeholder={publicData ? 'Find a resource or drop' : 'Filter resources'} aria-label={publicData ? 'Find a resource or drop' : 'Filter resources'} />
-        </label>
-      ) : null}
-
-      <div className="gw-rmap__legend-actions">
-        <button type="button" onClick={() => onAll(true)} disabled={shownSources === totalSources}>Show all</button>
-        <button type="button" onClick={() => onAll(false)} disabled={shownSources === 0}>Hide all</button>
-      </div>
-
-      <div className="gw-rmap__legend-body">
-        {groups.map((group) => {
-          const visibleCount = group.sources.filter((source) => !hidden.has(source.sourceKey)).length
-          const all = visibleCount === group.sources.length
-          return (
-            <section key={group.discipline} className="gw-rmap__group">
-              <label className="gw-rmap__group-head">
-                <input
-                  type="checkbox"
-                  checked={all}
-                  ref={(element) => { if (element) element.indeterminate = visibleCount > 0 && !all }}
-                  onChange={() => onGroup(group, !all)}
-                />
-                <DisciplineTag discipline={group.discipline} compact />
-                <span className="gw-rmap__group-name">{disciplineLabel(group.discipline)}</span>
-                {expanded ? <small>{formatCount(group.observations)}</small> : null}
-              </label>
-              <ul>
-                {group.sources.map((source) => {
-                  const on = !hidden.has(source.sourceKey)
-                  return (
-                    <li key={source.sourceKey} className={on ? undefined : 'is-off'}>
-                      <input type="checkbox" checked={on} onChange={() => onToggle(source.sourceKey)} aria-label={`Show ${source.name} on the map`} style={{ '--swatch': colors.get(source.sourceKey) }} />
-                      <button type="button" className="gw-rmap__source" onClick={() => onDetails(source.sourceKey)} aria-label={`${source.name} details`}>
-                        <SourceIcon source={source} size={expanded ? 20 : 16} />
-                        <span className="gw-rmap__source-name">{source.name}</span>
-                        {expanded ? <small>{formatCount(source.observations)}</small> : null}
-                      </button>
-                      <span className="gw-rmap__row-tools">
-                        <button type="button" className="gw-rmap__solo" onClick={() => onSolo(source.sourceKey)} aria-label={`Show only ${source.name}`}>Only</button>
-                      </span>
-                    </li>
-                  )
-                })}
-              </ul>
-            </section>
-          )
-        })}
-        {!groups.length ? <p className="gw-rmap__legend-empty">No resources match.</p> : null}
-      </div>
-
-      {expanded && spotZone ? (
-        <section className="gw-rmap__spots" aria-label={`Busiest spots in ${spotZone.name}`}>
-          <h3>Busiest in {spotZone.name}</h3>
-          {spots.length ? (
-            <ol>
-              {spots.map((spot, index) => {
-                const source = sourcesByKey.get(spot.sourceKey)
-                return (
-                  <li key={`${spot.sourceKey}-${index}`}>
-                    <button type="button" onClick={() => onSpot(spot)}>
-                      <span className="gw-rmap__spot-rank">{index + 1}</span>
-                      <i className="gw-rmap__swatch" style={{ '--swatch': colors.get(spot.sourceKey) }} aria-hidden="true" />
-                      <span className="gw-rmap__spot-name">{source?.name || 'Unknown'}</span>
-                      <code>{formatCoords(spot.x, spot.y)}</code>
-                      <small>{formatCount(spot.observations)}</small>
-                    </button>
-                  </li>
-                )
-              })}
-            </ol>
-          ) : <p className="gw-rmap__legend-empty">Nothing shown here.</p>}
-        </section>
-      ) : null}
-
-      {expanded && unplaced ? (
-        <p className="gw-rmap__legend-note">{formatCount(unplaced)} gathers are in zones the atlas does not draw yet.</p>
-      ) : null}
-      {variant === 'card' || art ? null : (
-        <p className="gw-rmap__legend-note">A drawn atlas in the game&rsquo;s own zone layout. Coordinates match the in-game map.</p>
-      )}
-    </aside>
-  )
-})
-
 // The community resource map: every gather position, on a zoomable map of
 // Azeroth. "full" fills its container with a docked legend; "card" embeds in
 // a panel with a floating legend and an "Open full map" link. Clicking a
@@ -455,23 +285,43 @@ export default function ResourceMap({
 }) {
   const discipline = filter.discipline || ''
   const item = filter.item || ''
-  const sourceList = filter.sources || []
-  const sourceKey = sourceList.join(',')
+  const sourceKey = (filter.sources || []).join(',')
+  const sourceList = useMemo(() => sourceKey ? sourceKey.split(',') : [], [sourceKey])
+  const creatureSources = useMemo(() => sourceList.filter((key) => key.startsWith('loot:')), [sourceList])
   const publicData = usePublicData()
   const [query, setQuery] = useState(initialQuery)
   const [search, setSearch] = useState(initialQuery.trim())
+  const [reveal, setReveal] = useState(null)
   useEffect(() => { setQuery(initialQuery) }, [initialQuery])
   useEffect(() => {
-    if (!publicData) return undefined
     const timer = window.setTimeout(() => setSearch(query.trim()), 250)
     return () => window.clearTimeout(timer)
-  }, [publicData, query])
+  }, [query])
   const changeQuery = useCallback((value) => {
     setQuery(value)
+    setReveal(null)
     onSearchChange?.(value)
   }, [onSearchChange])
-  const url = useMemo(() => mapUrl({ discipline, item, sources: sourceKey ? sourceKey.split(',') : [] }, { publicData, search }), [discipline, item, sourceKey, publicData, search])
-  const { status, data, retry } = useMapData(url, publicData)
+  const categorySearch = isLegendCategorySearch(search)
+  const remoteSearch = categorySearch ? '' : search
+  const onlyPublicCreatures = !publicData && variant === 'full' &&
+    (discipline === 'loot' || (!discipline && sourceList.length > 0 && creatureSources.length === sourceList.length))
+  const mainIsPublic = publicData || onlyPublicCreatures
+  const url = mapUrl({ discipline, item, sources: sourceList }, { publicData: mainIsPublic, search: remoteSearch })
+  const supplementalUrl = !mainIsPublic && variant === 'full' && !discipline && (!sourceList.length || creatureSources.length)
+    ? mapUrl({ discipline: 'loot', item, sources: creatureSources }, { publicData: true, search: remoteSearch })
+    : null
+  const { status, data: mainData, retry } = useMapData(url, mainIsPublic)
+  const { status: creatureStatus, data: creatureData } = useMapData(supplementalUrl, true)
+  const data = useMemo(() => {
+    if (!creatureData) return mainData
+    if (!mainData) return creatureData
+    return {
+      sources: [...mainData.sources, ...creatureData.sources],
+      zones: [...creatureData.zones, ...mainData.zones],
+      points: [...mainData.points, ...creatureData.points],
+    }
+  }, [creatureData, mainData])
 
   const rootRef = useRef(null)
   const layersRef = useRef(null)
@@ -521,7 +371,7 @@ export default function ResourceMap({
   useEffect(() => {
     if (variant !== 'full' || legend === 'hidden') return undefined
     const onPointer = (event) => {
-      if (!layersRef.current?.contains(event.target)) setLegend('hidden')
+      if (!layersRef.current?.contains(event.target) && !event.target.closest?.('.gw-rmap__modal-layer')) setLegend('hidden')
     }
     const onEscape = (event) => {
       if (event.key !== 'Escape') return
@@ -549,13 +399,18 @@ export default function ResourceMap({
   const sources = useMemo(() => data?.sources || [], [data])
   const sourcesByKey = useMemo(() => new Map(sources.map((source) => [source.sourceKey, source])), [sources])
   const colors = useMemo(() => sourceColors(sources), [sources])
-  const visible = useMemo(() => new Set(sources.filter((source) => !hidden.has(source.sourceKey)).map((source) => source.sourceKey)), [sources, hidden])
+  const matchesRemote = useCallback((source) => !categorySearch &&
+    (mainIsPublic || (Boolean(supplementalUrl) && source.discipline === 'loot')), [categorySearch, mainIsPublic, supplementalUrl])
+  const groups = useMemo(() => legendGroups(sources, search, { keepKey: reveal?.key, matchesRemote }),
+    [sources, search, reveal?.key, matchesRemote])
+  const matchingSources = useMemo(() => groups.flatMap((root) => root.groups.flatMap((group) => group.matches)), [groups])
+  const mapSources = mainIsPublic && categorySearch ? matchingSources : sources
+  const visible = useMemo(() => new Set(mapSources.filter((source) => !hidden.has(source.sourceKey)).map((source) => source.sourceKey)), [mapSources, hidden])
   const { placed, unplaced } = useMemo(() => placePoints(data?.points || [], data?.zones || [], visible), [data, visible])
   const everywhere = useMemo(() => placePoints(data?.points || [], data?.zones || []).placed, [data])
   const maxObservations = useMemo(() => placed.reduce((max, point) => Math.max(max, point.observations), 1), [placed])
   const totals = useMemo(() => zoneTotals(placed), [placed])
   const maxZone = totals[0]?.observations || 1
-  const groups = useMemo(() => legendGroups(sources, publicData ? '' : query), [sources, query, publicData])
   const atlas = getAtlas()
 
   const level = zoomLevel(view.k)
@@ -705,9 +560,14 @@ export default function ResourceMap({
   }, [focusZone, onFocusZone])
 
   // ------------------------------------------------------------ Details
-  const openDetails = useCallback((key, spot = null) => {
-    setDetails({ sourceKey: key, spot })
-  }, [])
+  const revealSource = useCallback((key) => {
+    setReveal({ key })
+    setLegend((previous) => previous === 'hidden' ? (variant === 'full' ? 'expanded' : 'compact') : previous)
+  }, [variant])
+  const openDetails = useCallback((key, spot = null, section = '') => {
+    if (spot) revealSource(key)
+    setDetails({ sourceKey: key, spot, section })
+  }, [revealSource])
   const closeDetails = useCallback(() => setDetails(null), [])
 
   // A resource asked for from outside (search, a shared link) opens once the
@@ -948,27 +808,34 @@ export default function ResourceMap({
       return next
     })
   }, [])
-  const soloSource = useCallback((key) => {
-    setHidden(new Set(sources.map((source) => source.sourceKey).filter((entry) => entry !== key)))
-  }, [sources])
-  const setGroup = useCallback((group, on) => {
+  const setGroup = useCallback((entries, on) => {
     setHidden((current) => {
       const next = new Set(current)
-      for (const source of group.sources) {
+      for (const source of entries) {
         if (on) next.delete(source.sourceKey)
         else next.add(source.sourceKey)
       }
       return next
     })
   }, [])
-  const setAll = useCallback((on) => {
-    setHidden(on ? new Set() : new Set(sources.map((source) => source.sourceKey)))
-  }, [sources])
+  const soloSource = useCallback((key) => {
+    setHidden((current) => {
+      const next = new Set(current)
+      for (const source of mapSources) next.add(source.sourceKey)
+      next.delete(key)
+      return next
+    })
+  }, [mapSources])
+  const setAll = useCallback((on) => setGroup(mapSources, on), [mapSources, setGroup])
   const goToSpot = useCallback((spot) => {
     flyTo({ x: spot.world.x, y: spot.world.y, k: Math.max(viewRef.current.k, Math.min(MAX_ZOOM, ZONE_ZOOM * 2.4)) })
     const point = everywhere.find((entry) => entry.sourceKey === spot.sourceKey && entry.zone.mapId === (spot.mapId ?? spot.zone?.mapId) && Math.hypot(entry.x - spot.x, entry.y - spot.y) < 0.02)
     setPinned(point ? { ...point, x: spot.x, y: spot.y, observations: spot.observations, world: spot.world } : { ...spot, zone: spot.zone || atlasZone(spot.mapId) })
   }, [everywhere, flyTo])
+  const chooseLegendSpot = useCallback((spot) => {
+    revealSource(spot.sourceKey)
+    goToSpot(spot)
+  }, [goToSpot, revealSource])
 
   // ------------------------------------------------------------ Layers
   const scale = fitScale(size) * view.k
@@ -1035,7 +902,7 @@ export default function ResourceMap({
 
   const expandedLayers = legend !== 'hidden'
   const legendNode = (
-    <Legend
+    <ResourceLegend
       mode={variant === 'full' ? 'popover' : legend}
       onMode={setLegend}
       groups={groups}
@@ -1048,12 +915,17 @@ export default function ResourceMap({
       onDetails={openDetails}
       query={query}
       onQuery={changeQuery}
-      publicData={publicData}
-      totalSources={sources.length}
+      search={search}
+      publicData={mainIsPublic || Boolean(supplementalUrl)}
+      totalSources={mapSources.length}
+      visible={expandedLayers}
+      reveal={reveal}
+      loading={status === 'loading' || creatureStatus === 'loading'}
+      creaturesUnavailable={creatureStatus === 'error'}
       shownSources={shownSources}
       spots={spots}
       spotZone={focusZone}
-      onSpot={goToSpot}
+      onSpot={chooseLegendSpot}
       sourcesByKey={sourcesByKey}
       unplaced={unplaced}
       variant={variant}
@@ -1069,13 +941,13 @@ export default function ResourceMap({
       data-level={level}
     >
       {variant === 'full' ? (
-        <section ref={layersRef} className={`gw-rmap__layers${expandedLayers ? ' is-open' : ''}`} aria-label="Map layer controls">
-          <button ref={layersTriggerRef} type="button" className="gw-rmap__layers-trigger"
+        <section ref={layersRef} className={`gw-rmap__layers gw-glass${expandedLayers ? ' is-open' : ''}`} aria-label="Map layer controls">
+          <button ref={layersTriggerRef} type="button" className="gw-rmap__layers-trigger gw-tactile"
             aria-expanded={expandedLayers} aria-controls={layersId}
             onClick={() => setLegend(expandedLayers ? 'hidden' : 'expanded')}>
             <Icon name="map" size={21} />
             <span>Map layers</span>
-            <small>{shownSources}/{sources.length}</small>
+            <small>{shownSources}/{mapSources.length}</small>
             <Icon name="chevron" className="gw-rmap__layers-caret" size={14} />
           </button>
           <div id={layersId} className="gw-rmap__layers-content" inert={!expandedLayers} aria-hidden={!expandedLayers}>
@@ -1217,25 +1089,25 @@ export default function ResourceMap({
               <span className="gw-rmap__tip-copy">
                 <strong>{sourcesByKey.get(hover.sourceKey)?.name}</strong>
                 <span>{hover.zone.name} · <code>{formatCoords(hover.x, hover.y)}</code></span>
-                <small>{formatCount(hover.observations)} {publicData ? 'observations' : hover.observations === 1 ? 'gather' : 'gathers'} here · click for details</small>
+                <small>{formatCount(hover.observations)} {publicData || hover.sourceKey.startsWith('loot:') ? 'observations' : hover.observations === 1 ? 'gather' : 'gathers'} here · click for details</small>
               </span>
             </div>
           ) : null}
 
           {hint ? <div className="gw-rmap__hint" role="status">Hold ⌘ or Ctrl and scroll to zoom</div> : null}
 
-          {status === 'loading' && !data ? <div className="gw-rmap__state" role="status"><span className="gw-rmap__spinner" />{publicData ? 'Loading public observations…' : 'Charting gather spots…'}</div> : null}
+          {status === 'loading' && !data ? <div className="gw-rmap__state" role="status"><span className="gw-rmap__spinner" />{mainIsPublic ? 'Loading public observations…' : 'Charting gather spots…'}</div> : null}
           {status === 'error' ? (
             <div className="gw-rmap__state" role="alert">
               The map could not load.
               <button type="button" className="gw-btn gw-btn--sm" onClick={retry}>Try again</button>
             </div>
           ) : null}
-          {publicData && status === 'ready' && data?.truncated ? (
+          {mainIsPublic && status === 'ready' && data?.truncated ? (
             <div className="gw-rmap__state" role="status">Showing the most observed results. Search to narrow the map.</div>
           ) : null}
-          {status === 'ready' && !sources.length ? (
-            <div className="gw-rmap__state" role="status">{publicData ? 'No public observations available' : 'No gather positions recorded'}{filter.item || filter.discipline || sourceKey || search ? ' for this filter' : ''} yet.</div>
+          {status === 'ready' && creatureStatus !== 'loading' && !mapSources.length ? (
+            <div className="gw-rmap__state" role="status">{mainIsPublic ? 'No public observations available' : 'No gather positions recorded'}{filter.item || filter.discipline || sourceKey || search ? ' for this filter' : ''} yet.</div>
           ) : null}
         </div>
 
@@ -1245,7 +1117,7 @@ export default function ResourceMap({
             <button type="button" className="gw-rmap__legend-toggle" onClick={() => setLegend(variant === 'card' ? 'compact' : 'expanded')}>
               <Icon name="layers" size={15} />
               Legend
-              <small>{shownSources}/{sources.length}</small>
+              <small>{shownSources}/{mapSources.length}</small>
             </button>
           ) : null}
           <nav className="gw-rmap__crumbs" aria-label="Map location">
@@ -1256,7 +1128,7 @@ export default function ResourceMap({
               </span>
             ))}
           </nav>
-          {variant === 'full' ? <span className="gw-rmap__scope">{publicData ? 'Community observations · Approximate locations' : 'Community gathering · All realms'}</span> : null}
+          {variant === 'full' ? <span className="gw-rmap__scope">{mainIsPublic ? 'Community observations · Approximate locations' : 'Community gathering · All realms'}</span> : null}
         </div>
 
         <div className="gw-rmap__controls">
@@ -1297,38 +1169,50 @@ export default function ResourceMap({
         ) : null}
 
         {detailsSource ? (
-          <ResourceDetails
-            key={`${detailsSource.sourceKey}:${details.spot ? `${details.spot.zone.mapId}:${details.spot.x}:${details.spot.y}` : 'all'}`}
-            source={detailsSource}
-            spot={details.spot}
-            initialItemKey={details.fallback?.itemKey || ''}
-            placed={everywhere}
-            color={colors.get(detailsSource.sourceKey)}
-            shown={!hidden.has(detailsSource.sourceKey)}
-            onClose={closeDetails}
-            onFlyToZone={(zone) => {
-              closeDetails()
-              setPinned(null)
-              flyToZone(zone)
-            }}
-            onFlyToSpot={(spot) => {
-              closeDetails()
-              if (hidden.has(spot.sourceKey)) toggleSource(spot.sourceKey)
-              goToSpot(spot)
-            }}
-            onSolo={() => {
-              soloSource(detailsSource.sourceKey)
-              closeDetails()
-              const zones = everywhere.filter((point) => point.sourceKey === detailsSource.sourceKey)
-              if (zones.length) {
-                const xs = zones.map((point) => point.world.x)
-                const ys = zones.map((point) => point.world.y)
-                const bounds = { x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) }
-                flyTo(fitBounds({ x: bounds.x - 30, y: bounds.y - 20, width: Math.max(90, bounds.width + 60), height: Math.max(60, bounds.height + 40) }, sizeRef.current, 0.92))
-              }
-            }}
-            onToggle={() => toggleSource(detailsSource.sourceKey)}
-          />
+          <PublicDataContext.Provider value={mainIsPublic || detailsSource.sourceKey.startsWith('loot:')}>
+            <ResourceDetails
+              key={`${detailsSource.sourceKey}:${details.spot ? `${details.spot.zone.mapId}:${details.spot.x}:${details.spot.y}` : 'all'}`}
+              source={detailsSource}
+              spot={details.spot}
+              initialItemKey={details.fallback?.itemKey || ''}
+              initialSection={details.section}
+              placed={everywhere}
+              color={colors.get(detailsSource.sourceKey)}
+              shown={!hidden.has(detailsSource.sourceKey)}
+              onClose={closeDetails}
+              onFlyToZone={(zone) => {
+                closeDetails()
+                if (variant === 'full') {
+                  setLegend('hidden')
+                  stageRef.current?.focus({ preventScroll: true })
+                }
+                if (hidden.has(detailsSource.sourceKey)) toggleSource(detailsSource.sourceKey)
+                setPinned(null)
+                flyToZone(zone)
+              }}
+              onFlyToSpot={(spot) => {
+                closeDetails()
+                if (variant === 'full') {
+                  setLegend('hidden')
+                  stageRef.current?.focus({ preventScroll: true })
+                }
+                if (hidden.has(spot.sourceKey)) toggleSource(spot.sourceKey)
+                goToSpot(spot)
+              }}
+              onSolo={() => {
+                soloSource(detailsSource.sourceKey)
+                closeDetails()
+                const zones = everywhere.filter((point) => point.sourceKey === detailsSource.sourceKey)
+                if (zones.length) {
+                  const xs = zones.map((point) => point.world.x)
+                  const ys = zones.map((point) => point.world.y)
+                  const bounds = { x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) }
+                  flyTo(fitBounds({ x: bounds.x - 30, y: bounds.y - 20, width: Math.max(90, bounds.width + 60), height: Math.max(60, bounds.height + 40) }, sizeRef.current, 0.92))
+                }
+              }}
+              onToggle={() => toggleSource(detailsSource.sourceKey)}
+            />
+          </PublicDataContext.Provider>
         ) : null}
       </div>
     </div>

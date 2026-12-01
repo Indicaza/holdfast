@@ -5,6 +5,7 @@ import { economicSourceKey, slug } from "../Economy/economicObservationModel.js"
 import { observedRate } from "../Economy/farmingStatistics.js";
 import { publicRead, textInput } from "../PublicApi/publicApi.js";
 import { gameInteger, gameText, publishableSql } from "./publicGameDataModel.js";
+import { worldAtlasCreatureType } from "./worldAtlasCreatureType.js";
 
 // Observations read per request, shared evenly by the disciplines it covers.
 const SAMPLE_LIMIT = 25000;
@@ -185,6 +186,7 @@ function readMap({ discipline, source, item, q }) {
     const sources = sourceRows.filter((row) => row.position <= SOURCE_LIMIT).map(({ sourceKey, discipline: sourceDiscipline, observations, sourceId, name }) => ({
       sourceKey, discipline: sourceDiscipline, observations,
       name: gameText(name) || (sourceDiscipline === "loot" ? `Creature ${sourceId}` : "Unknown resource"), zones: 0, icon: null,
+      ...(sourceDiscipline === "loot" ? { creatureType: worldAtlasCreatureType(sourceId, gameText(name) || "") } : {}),
     })).sort((left, right) => right.observations - left.observations || (left.sourceKey < right.sourceKey ? -1 : 1));
     const zones = new Map();
     const sourceZones = new Map(sources.map((entry) => [entry.sourceKey, new Set()]));

@@ -97,6 +97,28 @@ test('clearing URL filters uses the latest zone after in-map navigation', async 
   await expect(map).toHaveAttribute('data-camera-probe', 'same-map')
 })
 
+test('signed-in gathering and public creature observations share the legend', async ({ page, context }) => {
+  const creature = { sourceKey: 'loot:creature:npc-6', name: 'Kobold Vermin', discipline: 'loot', creatureType: 'humanoid', observations: 3, zones: 0 }
+  const ore = { sourceKey: 'mining:ore-vein:copper-vein', name: 'Copper Vein', discipline: 'mining', observations: 1, zones: 0 }
+  await page.route('**/api/intelligence/farming/map*', (route) => route.fulfill({ json: { sources: [ore], zones: [], points: [] } }))
+  await page.route('**/api/game-data/v1/world-atlas/map*', (route) => route.fulfill({ json: { sources: [creature], zones: [], points: [] } }))
+  await page.route('**/api/game-data/v1/world-atlas/sources/*', (route) => route.fulfill({ json: {
+    source: { ...creature, kind: 'creature' }, outputs: [], evidence: { dropRatesAvailable: false },
+  } }))
+  const creatureMap = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/game-data/v1/world-atlas/map')
+  await openMap(page, context)
+  expect((await (await creatureMap).request().allHeaders()).cookie).toBeUndefined()
+
+  await page.getByRole('button', { name: /Map layers/ }).click()
+  const legend = page.getByRole('complementary', { name: 'Map legend' })
+  await expect(legend.getByRole('button', { name: 'Copper Vein details' })).toBeVisible()
+  await legend.getByRole('button', { name: 'Humanoids' }).click()
+  const creatureDetail = page.waitForResponse((response) => response.url().includes('/api/game-data/v1/world-atlas/sources/'))
+  await legend.getByRole('button', { name: 'Kobold Vermin details' }).click()
+  expect((await (await creatureDetail).request().allHeaders()).cookie).toBeUndefined()
+  await expect(page.getByRole('dialog', { name: 'Kobold Vermin' }).getByText('Map points show approximate locations.')).toBeVisible()
+})
+
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 

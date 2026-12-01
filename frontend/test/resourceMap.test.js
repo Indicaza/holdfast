@@ -11,6 +11,7 @@ import {
   flightPath,
   formatCoords,
   interpolateView,
+  isLegendCategorySearch,
   layerWeights,
   legendGroups,
   mapUrl,
@@ -140,11 +141,30 @@ test('legend groups sources by profession and filters by name or drop', () => {
     { sourceKey: 'b', name: 'Copper Vein', discipline: 'mining', observations: 30, icon: { name: 'Copper Ore' } },
     { sourceKey: 'c', name: 'Silverleaf', discipline: 'herbalism', observations: 5 },
   ]
-  const groups = legendGroups(sources)
-  assert.deepEqual(groups.map((group) => group.discipline), ['mining', 'herbalism'])
-  assert.equal(groups[1].observations, 15)
-  assert.deepEqual(legendGroups(sources, 'ore').map((group) => group.sources[0].name), ['Copper Vein'])
+  const [gathering] = legendGroups(sources)
+  assert.equal(gathering.label, 'Gathering')
+  assert.deepEqual(gathering.groups.map((group) => [group.label, group.sources.length]), [['Herbalism', 2], ['Mining', 1]])
+  assert.deepEqual(legendGroups(sources, 'ore')[0].groups[0].matches.map((source) => source.name), ['Copper Vein'])
+  const [filtered] = legendGroups(sources, 'Peacebloom')
+  assert.equal(filtered.groups[0].matches.length, 1)
+  assert.equal(filtered.groups[0].sources.length, 2, 'branch selection still covers the whole discipline')
   assert.equal(legendGroups(sources, 'zzz').length, 0)
+})
+
+test('creatures use known types and keep unmatched entries discoverable', () => {
+  const creatures = [
+    { sourceKey: 'spider', name: 'Forest Spider', discipline: 'loot', creatureType: 'beast' },
+    { sourceKey: 'kobold', name: 'Kobold Vermin', discipline: 'loot', creatureType: 'humanoid' },
+    { sourceKey: 'unknown', name: 'Young Wolf', discipline: 'loot' },
+  ]
+  const [root] = legendGroups(creatures)
+  assert.equal(root.label, 'Creatures')
+  assert.deepEqual(root.groups.map((group) => group.label), ['Beasts', 'Humanoids', 'Unclassified'])
+  assert.equal(isLegendCategorySearch(' Beasts '), true)
+  assert.equal(isLegendCategorySearch('Ore'), false)
+  assert.deepEqual(legendGroups(creatures, 'beast')[0].groups[0].matches, [creatures[0]])
+  assert.deepEqual(legendGroups(creatures, 'beasts', { keepKey: 'unknown' })[0].groups[1].matches, [creatures[2]])
+  assert.deepEqual(legendGroups(creatures, 'cloth', { matchesRemote: (source) => source.sourceKey === 'kobold' })[0].groups[0].matches, [creatures[1]])
 })
 
 test('flights land exactly where they aim, and long ones rise above the map on the way', () => {

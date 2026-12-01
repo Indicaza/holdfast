@@ -25,7 +25,7 @@ export function useSourceDetail(sourceKey, filters, itemKey, mapId) {
     // Typing a skill range should not fire a request per keystroke.
     const timer = window.setTimeout(() => {
       setState((current) => ({ ...current, status: current.detail ? 'refreshing' : 'loading' }))
-      apiJson(url, { signal: controller.signal })
+      apiJson(url, { signal: controller.signal, ...(publicData ? { credentials: 'omit' } : {}) })
         .then((detail) => { if (!controller.signal.aborted) setState({ status: 'ready', detail }) })
         .catch((error) => {
           if (controller.signal.aborted || error?.name === 'AbortError') return
