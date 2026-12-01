@@ -65,7 +65,8 @@
   .ds-button:not(.ds-button--ghost),
   .gw-btn:not(.gw-btn--ghost),
   .gw-icon-btn:not(.gw-icon-btn--quiet),
-  .gw-search-trigger
+  .gw-search-trigger,
+  .gw-tactile
 ) {
   /* Midnight rubber: the default, secondary and icon buttons. */
   --interactive-radius: var(--radius-button);
@@ -115,7 +116,7 @@
      backlit rim, rounded edge, light, cast shadow, contact shadow, bloom. */
   &::before {
     background:
-      linear-gradient(145deg, rgba(160, 198, 250, 0.075), transparent 48%, rgba(2, 8, 20, 0.12))
+      var(--key-sheen, linear-gradient(145deg, rgba(160, 198, 250, 0.075), transparent 48%, rgba(2, 8, 20, 0.12)))
       var(--key);
     box-shadow:
       inset 0 -3px 3px -2px var(--key-backlight),

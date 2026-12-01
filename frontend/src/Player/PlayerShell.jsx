@@ -47,7 +47,7 @@ function SideNav({ views, activeView, collapsed, onNavigate }) {
                 <Tip key={view.id} label={view.label} side="right" disabled={!collapsed}>
                   <a
                     href={view.href}
-                    className={`gw-side__link${active ? ' is-active' : ''}`}
+                    className="gw-side__link gw-tactile"
                     aria-label={view.label}
                     aria-current={active ? 'page' : undefined}
                     onClick={onNavigate}
@@ -76,7 +76,7 @@ function SideTabs({ views, activeView, collapsed, onNavigate }) {
           <Tip key={view.id} label={view.label} side={collapsed ? 'right' : 'bottom'}>
             <a
               href={view.href}
-              className={`gw-side__tab${active ? ' is-active' : ''}`}
+              className="gw-side__tab gw-tactile"
               aria-current={active ? 'page' : undefined}
               aria-label={view.label}
               onClick={onNavigate}
@@ -133,10 +133,10 @@ export default function PlayerShell({
 
   return (
     <div className={`gw${collapsed ? ' gw--collapsed' : ''}${mobileOpen ? ' gw--mobile-open' : ''}${sidebar ? ' gw--tools' : ''}`}>
-      <aside className="gw-side" aria-label="Dashboard">
+      <aside className="gw-side gw-glass" aria-label="Dashboard">
         <div className="gw-side__brand">
           <Brand onNavigate={closeMobile} />
-          <button ref={closeButtonRef} type="button" className="gw-icon-btn gw-icon-btn--quiet gw-side__close" aria-label="Close dashboard navigation" onClick={closeMobile}>
+          <button ref={closeButtonRef} type="button" className="gw-icon-btn gw-side__close gw-tactile" aria-label="Close dashboard navigation" onClick={closeMobile}>
             <Icon name="close" />
           </button>
         </div>
@@ -155,7 +155,7 @@ export default function PlayerShell({
           {syncStatus}
           {returnLink ? (
             <Tip label={returnLink.label} side="right" disabled={!collapsed}>
-              <a className="gw-side__link gw-side__return" href={returnLink.href} aria-label={returnLink.label}>
+              <a className="gw-side__link gw-side__return gw-tactile" href={returnLink.href} aria-label={returnLink.label}>
                 <Icon name="back" size={16} />
                 <span>{returnLink.label}</span>
               </a>
@@ -164,7 +164,7 @@ export default function PlayerShell({
           <Tip label={foldLabel.replace(' the sidebar', ' sidebar')} shortcut="[" side="right" disabled={!collapsed}>
             <button
               type="button"
-              className="gw-side__collapse"
+              className="gw-side__collapse gw-tactile"
               aria-label={foldLabel}
               aria-pressed={collapsed}
               aria-keyshortcuts="["
@@ -185,7 +185,7 @@ export default function PlayerShell({
           <button
             ref={menuButtonRef}
             type="button"
-            className="gw-icon-btn gw-icon-btn--quiet gw-top__menu"
+            className="gw-icon-btn gw-top__menu gw-tactile"
             aria-label="Open dashboard navigation"
             aria-expanded={mobileOpen}
             onClick={() => onToggleMobile(true)}
@@ -195,7 +195,7 @@ export default function PlayerShell({
           <Tip label={foldLabel.replace(' the sidebar', ' sidebar')} shortcut="[" side="bottom">
             <button
               type="button"
-              className="gw-icon-btn gw-icon-btn--quiet gw-top__fold"
+              className="gw-icon-btn gw-top__fold gw-tactile"
               aria-label={foldLabel}
               aria-pressed={collapsed}
               aria-keyshortcuts="["
