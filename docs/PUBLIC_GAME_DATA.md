@@ -99,3 +99,9 @@ Merge/deploy the website first, then distribute the addon; the bridge contract P
 Automated checks cover exact allocations, duplicate/reopen/reload suppression, shared-corpse aggregation, mixed sources, skinning exclusion, invalid coordinates, privacy whitelists, build/locale isolation, stale and sparse reports, rollback, migration/backfill, pagination, public browser search/deep links, recipe navigation, empty states, mobile layout, and bridge retries.
 
 Live-client testing remains required after the game returns: loot an ordinary corpse; area-loot two NPC types with a shared stack; compare two party observers; reopen/reload; skin a previously looted corpse; loot a dungeon boss; observe an uncached item; use a map that cannot return player coordinates. Reload/logout to flush SavedVariables, run the bridge, and verify `/items`. The first release does not add an in-addon search UI, MCP server, chat app, or expiring player snapshots.
+
+### World Atlas creature types
+
+The map response includes a nullable `creatureType` field on creature loot sources. The Atlas groups published creatures by the AzerothCore reference creature type when both the NPC ID and published name match. New or unmatched creatures remain Unclassified. The reference covers creature templates with spawns in Kalimdor or the Eastern Kingdoms. It is a WotLK emulator snapshot and does not establish the creature's type on Forever.
+
+The bundled extract comes from the [AzerothCore world database at the pinned revision](https://github.com/azerothcore/azerothcore-wotlk/tree/6ffb62abb867dabb258de6813ff5d06d6b011543/data/sql/base/db_world) under GPL-2.0. To reproduce it, pass that revision's `creature.sql` and `creature_template.sql` to `node backend/scripts/importWorldAtlasCreatureTypes.mjs creature.sql creature_template.sql`. The extract only annotates existing results after publication thresholds are applied.

@@ -8,14 +8,14 @@ const base = '/api/game-data/v1/world-atlas';
 const herb = 'herbalism:herb-node:peacebloom';
 const creature = 'loot:creature:npc-123';
 
-function seed(db, { contributor, x = 0.1234, y = 0.4567, map = 1436, loot = false, instance = null, item = 2447 }) {
+function seed(db, { contributor, x = 0.1234, y = 0.4567, map = 1436, loot = false, instance = null, item = 2447, npcId = 123, npcName = 'Plains Stalker' }) {
   const row = db.prepare(`INSERT INTO game_loot_observations
     (observation_key, contributor_key, game_build, locale, activity, discipline, source_kind, source_id,
       source_name, instance_id, instance_name, difficulty_id, map_id, zone, x, y, position_kind, captured_at)
     VALUES (hex(randomblob(16)), ?, '70338', 'en_US', ?, ?, ?, ?, ?, ?, 'Private instance', NULL, ?,
       'Westfall', ?, ?, ?, 'PRIVATE_TIMESTAMP')`)
     .run(contributor, loot ? 'corpse_loot' : 'gathering', loot ? 'loot' : 'herbalism',
-      loot ? 'creature' : 'herb-node', loot ? 123 : 1618, loot ? 'Plains Stalker' : 'Peacebloom',
+      loot ? 'creature' : 'herb-node', loot ? npcId : 1618, loot ? npcName : 'Peacebloom',
       instance, map, x, y, loot ? 'player_at_loot' : 'player_at_cast');
   db.prepare('INSERT OR IGNORE INTO public_game_items (item_id, game_build, locale, name, captured_at) VALUES (?, ?, ?, ?, ?)')
     .run(item, '70338', 'en_US', item === 2447 ? 'Peacebloom' : item === 2589 ? 'Linen Cloth' : 'Rare Leaf', 'PRIVATE_TIMESTAMP');
@@ -70,6 +70,21 @@ test('guest map and source details publish coarse world evidence, and creatures 
   for (const response of [map, plants, drops]) {
     assert.doesNotMatch(response.text, /PRIVATE_|Private instance|contributor|captured|character|device|realm|0\.9811/);
   }
+}));
+
+test('creature types annotate published identity only when the reference ID and name both match', () => withHttpApp(async ({ request }) => {
+  withGuildDatabase((db) => {
+    for (const contributor of ['a', 'b', 'c']) {
+      seed(db, { contributor, loot: true, npcId: 30, npcName: 'Forest Spider' });
+      seed(db, { contributor, loot: true, npcId: 6, npcName: 'Different creature' });
+      seed(db, { contributor, loot: true, npcId: 999999, npcName: 'Forever creature' });
+    }
+    seed(db, { contributor: 'a', loot: true, npcId: 36, npcName: 'Harvest Golem' });
+  });
+  const response = await request(`${base}/map?discipline=loot`);
+  assert.equal(response.status, 200);
+  assert.deepEqual(Object.fromEntries(response.json.sources.map(({ name, creatureType }) => [name, creatureType])),
+    { 'Forest Spider': 'beast', 'Different creature': null, 'Forever creature': null });
 }));
 
 test('public World Atlas validates filters, bounds database work and leaves private endpoints gated', () => withHttpApp(async ({ request }) => {

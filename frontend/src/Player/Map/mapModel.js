@@ -1,6 +1,7 @@
 // The resource map's pure logic: its API URL, the camera (pan and zoom),
 // source colours, and what to draw for the sources shown.
 
+import { disciplineLabel } from '../../Intelligence/Farming/farmingModel.js'
 import { WORLD, atlasZone, projectPoint } from './atlas.js'
 
 export const MIN_ZOOM = 1
@@ -339,17 +340,61 @@ export function formatCoords(x, y) {
   return `${part(x)}, ${part(y)}`
 }
 
-// Sources grouped by profession for the legend, filtered by a search.
-export function legendGroups(sources = [], query = '') {
+const CREATURE_TYPES = {
+  beast: 'Beasts',
+  humanoid: 'Humanoids',
+  dragonkin: 'Dragonkin',
+  undead: 'Undead',
+  elemental: 'Elementals',
+  demon: 'Demons',
+  giant: 'Giants',
+  mechanical: 'Mechanical',
+  critter: 'Critters',
+  totem: 'Totems',
+  'non-combat-pet': 'Non-combat pets',
+  'gas-cloud': 'Gas clouds',
+}
+const UNCLASSIFIED = 'Unclassified'
+const GATHERING = ['herbalism', 'mining', 'fishing', 'skinning', 'disenchanting', 'crafting']
+const categoryNames = [
+  'Gathering', 'Creatures', UNCLASSIFIED, ...GATHERING.map(disciplineLabel), ...Object.values(CREATURE_TYPES),
+  ...Object.keys(CREATURE_TYPES).map((type) => type.replaceAll('-', ' ')),
+].map((name) => name.toLowerCase())
+
+export function isLegendCategorySearch(query) {
+  return categoryNames.includes(query.trim().toLowerCase())
+}
+
+export function legendGroups(sources = [], query = '', { keepKey, matchesRemote = () => false } = {}) {
   const needle = query.trim().toLowerCase()
-  const groups = new Map()
+  const roots = new Map()
   for (const source of sources) {
-    if (needle && !source.name.toLowerCase().includes(needle) && !String(source.icon?.name || '').toLowerCase().includes(needle)) continue
-    const key = source.discipline || 'loot'
-    if (!groups.has(key)) groups.set(key, { discipline: key, sources: [], observations: 0 })
-    const group = groups.get(key)
+    const creature = source.discipline === 'loot'
+    const rootLabel = creature ? 'Creatures' : 'Gathering'
+    const groupKey = creature
+      ? (Object.hasOwn(CREATURE_TYPES, source.creatureType) ? source.creatureType : 'unclassified')
+      : source.discipline || 'unknown'
+    const label = creature ? CREATURE_TYPES[groupKey] || UNCLASSIFIED : disciplineLabel(groupKey)
+    const terms = [rootLabel, label, groupKey.replaceAll('-', ' '), source.name, source.icon?.name]
+    const matches = !needle || source.sourceKey === keepKey || matchesRemote(source)
+      || terms.some((term) => term?.toLowerCase().includes(needle))
+
+    if (!roots.has(rootLabel)) roots.set(rootLabel, new Map())
+    const groups = roots.get(rootLabel)
+    if (!groups.has(groupKey)) groups.set(groupKey, { key: groupKey, label, sources: [], matches: [] })
+    const group = groups.get(groupKey)
     group.sources.push(source)
-    group.observations += source.observations
+    if (matches) group.matches.push(source)
   }
-  return [...groups.values()].sort((a, b) => b.observations - a.observations)
+
+  return ['Gathering', 'Creatures'].flatMap((label) => {
+    const groups = [...(roots.get(label)?.values() || [])]
+      .filter((group) => group.matches.length)
+      .sort((a, b) => Number(a.key === 'unclassified') - Number(b.key === 'unclassified') || a.label.localeCompare(b.label))
+    return groups.length ? [{
+      key: label.toLowerCase(), label, groups,
+      matchCount: groups.reduce((count, group) => count + group.matches.length, 0),
+      sources: [...roots.get(label).values()].flatMap((group) => group.sources),
+    }] : []
+  })
 }

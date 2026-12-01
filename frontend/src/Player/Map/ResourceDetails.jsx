@@ -91,11 +91,12 @@ function DropRows({ detail, selected, onSelect }) {
 // (here or everywhere), where it is found and its best spots. Everything it
 // links to is a place on this map, so nobody has to leave the map.
 export default function ResourceDetails({
-  source, spot = null, initialItemKey = '', placed, color, shown, onClose, onFlyToZone, onFlyToSpot, onSolo, onToggle,
+  source, spot = null, initialItemKey = '', initialSection = '', placed, color, shown, onClose, onFlyToZone, onFlyToSpot, onSolo, onToggle,
 }) {
   const publicData = usePublicData()
   const titleId = useId()
   const panelRef = useRef(null)
+  const locationsHeadingRef = useRef(null)
   const onCloseRef = useRef(onClose)
   useEffect(() => { onCloseRef.current = onClose })
   const [scope, setScope] = useState(spot ? 'here' : 'all')
@@ -114,7 +115,8 @@ export default function ResourceDetails({
   useEffect(() => {
     const panel = panelRef.current
     const previous = document.activeElement
-    panel?.querySelector('.gw-rmap__modal-close')?.focus({ preventScroll: true })
+    if (initialSection === 'locations') locationsHeadingRef.current?.focus()
+    else panel?.querySelector('.gw-rmap__modal-close')?.focus({ preventScroll: true })
     function onKeyDown(event) {
       if (event.key === 'Escape') {
         event.preventDefault()
@@ -138,9 +140,11 @@ export default function ResourceDetails({
     panel?.addEventListener('keydown', onKeyDown)
     return () => {
       panel?.removeEventListener('keydown', onKeyDown)
-      if (previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll: true })
+      if (previous instanceof HTMLElement && previous.isConnected && !previous.closest('[inert]')) {
+        previous.focus({ preventScroll: true })
+      }
     }
-  }, [])
+  }, [initialSection])
 
   // A drop every gather gives has nothing to chart: start on the most
   // common chance-based drop instead, unless the reader picked one.
@@ -163,6 +167,49 @@ export default function ResourceDetails({
   const totalObservations = source.observations || zones.reduce((sum, entry) => sum + entry.observations, 0) || summary?.observations || 0
   const zoneCount = zones.length || source.zones || 0
   const kind = detail?.source?.kind
+
+  const locations = (
+    <section className="gw-rmap__modal-section" aria-labelledby={`${titleId}-where`}>
+      <header><h3 ref={locationsHeadingRef} tabIndex={-1} id={`${titleId}-where`}>Where to find it</h3></header>
+      {zones.length ? (
+        <ul className="gw-rmap__modal-zones">
+          {zones.map((entry) => (
+            <li key={entry.zone.mapId}>
+              <Tip label={`Show ${entry.zone.name} on the map`}>
+                <button type="button" onClick={() => onFlyToZone(entry.zone)}>
+                  <span className="gw-rmap__modal-zone-name">{entry.zone.name}</span>
+                  <span className="gw-rmap__modal-bar" aria-hidden="true"><i style={{ width: `${Math.max(4, (entry.observations / topZone) * 100)}%` }} /></span>
+                  <small>{formatCount(entry.observations)}</small>
+                  <Icon name="target" size={14} />
+                </button>
+              </Tip>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="gw-rmap__modal-empty">No positions recorded on the map yet.</p>}
+
+      {spots.length ? (
+        <>
+          <h4>Best spots</h4>
+          <ol className="gw-rmap__modal-spots">
+            {spots.map((entry, index) => (
+              <li key={`${entry.mapId}-${index}`}>
+                <Tip label="Show this spot on the map">
+                  <button type="button" className="gw-rmap__modal-spot-go" onClick={() => onFlyToSpot(entry)}>
+                    <span className="gw-rmap__spot-rank">{index + 1}</span>
+                    <span className="gw-rmap__modal-zone-name">{entry.zone.name}</span>
+                    <code>{formatCoords(entry.x, entry.y)}</code>
+                    <small>{formatCount(entry.observations)}</small>
+                  </button>
+                </Tip>
+                <CopyWay zone={entry.zone} x={entry.x} y={entry.y} copied={copied} onCopy={copy} compact />
+              </li>
+            ))}
+          </ol>
+        </>
+      ) : null}
+    </section>
+  )
 
   return (
     <div className="gw-rmap__modal-layer" onPointerDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
@@ -200,6 +247,7 @@ export default function ResourceDetails({
         ) : null}
 
         <div className="gw-rmap__modal-body">
+          {initialSection === 'locations' ? locations : null}
           <section className="gw-rmap__modal-section gw-rmap__modal-section--drops" aria-labelledby={`${titleId}-drops`}>
             <header>
               <h3 id={`${titleId}-drops`}>What it drops</h3>
@@ -250,46 +298,7 @@ export default function ResourceDetails({
             ) : null}
           </section>
 
-          <section className="gw-rmap__modal-section" aria-labelledby={`${titleId}-where`}>
-            <header><h3 id={`${titleId}-where`}>Where to find it</h3></header>
-            {zones.length ? (
-              <ul className="gw-rmap__modal-zones">
-                {zones.map((entry) => (
-                  <li key={entry.zone.mapId}>
-                    <Tip label={`Show ${entry.zone.name} on the map`}>
-                      <button type="button" onClick={() => onFlyToZone(entry.zone)}>
-                        <span className="gw-rmap__modal-zone-name">{entry.zone.name}</span>
-                        <span className="gw-rmap__modal-bar" aria-hidden="true"><i style={{ width: `${Math.max(4, (entry.observations / topZone) * 100)}%` }} /></span>
-                        <small>{formatCount(entry.observations)}</small>
-                        <Icon name="target" size={14} />
-                      </button>
-                    </Tip>
-                  </li>
-                ))}
-              </ul>
-            ) : <p className="gw-rmap__modal-empty">No positions recorded on the map yet.</p>}
-
-            {spots.length ? (
-              <>
-                <h4>Best spots</h4>
-                <ol className="gw-rmap__modal-spots">
-                  {spots.map((entry, index) => (
-                    <li key={`${entry.mapId}-${index}`}>
-                      <Tip label="Show this spot on the map">
-                        <button type="button" className="gw-rmap__modal-spot-go" onClick={() => onFlyToSpot(entry)}>
-                          <span className="gw-rmap__spot-rank">{index + 1}</span>
-                          <span className="gw-rmap__modal-zone-name">{entry.zone.name}</span>
-                          <code>{formatCoords(entry.x, entry.y)}</code>
-                          <small>{formatCount(entry.observations)}</small>
-                        </button>
-                      </Tip>
-                      <CopyWay zone={entry.zone} x={entry.x} y={entry.y} copied={copied} onCopy={copy} compact />
-                    </li>
-                  ))}
-                </ol>
-              </>
-            ) : null}
-          </section>
+          {initialSection !== 'locations' ? locations : null}
         </div>
 
         <footer className="gw-rmap__modal-actions">

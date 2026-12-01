@@ -25,9 +25,11 @@ test('map layers expand in place while the main navigation and camera stay uncha
   await trigger.click()
   await expect(trigger).toHaveAttribute('aria-expanded', 'true')
   await expect(layers.getByRole('complementary', { name: 'Map legend' })).toBeVisible()
-  const entrances = layers.getByRole('checkbox', { name: /Dungeon entrances/ })
-  await expect(entrances).not.toBeChecked()
-  await entrances.check()
+  const entrances = map.getByRole('button', { name: 'Dungeon and raid entrances' })
+  await expect(layers.getByRole('button', { name: 'Dungeon and raid entrances' })).toHaveCount(0)
+  await expect(entrances).toHaveAttribute('aria-pressed', 'false')
+  await entrances.click()
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true')
   await expect(page).toHaveURL(/dungeons=1/)
   const expandedStage = await stage.boundingBox()
   expect(Math.abs(expandedStage.width - before.width)).toBeLessThan(1)
@@ -36,14 +38,13 @@ test('map layers expand in place while the main navigation and camera stay uncha
   await trigger.click()
   await expect(trigger).toHaveAttribute('aria-expanded', 'false')
   await trigger.click()
-  await expect(entrances).toBeChecked()
+  await expect(entrances).toHaveAttribute('aria-pressed', 'true')
   await page.keyboard.press('Escape')
   await expect(trigger).toHaveAttribute('aria-expanded', 'false')
   await expect(trigger).toBeFocused()
 
   await page.goto('/map')
-  await page.locator('.gw-rmap--full .gw-rmap__layers-trigger').click()
-  await expect(page.getByRole('checkbox', { name: /Dungeon entrances/ })).toBeChecked()
+  await expect(entrances).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('navigation', { name: 'Dashboard workspaces' }).getByRole('link', { name: 'Characters' })).toBeVisible()
 })
 
@@ -69,7 +70,7 @@ test('map links update waypoints, filtered resources and entrance pins without r
   await expect(map).toHaveAttribute('data-navigation-probe', 'retained')
   await expect(map.getByRole('button', { name: 'Second stop (marked spot)' })).toBeVisible()
   await expect(map.getByRole('button', { name: 'First stop (marked spot)' })).toHaveCount(0)
-  await expect(layers.getByRole('checkbox', { name: /Dungeon entrances/ })).toBeChecked()
+  await expect(map.getByRole('button', { name: 'Dungeon and raid entrances' })).toHaveAttribute('aria-pressed', 'true')
 
   await page.getByRole('link', { name: 'Clear resource filters' }).click()
   await expect(page).not.toHaveURL(/discipline=/)
@@ -97,6 +98,28 @@ test('clearing URL filters uses the latest zone after in-map navigation', async 
   await expect(map).toHaveAttribute('data-camera-probe', 'same-map')
 })
 
+test('signed-in gathering and public creature observations share the legend', async ({ page, context }) => {
+  const creature = { sourceKey: 'loot:creature:npc-6', name: 'Kobold Vermin', discipline: 'loot', creatureType: 'humanoid', observations: 3, zones: 0 }
+  const ore = { sourceKey: 'mining:ore-vein:copper-vein', name: 'Copper Vein', discipline: 'mining', observations: 1, zones: 0 }
+  await page.route('**/api/intelligence/farming/map*', (route) => route.fulfill({ json: { sources: [ore], zones: [], points: [] } }))
+  await page.route('**/api/game-data/v1/world-atlas/map*', (route) => route.fulfill({ json: { sources: [creature], zones: [], points: [] } }))
+  await page.route('**/api/game-data/v1/world-atlas/sources/*', (route) => route.fulfill({ json: {
+    source: { ...creature, kind: 'creature' }, outputs: [], evidence: { dropRatesAvailable: false },
+  } }))
+  const creatureMap = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/game-data/v1/world-atlas/map')
+  await openMap(page, context)
+  expect((await (await creatureMap).request().allHeaders()).cookie).toBeUndefined()
+
+  await page.getByRole('button', { name: /Map layers/ }).click()
+  const legend = page.getByRole('complementary', { name: 'Map legend' })
+  await expect(legend.getByRole('button', { name: 'Copper Vein details' })).toBeVisible()
+  await legend.getByRole('button', { name: 'Humanoids' }).click()
+  const creatureDetail = page.waitForResponse((response) => response.url().includes('/api/game-data/v1/world-atlas/sources/'))
+  await legend.getByRole('button', { name: 'Kobold Vermin details' }).click()
+  expect((await (await creatureDetail).request().allHeaders()).cookie).toBeUndefined()
+  await expect(page.getByRole('dialog', { name: 'Kobold Vermin' }).getByText('Map points show approximate locations.')).toBeVisible()
+})
+
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 
@@ -112,7 +135,8 @@ test.describe('on a phone', () => {
     const bounds = await layers.boundingBox()
     expect(bounds.x).toBeGreaterThanOrEqual(0)
     expect(bounds.x + bounds.width).toBeLessThanOrEqual(390)
-    await expect(layers.getByRole('checkbox', { name: /Dungeon entrances/ })).toBeVisible()
+    await expect(layers.getByRole('searchbox')).toBeVisible()
+    await expect(map.getByRole('button', { name: 'Dungeon and raid entrances' })).toBeInViewport()
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1)
     await page.keyboard.press('Escape')
     await expect(trigger).toHaveAttribute('aria-expanded', 'false')

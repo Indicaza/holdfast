@@ -60,7 +60,7 @@ function useEntrancePins(queryString) {
     try { globalThis.localStorage?.setItem('guildweaver:map:entrances', on ? '0' : '1') } catch { /* optional preference */ }
     setOn(!on)
   }, [on])
-  return { on, pins: on ? all : [], toggle, known: all.length }
+  return { on, pins: on ? all : [], toggle }
 }
 
 function MapView({ queryString, openRequest, openLegacySource }) {
@@ -126,8 +126,8 @@ function MapView({ queryString, openRequest, openLegacySource }) {
         openRequest={request}
         entranceLayer={entrances}
         label={publicData ? 'World Atlas of Azeroth' : 'Resource map of Azeroth'}
-        initialQuery={publicData ? params.query : ''}
-        onSearchChange={publicData ? onSearchChange : undefined}
+        initialQuery={params.query}
+        onSearchChange={onSearchChange}
         pins={pins}
         onPin={onPin}
       />

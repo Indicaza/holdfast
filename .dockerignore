@@ -3,9 +3,9 @@
 **/.env
 **/node_modules
 **/data
-# The Dungeon Atlas's checked-in datasets are source, not runtime data: the
-# server reads them (backend/src/Atlas/atlasData.js).
+# Checked-in Atlas datasets required by the server.
 !backend/src/Atlas/data
+!backend/src/GameData/data
 **/dist
 **/*.log
 upload
