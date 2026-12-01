@@ -221,6 +221,18 @@ export default function PlayerDashboard({ section = 'dungeons', aliasView = '', 
     else openCharacterParam(id)
   }, [characterIsPageState, section, openCharacterParam])
 
+  const cardOrigin = useRef(null)
+  function openCharacterFromCard(id, origin) {
+    cardOrigin.current = { id, ...origin }
+    openCharacter(id)
+  }
+
+  const takeCardOrigin = useCallback((id) => {
+    const origin = cardOrigin.current
+    cardOrigin.current = null
+    return origin?.id === id ? origin : null
+  }, [])
+
   const [mapRequest, setMapRequest] = useState(null)
   const openOnMap = useCallback((source) => setMapRequest({ ...source }), [])
   useEffect(() => { if (!isMap) setMapRequest(null) }, [isMap])
@@ -287,7 +299,7 @@ export default function PlayerDashboard({ section = 'dungeons', aliasView = '', 
     } else if (activeTab === 'drops') content = <PlayerFarming server={server} queryString={queryString} />
     else if (activeTab === 'gathering') content = <PlayerGathering server={server} />
     else if (activeTab === 'professions') content = <PlayerProfessions server={server} onOpenCharacter={openCharacter} />
-    else if (section === 'characters') content = <PlayerCharacters server={server} onOpenCharacter={openCharacter} />
+    else if (section === 'characters') content = <PlayerCharacters server={server} onOpenCharacter={openCharacterFromCard} />
     else if (section === 'sync') content = <PlayerSync data={overview.data} onChanged={overview.mutate} />
   }
 
@@ -344,6 +356,7 @@ export default function PlayerDashboard({ section = 'dungeons', aliasView = '', 
           characterId={characterId}
           initialTab={activeTab === 'professions' ? 'professions' : 'equipment'}
           characters={section === 'characters' ? characters.filter((character) => onServerKey(character, server)) : undefined}
+          takeCardOrigin={takeCardOrigin}
           onSelectCharacter={openCharacter}
           onClose={() => openCharacter('')}
         />

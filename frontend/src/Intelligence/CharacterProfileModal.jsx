@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useId, useMemo, useState } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import { useLiveResource } from '../Live/useLiveResource.js'
 import Modal from '../Modal/Modal.jsx'
 import CharacterProfile, { CharacterHeader } from './CharacterProfile.jsx'
-import { classIdentity } from './classIdentity.js'
+import { characterClassLabel, classIdentity } from './classIdentity.js'
 import EmptyTelemetry from './EmptyTelemetry.jsx'
 import { formatSyncAge, normalizeArmory } from './model.js'
 import CharacterClassIcon from './CharacterClassIcon.jsx'
+import { animateCharacterProfile } from './characterProfileMotion.js'
 import './CharacterProfileModal.css'
 import './WorkspaceCharacterProfile.css'
 
@@ -26,7 +27,7 @@ function mergeGameData(base = {}, extra = {}) {
 
 function AppCharacterHeader({ character, loading }) {
   const identity = classIdentity(character.className)
-  const kind = [character.race, character.spec ? `${character.spec} ${character.className}` : character.className].filter(Boolean).join(' ')
+  const kind = characterClassLabel(character)
   const facts = [character.level ? `Level ${character.level}` : '', kind, character.realm].filter(Boolean)
   const synced = character.lastSeenAt ? new Date(character.lastSeenAt) : null
   return (
@@ -96,8 +97,23 @@ function CharacterSwitcher({ characters, characterId, onSelect }) {
   )
 }
 
-function OpenCharacterProfile({ characterId, onClose, apiBase, appearance, initialTab, characters, onSelectCharacter }) {
+function OpenCharacterProfile({ characterId, onClose, apiBase, appearance, initialTab, characters, onSelectCharacter, takeCardOrigin }) {
   const [tab, setTab] = useState(initialTab)
+  const shellRef = useRef(null)
+
+  useLayoutEffect(() => {
+    if (!takeCardOrigin) return
+    let cleanup
+    const frame = window.requestAnimationFrame(() => {
+      const origin = takeCardOrigin(characterId)
+      const panel = shellRef.current?.closest('[role="dialog"]')
+      if (origin && panel) cleanup = animateCharacterProfile(panel, origin)
+    })
+    return () => {
+      window.cancelAnimationFrame(frame)
+      cleanup?.()
+    }
+  }, [characterId, takeCardOrigin])
   const url = `${apiBase}/${encodeURIComponent(characterId)}`
   const matches = useCallback((event) => event.entityId === characterId, [characterId])
   const { status, data, reload } = useLiveResource(url, { topics: ['armory'], matches })
@@ -116,6 +132,7 @@ function OpenCharacterProfile({ characterId, onClose, apiBase, appearance, initi
   return (
     <Modal title={title} ariaLabel={title} hideHeader size="armory" align="left" onClose={onClose}>
       <div
+        ref={shellRef}
         className={workspace ? 'armory-shell armory-shell--app gw-embed' : 'armory-shell'}
         style={ready && (!workspace || identity.iconFileId) ? { '--armory-class-color': identity.color } : undefined}
       >
@@ -151,6 +168,7 @@ export default function CharacterProfileModal({
   initialTab = 'equipment',
   characters,
   onSelectCharacter,
+  takeCardOrigin,
 }) {
   if (!characterId) return null
   return (
@@ -163,6 +181,7 @@ export default function CharacterProfileModal({
       initialTab={initialTab}
       characters={characters}
       onSelectCharacter={onSelectCharacter}
+      takeCardOrigin={takeCardOrigin}
     />
   )
 }

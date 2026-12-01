@@ -439,3 +439,21 @@
     width: 100%;
   }
 }
+
+.armory-card-entry {
+  position: absolute;
+  z-index: 6;
+  inset: 0;
+  background: #101318;
+  pointer-events: none;
+}
+
+.armory-card-entry::before {
+  display: block;
+  height: var(--armory-entry-artwork-height);
+  background:
+    linear-gradient(0deg, rgb(10 11 14 / .5), transparent 42%),
+    var(--armory-entry-scene, none) center 54% / cover no-repeat,
+    #0c0e12;
+  content: "";
+}
