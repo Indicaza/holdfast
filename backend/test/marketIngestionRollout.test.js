@@ -88,6 +88,9 @@ test("controls: legacy two-field writes keep working; new fields are validated s
   assert.equal(none.killSwitch, false);
   const legacy = normalizeIngestionControls({ blizzard: true, addon: false, updatedBy: "x" }, { exists: true });
   assert.deepEqual(legacy.rollout.blizzard, { markets: [], percent: 100 }, "a switch saved before rollouts covered every market");
+  assert.deepEqual(legacy.rollout.addon, { markets: [], percent: 0 }, "one saved off starts with no market");
+  const enabled = validateIngestionControlsInput({ blizzard: true, addon: false }, normalizeIngestionControls({ blizzard: false, addon: false }, { exists: true }));
+  assert.deepEqual(enabled.rollout.blizzard, { markets: [], percent: 0 }, "turning it on alone never starts every house");
   assert.deepEqual(normalizeIngestionControls({ blizzard: true, addon: true, rollout: "garbage" }, { exists: true }).rollout.addon,
     { markets: [], percent: 0 }, "an unreadable rollout admits nothing");
 

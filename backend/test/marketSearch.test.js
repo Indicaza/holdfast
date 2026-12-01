@@ -335,6 +335,26 @@ test("items Blizzard's auction data lists by id get their names from Blizzard's 
   assert.deepEqual(await resolveMarketItemNames({ itemProvider: createBlizzardGameDataProvider({ env: {} }) }), { looked: 0, named: 0 }, "nothing without credentials");
 }));
 
+test("an item lookup Blizzard did not answer is tried again in an hour, not a week", () => withHttpApp(async () => {
+  let down = true;
+  const asked = [];
+  const fetchImpl = async (input) => {
+    const url = new URL(String(input));
+    if (/\/data\/wow\/item\/\d+$/.test(url.pathname)) asked.push(url.pathname);
+    const json = (payload, status = 200) => new Response(JSON.stringify(payload), { status, headers: { "Content-Type": "application/json" } });
+    if (url.href === "https://oauth.battle.net/token") return json({ access_token: "t", expires_in: 3600 });
+    if (down) return json({}, 503);
+    return url.pathname === "/data/wow/item/7078" ? json({ id: 7078, name: "Essence of Fire", item_class: { id: 7 }, item_subclass: { id: 10 } }) : json({}, 404);
+  };
+  const itemProvider = createBlizzardGameDataProvider({ env: marketItemDataEnv({ BLIZZARD_CLIENT_ID: "id", BLIZZARD_CLIENT_SECRET: "secret", BLIZZARD_REGION: "us" }), fetchImpl });
+  withGuildTransaction((db) => download(db, API, [listing("i:7078")]));
+  assert.equal((await resolveMarketItemNames({ itemProvider, now: () => NOW })).named, 0);
+  assert.equal(asked.length, new Set(asked).size, "each item is asked about once");
+  down = false;
+  assert.equal((await resolveMarketItemNames({ itemProvider, now: () => NOW + 1800 })).looked, 0, "not every minute");
+  assert.equal((await resolveMarketItemNames({ itemProvider, now: () => NOW + 3601 })).named, 1);
+}));
+
 test("with listings only, matches that have nothing on this AH are reported apart", () => withHttpApp(async () => {
   seed();
   const result = searchMarket({ marketKey: GAME.marketKey, q: "thorium bar", listedOnly: true, now: NOW });

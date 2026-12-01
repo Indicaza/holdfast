@@ -395,6 +395,8 @@ test("ordinary devices and telemetry are unaffected while replication, failures 
   const players = [await sim.ordinaryDevice("player-1"), await sim.ordinaryDevice("player-2")];
   for (let index = 0; index < 4; index += 1) {
     await sim.ingestFor(DAY);
+    // A day passed: the controller's decision is renewed, as it is each minute.
+    await sim.control({ retention: false });
     for (const player of players) {
       assert.equal((await sim.syncCharacter(player)).status, 201, "character sync");
       assert.ok([200, 201].includes((await sim.uploadScan(player, { price: 30 + index })).status), "addon scans ingested");

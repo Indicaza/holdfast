@@ -5,6 +5,7 @@
 // for only every half hour.
 import { LIMITS } from "./protocol.js";
 import { archiveBacklogInDatabase, archiveProtectionInDatabase, journalSeqInDatabase } from "./ledger.js";
+import { measureMarketStorageInDatabase } from "../Market/marketSeries.js";
 import { protectedRowCountsInDatabase } from "./storageController.js";
 
 const tableExists = (db, name) => Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name));
@@ -24,7 +25,7 @@ export function replicaAvailabilityInDatabase(db, { now, env = process.env } = {
   return { registered: rows.length, online, quorum: protection.quorum, quorumReady: protection.quorumReady, source: scheduler ? "scheduler" : "last_seen" };
 }
 
-export function collectStorageControllerFigures(db, { now, countRows = false, env = process.env } = {}) {
+export function collectStorageControllerFigures(db, { now, countRows = false, measureMarket = false, env = process.env } = {}) {
   const value = (sql) => Number(Object.values(db.prepare(sql).get() ?? {})[0]);
   const rawLastHour = db.prepare("SELECT COUNT(*) AS rows, COALESCE(SUM(length(items)), 0) + COUNT(*) * 120 AS bytes FROM market_raw_observations WHERE received_at >= ?").get(now - 3600);
   return {
@@ -35,8 +36,15 @@ export function collectStorageControllerFigures(db, { now, countRows = false, en
     journalSeq: journalSeqInDatabase(db),
     rawLastHour: { rows: Number(rawLastHour.rows), bytes: Number(rawLastHour.bytes) },
     replicas: replicaAvailabilityInDatabase(db, { now, env }),
+    marketBytes: measureMarket ? measuredMarketBytes(db) : null,
     rowCounts: countRows ? protectedRowCountsInDatabase(db, { env }) : null,
   };
+}
+
+// Bytes the Auction House uses (dbstat reads every page: minutes on
+// production). Null if it cannot be measured; the other figures still count.
+export function measuredMarketBytes(db) {
+  try { return measureMarketStorageInDatabase(db).bytes; } catch { return null; }
 }
 
 export function passiveCheckpoint(db) {

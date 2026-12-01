@@ -10,6 +10,7 @@ import { iconStorageConfig, storeIcons } from "../GameData/iconRegistry.js";
 import {
   addMarketSnapshotItemsInDatabase,
   beginMarketSnapshotInDatabase,
+  ITEM_LOOKUP_RETRY_SECONDS,
   ensureMarketInDatabase,
   absentMarketItemsInDatabase,
   recordMarketCheckInDatabase,
@@ -59,6 +60,7 @@ const CATALOG_SYNC_MS = 5 * 60_000;
 const CATALOG_BATCHES_PER_RUN = 100;
 // Listed items without names are looked up every minute, up to 240 a run.
 const NAMES_MS = 60_000;
+const ITEM_LOOKUP_ERROR_SECONDS = 3600;
 
 function nowSeconds(now) {
   return Math.floor(now() / 1000);
@@ -141,7 +143,10 @@ export function createMarketRefresher({ provider, now = () => Date.now(), log = 
     let outcome = { endpoint: result.endpoint, status: result.status, httpStatus: result.httpStatus ?? null };
     if (result.status === "ok") {
       const input = { market, sourceType: provider.sourceType, sourceId: `${provider.name}:${scope}:${result.lastModified || result.observedAt}`,
-        coverage: "full", scope, observedAt: result.observedAt, items: result.items, allowEmpty: result.empty === true, now: at };
+        coverage: "full", scope, observedAt: result.observedAt, items: result.items, allowEmpty: result.empty === true, now: at,
+        // last_modified is saved only once an answer is stored completely: a
+        // generation begun but not saved was cut short and is finished now.
+        resume: Boolean(result.lastModified) && previous?.last_modified !== result.lastModified };
       const begun = withGuildTransaction((db) => beginMarketSnapshotInDatabase(db, input));
       for (let start = 0; (begun.status === "recorded" || begun.status === "unchanged") && start < begun.items.length; start += CHUNK_ITEMS) {
         await yieldToRequests();
@@ -370,8 +375,10 @@ export async function resolveMarketItemNames({ itemProvider, batches = 10, batch
   let looked = 0;
   let named = 0;
   for (let batch = 0; batch < batches; batch += 1) {
+    let unnamed = [];
     const ids = withGuildTransaction((db) => {
       const due = itemsToLookUpInDatabase(db, { limit: batchSize, now: now() });
+      unnamed = [...due];
       // Then items named but without Blizzard's tooltip text yet.
       if (due.length < batchSize) due.push(...itemsMissingTooltipsInDatabase(db, { limit: batchSize - due.length, now: now() }).filter((id) => !due.includes(id)));
       markItemsLookedUpInDatabase(db, due, now());
@@ -381,7 +388,14 @@ export async function resolveMarketItemNames({ itemProvider, batches = 10, batch
     const result = await itemProvider.hydrateReferences({ items: ids });
     looked += ids.length;
     named += result?.hydrated || 0;
-    withGuildTransaction((db) => ensureItemMetaInDatabase(db, ids.map((itemId) => ({ itemId })), now(), { refresh: true }));
+    // Not answered (Blizzard unavailable) is not "unknown item": asked again
+    // in an hour instead of a week.
+    const errored = new Set((result?.erroredItems || []).map(Number));
+    const retry = unnamed.filter((itemId) => errored.has(itemId));
+    withGuildTransaction((db) => {
+      ensureItemMetaInDatabase(db, ids.map((itemId) => ({ itemId })), now(), { refresh: true });
+      markItemsLookedUpInDatabase(db, retry, now() - ITEM_LOOKUP_RETRY_SECONDS + ITEM_LOOKUP_ERROR_SECONDS);
+    });
     await yieldToRequests();
   }
   return { looked, named };

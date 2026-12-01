@@ -47,6 +47,9 @@ const metrics = (fields = {}) => async () => ({ filesystemFreeBytes: 8 * GiB, fi
   archiveBacklogBytes: 0, replicasOnline: 2, replicasRequired: 2, ingestionBytesPerHour: 0, ...fields });
 const count = (table) => withGuildDatabase((db) => Number(db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n));
 
+// The gate judges a decision's age by the clock: these tests decide at T0.
+const atT0 = (t) => t.mock.timers.enable({ apis: ["Date"], now: T0 * 1000 });
+
 function setGate(stateName, now = T0) {
   withGuildTransaction((db) => {
     const free = { normal: 8, throttled: 4.5, paused: 2.5 }[stateName] * GiB;
@@ -55,7 +58,8 @@ function setGate(stateName, now = T0) {
   });
 }
 
-test("the decision persists across a restart: a paused website comes back paused", () => withHttpApp(async () => {
+test("the decision persists across a restart: a paused website comes back paused", (t) => withHttpApp(async () => {
+  atT0(t);
   assert.equal(readArchiveIngestionGate().reason, "controller_not_started", "migration 29's initial row: open");
   const memory = createRunnerMemory();
   const paused = await runStorageControllerTick({ now: () => T0, sample: metrics({ filesystemFreeBytes: 2.5 * GiB }), memory, retention: false, log: quiet });
@@ -71,6 +75,7 @@ test("the decision persists across a restart: a paused website comes back paused
   closeGuildDatabase();
   const later = await runStorageControllerTick({ now: () => T0 + 60 + DEFAULT_CONTROLLER_CONFIG.cooldownSeconds, sample: metrics(), retention: false, log: quiet });
   assert.equal(later.state.state, "throttled", "the calm period survived the restart");
+  t.mock.timers.setTime((T0 + 60 + DEFAULT_CONTROLLER_CONFIG.cooldownSeconds) * 1000);
   assert.equal(readArchiveIngestionGate().throttle, DEFAULT_CONTROLLER_CONFIG.throttle);
 }));
 
@@ -125,7 +130,8 @@ test("a large WAL requests a passive checkpoint and counts as pressure", () => w
   assert.equal(failed.state.state, "throttled");
 }));
 
-test("an administrator pause or kill switch is composed, never overridden, and never persisted into the gate", () => withHttpApp(async () => {
+test("an administrator pause or kill switch is composed, never overridden, and never persisted into the gate", (t) => withHttpApp(async () => {
+  atT0(t);
   writeMarketIngestionControls({ blizzard: false, addon: true }, memberIds.owner);
   const result = await runStorageControllerTick({ now: () => T0, sample: metrics(), retention: false, log: quiet });
   assert.equal(result.gate.blizzard, false);
@@ -139,7 +145,8 @@ test("an administrator pause or kill switch is composed, never overridden, and n
   assert.deepEqual(withGuildDatabase((db) => readAdminIngestionInDatabase(db, { env: { NODE_ENV: "production" } })).killSwitch, true);
 }));
 
-test("API polling stops while paused and is stretched by 1/throttle while throttled", () => withHttpApp(async () => {
+test("API polling stops while paused and is stretched by 1/throttle while throttled", (t) => withHttpApp(async () => {
+  atT0(t);
   let fetches = 0;
   const provider = {
     name: "fake", sourceType: "official_api", config: { regions: ["us"], refreshSeconds: 3600 }, configured: () => true,
@@ -170,7 +177,8 @@ test("API polling stops while paused and is stretched by 1/throttle while thrott
   assert.equal(archivePollingStretch(), MAX_POLL_STRETCH);
 }));
 
-test("addon scans: paused gate refuses before anything is stored; throttled admits a stable share", () => withHttpApp(async ({ request, cookie }) => {
+test("addon scans: paused gate refuses before anything is stored; throttled admits a stable share", (t) => withHttpApp(async ({ request, cookie }) => {
+  atT0(t);
   const owner = cookie("owner");
   await request("/api/me", { rawCookie: owner });
   const started = await request("/api/bridge/pairing/start", { method: "POST", body: { deviceName: "Gate PC" } });
@@ -289,7 +297,8 @@ test("metrics: database figures, replica availability, derived metrics and the r
   await assert.rejects(() => runStorageControllerWorker({ databaseFile: "/nonexistent/dir/db.sqlite", now, checkpoint: false, countRows: false }));
 }));
 
-test("administrators read the controller's status from the Sync Console and the storage observatory", () => withHttpApp(async ({ request }) => {
+test("administrators read the controller's status from the Sync Console and the storage observatory", (t) => withHttpApp(async ({ request }) => {
+  atT0(t);
   const rowCounts = { market_series_hourly: { rows: 10, protected: 4, unprotected: 6 } };
   await runStorageControllerTick({ now: () => T0, sample: metrics({ filesystemFreeBytes: 4.5 * GiB, rowCounts }), retention: false, log: quiet });
   const route = "/api/admin/guildweaver/archive/storage";
@@ -328,3 +337,26 @@ test("the runner starts with the other services, ticks on its timer and stops", 
     disabled();
   });
 });
+
+test("the Auction House's size is measured every six hours, kept across restarts, and distrusted after a day", () => withHttpApp(async () => {
+  const measured = [];
+  let bytes = 1 * GiB;
+  const sample = async ({ measureMarket }) => {
+    if (measureMarket) measured.push(true);
+    return { ...(await metrics()()), marketBytes: measureMarket ? bytes : null };
+  };
+  const tick = (at, memory) => runStorageControllerTick({ now: () => at, sample, memory, retention: false, log: quiet });
+  const memory = createRunnerMemory();
+  assert.equal((await tick(T0, memory)).state.signals.marketBytes, 1 * GiB);
+  await tick(T0 + 60, memory);
+  assert.equal((await tick(T0 + 120, createRunnerMemory())).state.signals.marketBytes, 1 * GiB, "a restart reads the saved size");
+  assert.equal(measured.length, 1);
+  bytes = 3.5 * GiB;
+  assert.equal((await tick(T0 + 6 * HOUR, memory)).state.reason, "market_budget");
+  bytes = null;
+  const unknown = await tick(T0 + 31 * HOUR, memory);
+  assert.deepEqual([unknown.state.state, unknown.state.reason], ["paused", "market_size_unknown"]);
+  // A real measurement counts both the market and the archive tables.
+  const real = withGuildDatabase((db) => collectStorageControllerFigures(db, { now: T0, measureMarket: true }));
+  assert.ok(real.marketBytes > 0);
+}));

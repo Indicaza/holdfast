@@ -43,7 +43,9 @@ function validPercent(value) {
 }
 
 // A rollout as stored. Missing (saved before rollouts existed): every
-// market, as the plain switch meant. Present but unreadable: no market.
+// market for a source that was on, as the plain switch meant; no market for
+// one that was off, so turning it on starts with the markets chosen then.
+// Present but unreadable: no market.
 function normalizeRollout(source, value, fallback) {
   if (value === undefined) return { ...fallback, markets: [...fallback.markets] };
   if (!isObject(value) || !Array.isArray(value.markets) || !validPercent(value.percent)) return { markets: [], percent: 0 };
@@ -56,16 +58,15 @@ function normalizeRollout(source, value, fallback) {
 // everything off and no market in any rollout).
 export function normalizeIngestionControls(stored, { exists = true, initial = false, updatedAt = null } = {}) {
   const value = isObject(stored) ? stored : {};
-  const legacy = { markets: [], percent: 100 };
-  const fallback = exists ? legacy : { markets: [], percent: initial ? 100 : 0 };
+  const fallback = (source) => ({ markets: [], percent: (exists ? value[source] === true : initial) ? 100 : 0 });
   const rollout = isObject(value.rollout) ? value.rollout : value.rollout === undefined ? {} : null;
   return {
     blizzard: value.blizzard === true || (!exists && initial),
     addon: value.addon === true || (!exists && initial),
     killSwitch: value.killSwitch === true,
     rollout: {
-      blizzard: rollout ? normalizeRollout("blizzard", rollout.blizzard, fallback) : { markets: [], percent: 0 },
-      addon: rollout ? normalizeRollout("addon", rollout.addon, fallback) : { markets: [], percent: 0 },
+      blizzard: rollout ? normalizeRollout("blizzard", rollout.blizzard, fallback("blizzard")) : { markets: [], percent: 0 },
+      addon: rollout ? normalizeRollout("addon", rollout.addon, fallback("addon")) : { markets: [], percent: 0 },
     },
     updatedAt: updatedAt || null,
     updatedBy: text(value.updatedBy) || null,

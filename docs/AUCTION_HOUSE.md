@@ -22,9 +22,9 @@ Both sources are switched separately by a site administrator (Sync Console → D
 | `rollout.<source>.markets` | market keys always included (`api:…` for Blizzard, `game:…` for in-game; at most 200). |
 | `rollout.<source>.percent` | 0–100 of every other market, by a stable hash of the key: raising it only ever adds markets. |
 
-A fresh production database has no market in either rollout (0%, none listed), so turning a source on collects nothing until markets are added. A switch saved before rollouts existed covers every market, as it did. A `PUT` must name both `blizzard` and `addon`; `killSwitch` and each rollout part keep their saved value when left out. Enabling a source during an archive hold is refused.
+A fresh production database has no market in either rollout (0%, none listed), so turning a source on collects nothing until markets are added. A switch saved before rollouts existed covers every market if the source was on, and none if it was off, so turning it on starts only the markets chosen then. A `PUT` must name both `blizzard` and `addon`; `killSwitch` and each rollout part keep their saved value when left out. Enabling a source during an archive hold is refused.
 
-**Effective ingestion** = the administrator's controls (switch, kill switch, rollout) **and** no archive hold **and** the storage controller's gate (`Archive/ingestionGate.js` `readArchiveIngestionGate()`, owned by the storage controller; it can only restrict). Every answer is read again per upload and per poll, so a change, including rollback, applies to the next request without a deploy. Anything unreadable (gate, hold) counts as closed.
+**Effective ingestion** = the administrator's controls (switch, kill switch, rollout) **and** no archive hold **and** the storage controller's gate (`Archive/ingestionGate.js` `readArchiveIngestionGate()`, owned by the storage controller; it can only restrict). Every answer is read again per upload and per poll, so a change, including rollback, applies to the next request without a deploy. Anything unreadable (gate, hold), and a storage decision older than 15 minutes, counts as closed.
 
 - **Blizzard polling** runs only while the source is effectively on, and fetches only houses in its rollout; a house outside it stays due and is fetched once rolled in.
 - **In-game scans** are decided before anything is stored, per upload, for the scan's market. A paused upload is answered `423` with `{ error: "auction_ingestion_paused", outcome: "paused", source: "addon_scan", state, reason, retryAfterSeconds }`, `Retry-After` and `no-store`. Nothing is persisted or acknowledged. `state` is one of `paused_by_admin` (`kill_switch`, `source_disabled`), `paused_by_archive_hold`, `paused_by_storage` (the gate's reason, `storage_throttled`, `gate_unavailable`) or `not_in_rollout`. When the gate throttles, a stable share of uploads (by idempotency key) is admitted and the rest answered paused.
@@ -34,6 +34,21 @@ A fresh production database has no market in either rollout (0%, none listed), s
 
 **Collection status** (`Market/marketCollectionStatus.js`): per source, `collecting`, `stale` (on, but nothing observed for 24 hours: `staleSince` = last observation + 24 h), `not_configured` (no Blizzard credentials), or a paused state as above (also `paused_by_admin`/`rollout_empty` when a source is on with an empty rollout), with `lastObservedAt` (newest `last_checked_at` of that source's markets). Shown on the Sync Console (with uploads answered paused since restart), on Diagnostics, and per house on the Auction House page (`/api/market/markets` → `collection`, without administrator identities). A paused house shows "collection paused" beside its age: prices are the last observed asking prices.
 
+### Restoring collection
+
+Everything is done in Sync Console → Data ingestion and takes effect on the next poll. Nothing here needs a deploy, enables retention (`ARCHIVE_RETENTION` stays off) or deletes anything.
+
+Only the US Alliance PvP house is collected: **`api:us:house-110`** (CAMWOW US2 Realm 4 PvP). On 20 November, 14 of 14 in-game prices from that realm were inside house 110's low–high for the day, against 6–8 for the other active Alliance houses; as a control, the RP-PvP realm matched house 123, 14 of 14. This is evidence, not proof: check one unusual listing in the game (see "Not verified yet") before linking the two markets on Diagnostics. Until they are linked, the in-game market keeps its own old prices and house 110 has to be selected on the page.
+
+1. **Release the archive hold** (Sync Console → Archive devices) once any export that needs it is finished and verified. While it is on, a source cannot be turned on, and maintenance is skipped without a log line. `market_maintenance` should then appear in the log within about an hour.
+2. **Check storage.** `GET /api/admin/guildweaver/archive/storage`: `state` is `normal`, `stale` is `false`, `lastError` is empty, `signals.marketBytes` is a number under 2.5 GiB and `signals.effectiveFreeBytes` is above 4 GiB. The first size measurement can take several minutes after a deploy. Explain any alert in `GET /api/admin/storage/health`.
+3. **Turn it on.** Set the Blizzard rollout to the single line `api:us:house-110` and 0%. Leave in-game scans off with an empty 0% rollout. Turn on Blizzard and save. Within a few minutes the log shows `[market] api:us:house-110: auctions recorded …`; every other house stays "not in rollout".
+4. **Check the next day**, after a nightly backup: house 110 is current, `marketBytes` grew as expected, and the log has no repeated `refresh failed`.
+
+Collection throttles at 2.5 GiB and pauses at 3 GiB (`DATA_RETENTION.md`). With retention off nothing frees space, so it **will** reach the cap and pause. Nightly backups on a PC do not change that: only verified archive replicas (`gw archive`) allow history to be deleted, and only after `ARCHIVE_RETENTION=on` is approved ("Activation runbook"). By default that needs two replica computers.
+
+**Roll back:** "Stop all Auction House ingestion now" (kill switch), or "Pause both sources". Prices already stored stay, marked with their age.
+
 ## Observations: retry, unchanged, new
 
 Every observation is logged in `market_snapshot_checks` (14 days):
@@ -42,6 +57,7 @@ Every observation is logged in `market_snapshot_checks` (14 days):
 - **unchanged**: the same contents as the latest snapshot of the same scope, observed later. The snapshot's `confirmed_at` moves forward, history gets a point at the new time, and prices stay current. No second copy is stored.
 - **not_modified**: Blizzard answered 304 for one endpoint. The market counts as checked, but its data keeps its own (older) age.
 - **recorded**: new contents. A full snapshot that no longer lists an item records it as *none listed* (quantity 0), so supply falls to zero instead of the last price lingering. Partial views never imply anything about items they did not see.
+- **resumed**: the server stopped partway through storing a Blizzard download. Its `Last-Modified` is saved only once everything is stored, so the next poll gets the same download, stores only the missing items, then marks what is gone. If Blizzard has newer data by then, that is stored instead.
 - **too_old**: older than 7 days. Refused, so history is never rewritten.
 
 Markets keep `last_checked_at`, `last_changed_at` and `last_full_at` separately.

@@ -87,9 +87,10 @@ Every 60 s (first run 45 s after start) a worker thread samples: filesystem free
 | effective free | < 3 GiB / > 4 GiB | < 1 GiB / > 2 GiB |
 | runway (effective free ÷ ingestion rate) | < 72 h / > 120 h | < 24 h / > 48 h |
 | WAL file | > 1 GiB / < 512 MiB | > 3 GiB / < 1.5 GiB |
+| Auction House size (`market_*` and `archive_*` tables and indexes, measured every 6 hours) | > 2.5 GiB / < 2.25 GiB | > 3 GiB / < 2.75 GiB |
 | archive backlog | > 1 GiB / < 768 MiB | > 2 GiB / < 1.5 GiB, **only while required replicas are away** |
 
-A worse signal moves the state up at once. A state is relaxed one level at a time, only after every signal has been past its exit threshold continuously for the cooldown (`ARCHIVE_CONTROLLER_COOLDOWN_SECONDS`, default 30 min) and the state has been held that long. While restricted, the runway uses the ingestion rate seen while normal. Missing metrics never relax the state. Above 256 MiB of WAL a `PASSIVE` checkpoint is requested from the worker (never `TRUNCATE` or `RESTART`), at most every 5 minutes. Other thresholds: `ARCHIVE_CONTROLLER_CONFIG` (JSON).
+A worse signal moves the state up at once. A state is relaxed one level at a time, only after every signal has been past its exit threshold continuously for the cooldown (`ARCHIVE_CONTROLLER_COOLDOWN_SECONDS`, default 30 min) and the state has been held that long. While restricted, the runway uses the ingestion rate seen while normal. The size cap holds however much disk is free: pre-migration backups, the nightly snapshot and the live database share the 15 GiB disk, so each byte can be on it up to four times. With no size measured in the last 24 hours, ingestion pauses (`market_size_unknown`). The cap is checked every 6 hours, so size can pass it by what is collected in between; it stops new collection and never deletes anything. Missing metrics never relax the state, and after 15 minutes without a usable sample ingestion pauses (`metrics_unavailable`). If the controller itself stops, the gate closes once its last decision is 15 minutes old (`controller_stale`) and follows the next decision. Above 256 MiB of WAL a `PASSIVE` checkpoint is requested from the worker (never `TRUNCATE` or `RESTART`), at most every 5 minutes. Other thresholds: `ARCHIVE_CONTROLLER_CONFIG` (JSON).
 
 | State | Blizzard polling | Addon scans |
 |---|---|---|

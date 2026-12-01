@@ -481,6 +481,8 @@ export function createBlizzardGameDataProvider({
       attempted: candidates.length,
       hydrated: results.filter((result) => result?.status === "ok").length,
       failed: results.filter((result) => !["ok", "cached-miss"].includes(result?.status)).length,
+      // Items Blizzard gave no answer for (not the same as unknown items).
+      erroredItems: candidates.filter(({ type }, index) => type === "item" && results[index]?.status === "error").map(({ id }) => id),
     };
   }
 

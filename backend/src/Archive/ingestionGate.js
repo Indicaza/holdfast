@@ -10,23 +10,28 @@
 // primary-key read), written by the controller's runner. It does not
 // include the administrator's controls, so a change there applies at once,
 // not at the next controller tick. Before the controller has decided
-// anything, or with ARCHIVE_STORAGE_CONTROLLER=off, the gate is open.
+// anything, or with ARCHIVE_STORAGE_CONTROLLER=off, the gate is open. A
+// decision older than CONTROLLER_STALE_SECONDS (the runner stopped) no
+// longer says anything about the disk: the gate is closed until the next.
 // A database error is thrown: callers treat an unreadable gate as closed.
 import { createHash } from "node:crypto";
 import { withGuildDatabase } from "../Data/database.js";
 
 const OPEN = (reason) => ({ blizzard: true, addon: true, throttle: 1, state: "normal", reason });
 
+export const CONTROLLER_STALE_SECONDS = 15 * 60;
+
 export function storageControllerEnabled(env = process.env) {
   return !["off", "false", "0"].includes(String(env.ARCHIVE_STORAGE_CONTROLLER ?? "").trim().toLowerCase());
 }
 
-export function readArchiveIngestionGateInDatabase(db, { env = process.env } = {}) {
+export function readArchiveIngestionGateInDatabase(db, { env = process.env, now = Math.floor(Date.now() / 1000) } = {}) {
   if (!storageControllerEnabled(env)) return OPEN("controller_disabled");
   const installed = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'archive_storage_controller'").get();
   if (!installed) return OPEN("controller_not_installed");
-  const row = db.prepare("SELECT state, reason, blizzard, addon, throttle FROM archive_storage_controller WHERE id = 1").get();
+  const row = db.prepare("SELECT state, reason, blizzard, addon, throttle, updated_at FROM archive_storage_controller WHERE id = 1").get();
   if (!row) return OPEN("controller_not_started");
+  if (now - row.updated_at > CONTROLLER_STALE_SECONDS) return { blizzard: false, addon: false, throttle: 0, state: "paused", reason: "controller_stale" };
   return { blizzard: row.blizzard === 1, addon: row.addon === 1, throttle: Math.max(0, Math.min(1, Number(row.throttle))), state: row.state, reason: row.reason };
 }
 

@@ -102,3 +102,64 @@ test("the refresher records thousands of sold-out items in bounded chunks and re
   assert.equal(broken.endpoints.find((entry) => entry.endpoint === "auctions").error, "unexpected_payload");
   assert.equal(withGuildDatabase((db) => db.prepare("SELECT SUM(quantity > 0) AS listed FROM market_summaries WHERE market_key = ?").get(marketKey)).listed, 200);
 }));
+
+// A fake house whose auctions endpoint answers with `state`, and 304 to a
+// matching If-Modified-Since, as Blizzard does.
+function fakeHouse(state) {
+  return async (url, options = {}) => {
+    const path = String(url).replace(/^https:\/\/us\.api\.blizzard\.com/, "").replace(/\?.*$/, "");
+    const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", ...headers } });
+    if (String(url).includes("oauth")) return json({ access_token: "token", expires_in: 3600 });
+    if (path === "/data/wow/ruleset/index") return json({ rulesets: [{ id: 2 }] });
+    if (path === "/data/wow/ruleset/2/auctions/") return json({ auctions: [{ id: 113, name: "Alliance Auction House" }] });
+    if (path.endsWith("/commodities")) return json({ error: "not_found" }, 404);
+    if (options.headers?.["If-Modified-Since"] === state.lastModified) return new Response(null, { status: 304 });
+    return json({ _links: { self: {} }, auctions: state.ids.map((id) => ({ id, item: { id }, quantity: 1, buyout: state.price + id })) }, 200, { "last-modified": state.lastModified });
+  };
+}
+
+test("an import cut short partway is finished by the next run, without logging anything twice", () => withHttpApp(async () => {
+  let clock = Date.parse("Tue, 10 Nov 2026 10:05:00 GMT");
+  const state = { lastModified: "Tue, 10 Nov 2026 10:00:00 GMT", price: 100, ids: Array.from({ length: 1000 }, (_, index) => index + 1) };
+  const env = { BLIZZARD_CLIENT_ID: "id", BLIZZARD_CLIENT_SECRET: "secret", MARKET_BLIZZARD_REGIONS: "us" };
+  // A new refresher each time, as after a restart.
+  const start = () => createMarketRefresher({ provider: createBlizzardAuctionProvider({ env, fetchImpl: fakeHouse(state), now: () => clock }), now: () => clock, log: quiet });
+  assert.equal((await start().tick()).status, "recorded");
+
+  clock += 5 * 3600 * 1000;
+  Object.assign(state, { lastModified: "Tue, 10 Nov 2026 15:00:00 GMT", price: 5000, ids: state.ids.slice(0, 700) });
+  const observedAt = Date.parse(state.lastModified) / 1000;
+  // Chunks of 200: writing item 450 fails, so only 1-400 are stored.
+  withGuildDatabase((db) => db.exec(`CREATE TRIGGER cut_short BEFORE UPDATE ON market_observations WHEN NEW.item_id = 450 AND NEW.observed_at = ${observedAt}
+    BEGIN SELECT RAISE(ABORT, 'cut short'); END`));
+  assert.equal((await start().tick()).status, "failed");
+  withGuildDatabase((db) => db.exec("DROP TRIGGER cut_short"));
+  const at = (time) => withGuildDatabase((db) => db.prepare("SELECT COUNT(*) AS n FROM market_summaries WHERE market_key = 'api:us:house-113' AND quantity > 0 AND observed_at = ?").get(time).n);
+  assert.equal(at(observedAt), 400, "the rest still has the previous prices");
+
+  clock += 10 * 60 * 1000;
+  const again = await start().tick();
+  const auctions = again.endpoints.find((entry) => entry.endpoint === "auctions");
+  assert.deepEqual([auctions.status, auctions.items, auctions.absent], ["recorded", 300, 300], "only what was missing, then what is gone");
+  assert.equal(at(observedAt), 700);
+  assert.equal(withGuildDatabase((db) => db.prepare("SELECT SUM(quantity > 0) AS n FROM market_summaries WHERE market_key = 'api:us:house-113'").get().n), 700);
+  assert.equal(withGuildDatabase((db) => db.prepare("SELECT SUM(item_count) AS n FROM market_raw_observations WHERE observed_at = ?").get(observedAt).n), 700, "each item is in the raw log once");
+
+  clock += 5 * 3600 * 1000;
+  const unchanged = await start().tick();
+  assert.equal(unchanged.endpoints.find((entry) => entry.endpoint === "auctions").status, "not_modified", "finished: never resumed again");
+}));
+
+test("items only the scope from before migration 17 listed stop being listed once both endpoints have been seen since", () => withHttpApp(async () => {
+  const record = (id, scope, observedAt, ids) => withGuildTransaction((db) => recordMarketSnapshotInDatabase(db,
+    { ...snapshot(db, id, observedAt, ids, 100), scope }));
+  record("old", "full", T, [1, 2, 3]);
+  record("auctions-1", "api:auctions", T + 3600, [1]);
+  assert.equal(quantity(3), 3, "the other endpoint may be listing it");
+  record("commodities-1", "api:commodities", T + 3600, [2]);
+  record("auctions-2", "api:auctions", T + 7200, [1, 4]);
+  assert.equal(quantity(3), 0, "seen by neither endpoint");
+  assert.equal(quantity(1), 3);
+  assert.equal(quantity(2), 3, "listed by the other endpoint");
+  assert.equal(withGuildDatabase((db) => db.prepare("SELECT quantity FROM market_observations WHERE item_key = 'i:3' AND scope_key = 'full'").get().quantity), 3, "the old observation is kept");
+}));

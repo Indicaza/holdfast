@@ -5,7 +5,7 @@
 // metrics worker last collected (every half hour), never counted here.
 import { withGuildDatabase } from "../Data/database.js";
 import { archiveProtectionInDatabase } from "./ledger.js";
-import { readArchiveIngestionGateInDatabase, storageControllerEnabled } from "./ingestionGate.js";
+import { CONTROLLER_STALE_SECONDS, readArchiveIngestionGateInDatabase, storageControllerEnabled } from "./ingestionGate.js";
 import { readAdminIngestionInDatabase, readStorageControllerRowInDatabase, storageControllerConfig } from "./storageController.js";
 import { archiveRetentionEnabled, retentionTargetsInDatabase } from "./storageControllerRetention.js";
 
@@ -25,12 +25,12 @@ export function readStorageControllerStatusInDatabase(db, { env = process.env, n
     reason: row?.reason ?? null,
     since: row?.since ?? null,
     updatedAt: row?.updated_at ?? null,
-    // A runner that stopped deciding leaves the last decision in force.
-    stale: row ? now - row.updated_at > 15 * 60 : null,
+    // A runner that stopped deciding closes the gate (ingestionGate.js).
+    stale: row ? now - row.updated_at > CONTROLLER_STALE_SECONDS : null,
     transitions: row?.transitions ?? 0,
     target: detail.target ?? null,
     cooldownUntil: detail.cooldownUntil ?? null,
-    gate: readArchiveIngestionGateInDatabase(db, { env }),
+    gate: readArchiveIngestionGateInDatabase(db, { env, now }),
     admin: readAdminIngestionInDatabase(db, { env }),
     // Effective ingestion = admin AND hold AND gate; this is the last
     // composition the controller computed.

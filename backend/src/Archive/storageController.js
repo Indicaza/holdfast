@@ -22,6 +22,7 @@
 // and the state has been held at least that long (minimum dwell). A
 // signal that keeps swinging back restarts the calm period, so a sawtooth
 // keeps the restrictive state instead of flapping.
+import { CONTROLLER_STALE_SECONDS } from "./ingestionGate.js";
 import { archiveProtectedPredicate, archiveProtectionInDatabase } from "./ledger.js";
 import { GATED_TABLES, retentionTargetsInDatabase, runRawPruneBatchInDatabase } from "./storageControllerRetention.js";
 import { marketItemRangesInDatabase, runSeriesPruneStepInDatabase, seriesPruneSteps } from "../Market/marketSeries.js";
@@ -62,6 +63,14 @@ export const DEFAULT_CONTROLLER_CONFIG = Object.freeze({
   backlogThrottleExitBytes: 768 * MiB,
   backlogPauseEnterBytes: 2 * GiB,
   backlogPauseExitBytes: 1536 * MiB,
+  // What the Auction House itself may use (market_* and archive_* tables
+  // and indexes, measured every six hours), whatever the disk has free.
+  // Pre-migration backups, the nightly snapshot and the live database share
+  // the 15 GiB disk, so each byte here can be on it up to four times.
+  marketThrottleEnterBytes: 2.5 * GiB,
+  marketThrottleExitBytes: 2.25 * GiB,
+  marketPauseEnterBytes: 3 * GiB,
+  marketPauseExitBytes: 2.75 * GiB,
   // Minimum time in a state before the controller relaxes it by one level.
   cooldownSeconds: 1800,
   // Share of ingestion admitted while throttled: addon uploads are admitted
@@ -79,6 +88,7 @@ const SIGNALS = Object.freeze([
   { name: "runwayHours", reason: "runway_short", worse: "below", pause: ["pauseEnterRunwayHours", "pauseExitRunwayHours"], throttle: ["throttleEnterRunwayHours", "throttleExitRunwayHours"] },
   { name: "walBytes", reason: "wal_large", worse: "above", pause: ["walPauseEnterBytes", "walPauseExitBytes"], throttle: ["walThrottleEnterBytes", "walThrottleExitBytes"] },
   { name: "archiveBacklogBytes", reason: "archive_backlog", worse: "above", pause: ["backlogPauseEnterBytes", "backlogPauseExitBytes"], throttle: ["backlogThrottleEnterBytes", "backlogThrottleExitBytes"] },
+  { name: "marketBytes", reason: "market_budget", worse: "above", pause: ["marketPauseEnterBytes", "marketPauseExitBytes"], throttle: ["marketThrottleEnterBytes", "marketThrottleExitBytes"] },
 ]);
 
 const finite = (value) => typeof value === "number" && Number.isFinite(value);
@@ -140,6 +150,8 @@ export function controllerSignals(metrics, config = DEFAULT_CONTROLLER_CONFIG, p
     runwayHours,
     walBytes: finite(m.walBytes) ? m.walBytes : null,
     archiveBacklogBytes: finite(m.archiveBacklogBytes) ? m.archiveBacklogBytes : null,
+    // Undefined: this sample does not report a size. Null: it could not.
+    marketBytes: finite(m.marketBytes) || m.marketBytes === undefined ? m.marketBytes : null,
     replicasAway,
     ingestionBytesPerHour: rate,
   };
@@ -148,6 +160,7 @@ export function controllerSignals(metrics, config = DEFAULT_CONTROLLER_CONFIG, p
 // The level a signal asks for, given the current level: its enter
 // thresholds move up, its exit thresholds decide whether a level is kept.
 function signalLevel(signal, value, current, config) {
+  if (value === undefined) return 0;
   if (value === null) return current;
   const worse = (threshold) => (signal.worse === "below" ? value < config[threshold] : value > config[threshold]);
   const enter = worse(signal.pause[0]) ? 2 : worse(signal.throttle[0]) ? 1 : 0;
@@ -199,10 +212,22 @@ export function evaluateStorageController({ metrics, state = null, config = DEFA
       cause = signal.name === "archiveBacklogBytes" && signals.replicasAway ? "archive_backlog_replicas_away" : signal.reason;
     }
   }
-  if (metrics == null || signals.effectiveFreeBytes === null) {
-    // No usable sample: hold (never relax on missing data).
+  // Auction House size not measured for a day: the cap cannot be kept.
+  if (metrics?.marketSizeUnknown) {
+    target = LEVEL.paused;
+    cause = "market_size_unknown";
+  }
+  const sampled = metrics != null && signals.effectiveFreeBytes !== null;
+  const lastSampleAt = sampled ? now : previous?.lastSampleAt ?? previous?.updatedAt ?? now;
+  if (!sampled) {
+    // No usable sample: hold (never relax on missing data), and pause once
+    // the last one is too old to say anything about the disk.
     target = Math.max(target, current);
     if (target === current && previous) cause = previous.reason;
+    if (now - lastSampleAt > CONTROLLER_STALE_SECONDS) {
+      target = LEVEL.paused;
+      cause = "metrics_unavailable";
+    }
   }
   let level = current;
   let nextSince = since;
@@ -242,6 +267,7 @@ export function evaluateStorageController({ metrics, state = null, config = DEFA
     reason,
     since: nextSince,
     updatedAt: now,
+    lastSampleAt,
     transitions: (previous?.transitions ?? 0) + (previous && changed ? 1 : 0),
     referenceRateBytesPerHour,
     target: CONTROLLER_STATES[target],
@@ -275,12 +301,13 @@ export function readStorageControllerStateInDatabase(db) {
   if (!row || row.reason === "controller_not_started") return null;
   const detail = json(row.detail, {});
   return { state: row.state, reason: row.reason, since: row.since, updatedAt: row.updated_at, transitions: row.transitions,
-    referenceRateBytesPerHour: detail.referenceRateBytesPerHour ?? 0, calmSince: detail.calmSince ?? null };
+    referenceRateBytesPerHour: detail.referenceRateBytesPerHour ?? 0, calmSince: detail.calmSince ?? null,
+    lastSampleAt: detail.lastSampleAt ?? row.updated_at };
 }
 
 export function writeStorageControllerStateInDatabase(db, { state, gate, metrics = null, config = null, extra = {} }) {
   const storage = storageGateFor(state.state, state.reason, config || DEFAULT_CONTROLLER_CONFIG);
-  const detail = { referenceRateBytesPerHour: state.referenceRateBytesPerHour ?? 0, calmSince: state.calmSince ?? null, target: state.target ?? null, cooldownUntil: state.cooldownUntil ?? null,
+  const detail = { referenceRateBytesPerHour: state.referenceRateBytesPerHour ?? 0, calmSince: state.calmSince ?? null, lastSampleAt: state.lastSampleAt ?? null, target: state.target ?? null, cooldownUntil: state.cooldownUntil ?? null,
     signals: state.signals ?? null, levels: state.levels ?? null, metrics, composedGate: gate ?? null, ...extra };
   db.prepare(`INSERT INTO archive_storage_controller (id, state, reason, since, updated_at, blizzard, addon, throttle, transitions, detail)
       VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?)
