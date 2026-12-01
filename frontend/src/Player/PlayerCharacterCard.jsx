@@ -1,32 +1,23 @@
+import { useId } from 'react'
+
+import { raceScene } from '../Intelligence/characterArt.js'
 import { classIdentity } from '../Intelligence/classIdentity.js'
-import { WowIcon } from '../WowAssets/WowIcon.jsx'
+import CharacterClassIcon from '../Intelligence/CharacterClassIcon.jsx'
+import { withCharacter } from './Dungeons/atlasModel.js'
+import { characterName, professionNames } from './characterRoster.js'
 import { relativeTime } from './playerModel.js'
-import Tip from './Tooltip.jsx'
+import { Icon } from './ui.jsx'
 
-function characterName(character) {
-  return [character.firstName, character.lastName].filter(Boolean).join(' ') || character.name || 'Unknown character'
-}
-
-// Fresh within a day, recent within a week, otherwise stale.
-function freshness(lastSeenAt, now = Date.now()) {
-  const time = Date.parse(lastSeenAt)
-  if (!Number.isFinite(time)) return 'stale'
-  const age = now - time
-  if (age < 24 * 3_600_000) return 'fresh'
-  if (age < 7 * 24 * 3_600_000) return 'recent'
-  return 'stale'
-}
-
-// One of the player's characters: class icon, level, race and class, server,
-// professions and how fresh the snapshot is. Clicking opens the armory in
-// place; the href keeps it a real link (new tab, copy link).
-export default function PlayerCharacterCard({ character, onOpen, showServer = true, compact = false }) {
+export default function PlayerCharacterCard({ character, onOpen, showServer }) {
+  const titleId = useId()
   const identity = classIdentity(character.className)
-  const professions = (character.professions || []).map((entry) => (typeof entry === 'string' ? entry : entry?.name)).filter(Boolean)
-  const kind = [character.race, character.spec ? `${character.spec} ${character.className}` : character.className].filter(Boolean).join(' ')
-  const state = freshness(character.lastSeenAt)
+  const scene = raceScene(character.race)
+  const professions = professionNames(character)
+  const kind = [character.race, character.spec, character.className].filter(Boolean).join(' ')
+  const lastSync = character.lastSeenAt && new Date(character.lastSeenAt)
+  const synced = lastSync && Number.isFinite(lastSync.getTime())
 
-  function handleClick(event) {
+  function open(event) {
     if (!onOpen || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
     event.preventDefault()
     onOpen(character.id)
@@ -34,31 +25,32 @@ export default function PlayerCharacterCard({ character, onOpen, showServer = tr
 
   return (
     <a
-      className={`gw-char${compact ? ' gw-char--compact' : ''}`}
-      href={`${window.location.pathname}?character=${encodeURIComponent(character.id)}`}
-      onClick={handleClick}
-      style={{ '--class-color': identity.color || 'var(--gw-accent)' }}
+      className="gw-char gw-glass"
+      aria-labelledby={titleId}
+      href={withCharacter(window.location.href, character.id)}
+      onClick={open}
+      style={{ '--class-color': identity.iconFileId ? identity.color : 'var(--gw-dim)' }}
     >
-      <span className="gw-char__portrait">
-        {identity.iconFileId ? <WowIcon iconFileId={identity.iconFileId} label={character.className} size={compact ? 36 : 48} /> : <span className="gw-char__glyph" aria-hidden="true">✦</span>}
-        {character.level ? <b className="gw-char__level" aria-label={`Level ${character.level}`}>{character.level}</b> : null}
+      <span className="gw-char__media">
+        {scene ? <img className="gw-char__scene" src={scene} alt="" loading="lazy" /> : null}
+        {character.isMain ? <span className="gw-char__main">Main</span> : null}
+        <CharacterClassIcon className={character.className} iconFileId={identity.iconFileId} size={36} frameClass="gw-char__class-icon" />
       </span>
       <span className="gw-char__body">
-        <strong className="gw-char__name">{characterName(character)}</strong>
+        <span className="gw-char__identity">
+          <strong className="gw-char__name" id={titleId}>{characterName(character)}</strong>
+          {character.level ? <span className="gw-char__level">Level {character.level}</span> : null}
+        </span>
         <span className="gw-char__kind">{kind || 'Class not synced yet'}</span>
-        {!compact && (showServer || professions.length) ? (
-          <span className="gw-char__meta">
-            {showServer && character.realm ? <span>{character.realm}</span> : null}
-            {professions.slice(0, 2).map((name) => <span key={name} className="gw-char__prof">{name}</span>)}
-          </span>
+        {professions.length ? (
+          <span className="gw-char__professions"><Icon name="craft" size={15} /><span>{professions.join(' · ')}</span></span>
         ) : null}
       </span>
-      <Tip label={character.lastSeenAt ? `Last synced ${new Date(character.lastSeenAt).toLocaleString()}` : 'Never synced'}>
-        <span className={`gw-char__seen gw-char__seen--${state}`}>
-          <i aria-hidden="true" />
-          {relativeTime(character.lastSeenAt)}
-        </span>
-      </Tip>
+      <span className="gw-char__footer">
+        {showServer && character.realm ? <span>{character.realm}</span> : null}
+        {synced ? <time dateTime={lastSync.toISOString()} title={lastSync.toLocaleString()}>Synced {relativeTime(character.lastSeenAt)}</time> : <span>Never synced</span>}
+        <Icon className="gw-char__arrow" name="chevron" size={16} />
+      </span>
     </a>
   )
 }

@@ -48,7 +48,7 @@
   filter: none;
 }
 
-.gw-tactile:where([aria-current="page"], [aria-current="true"], [aria-pressed="true"]) {
+.gw-tactile:where([aria-current="page"], [aria-current="true"], [aria-pressed="true"], [aria-selected="true"]) {
   --key-on-backlight: rgb(201 210 223 / 0.24);
   border-color: var(--gw-material-edge);
 }
@@ -149,7 +149,7 @@ input:is(.gw-checkbox, .gw-toggle)[type="checkbox"]:disabled {
 }
 
 @media (forced-colors: active) {
-  .gw-tactile:where([aria-current="page"], [aria-current="true"], [aria-pressed="true"]) {
+  .gw-tactile:where([aria-current="page"], [aria-current="true"], [aria-pressed="true"], [aria-selected="true"]) {
     border-color: Highlight;
   }
 

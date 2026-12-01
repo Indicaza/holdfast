@@ -1,0 +1,222 @@
+.gw-character-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem .75rem;
+  color-scheme: dark;
+}
+
+.gw-character-tools .gw-recessed {
+  border-radius: var(--gw-radius-sm);
+  border-color: var(--gw-material-edge);
+  background: var(--gw-material-well);
+  box-shadow: var(--gw-material-inset);
+}
+
+.gw-character-tools__search {
+  flex: 1 1 18rem;
+  min-width: 0;
+  max-width: 31rem;
+  color: var(--gw-dim);
+}
+
+.gw-character-tools__search input::placeholder,
+.gw-character-tools__sort .gw-select span {
+  color: var(--gw-dim);
+}
+
+.gw-character-tools__count {
+  margin: 0;
+  color: var(--gw-dim);
+  font-size: .8rem;
+}
+
+.gw-character-tools__sort {
+  display: flex;
+  gap: .35rem;
+  margin-inline-start: auto;
+}
+
+.gw-character-tools__direction {
+  display: grid;
+  width: 2.5rem;
+  place-items: center;
+  cursor: pointer;
+}
+
+.gw-char-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  gap: .9rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gw-char-grid > li {
+  min-width: 0;
+}
+
+.gw-char {
+  display: flex;
+  height: 100%;
+  min-width: 0;
+  flex-direction: column;
+  overflow: hidden;
+  color: var(--gw-text);
+  text-decoration: none;
+  transition: border-color var(--duration-fast), background-color var(--duration-fast);
+}
+
+.gw-char:hover,
+.gw-char:focus-visible {
+  border-color: color-mix(in srgb, var(--class-color) 44%, var(--gw-material-edge));
+  color: var(--gw-text);
+  text-decoration: none;
+}
+
+.gw-char:focus-visible {
+  outline: var(--focus-ring-width) solid var(--gw-material-focus);
+  outline-offset: 2px;
+}
+
+.gw-char__media {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: end;
+  min-height: 7.25rem;
+  padding: .85rem 1rem;
+  overflow: hidden;
+  border-bottom: 1px solid var(--gw-material-edge);
+  background: radial-gradient(ellipse at top left, color-mix(in srgb, var(--class-color) 13%, transparent), transparent 75%), var(--gw-bg-2);
+}
+
+.gw-char__media::after,
+.gw-char__scene {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.gw-char__scene {
+  object-fit: cover;
+  object-position: center 48%;
+  opacity: .7;
+}
+
+.gw-char__media::after {
+  content: '';
+  background: linear-gradient(160deg, rgb(10 11 14 / .2), transparent 55%), linear-gradient(0deg, rgb(10 11 14 / .73), transparent 90%);
+  pointer-events: none;
+}
+
+.gw-char__class-icon,
+.gw-char__main {
+  border: 1px solid var(--gw-material-edge);
+  background: var(--gw-bg-2);
+}
+
+.gw-char__class-icon {
+  display: grid;
+  width: 2.5rem;
+  height: 2.5rem;
+  place-items: center;
+  overflow: hidden;
+  border-color: color-mix(in srgb, var(--class-color) 55%, var(--gw-panel));
+  border-radius: var(--gw-radius-sm);
+  color: var(--class-color);
+}
+
+.gw-char__main {
+  position: absolute;
+  top: .75rem;
+  right: .75rem;
+  padding: .14rem .45rem;
+  border-radius: 5px;
+  color: var(--gw-text);
+  font-size: .7rem;
+  font-weight: 650;
+}
+
+.gw-char__body {
+  display: grid;
+  align-content: start;
+  flex: 1;
+  gap: .18rem;
+  padding: .85rem 1rem .9rem;
+}
+
+.gw-char__identity,
+.gw-char__footer {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .4rem .7rem;
+}
+
+.gw-char__name {
+  color: var(--gw-text);
+  font-size: 1.14rem;
+  font-weight: 680;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.gw-char__level {
+  color: color-mix(in srgb, var(--class-color) 58%, var(--gw-text));
+  font-size: .78rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.gw-char__kind,
+.gw-char__professions,
+.gw-char__footer {
+  color: var(--gw-dim);
+  font-size: .8rem;
+  overflow-wrap: anywhere;
+}
+
+.gw-char__professions {
+  display: flex;
+  align-items: flex-start;
+  gap: .43rem;
+  margin-top: .5rem;
+}
+
+.gw-char__professions .gw-icon {
+  flex: none;
+  margin-top: .1rem;
+}
+
+.gw-char__footer {
+  justify-content: flex-start;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: .5rem 1rem;
+  border-top: 1px solid var(--gw-line);
+  background: rgb(0 0 0 / .13);
+  font-size: .75rem;
+}
+
+.gw-char__footer time {
+  font-variant-numeric: tabular-nums;
+}
+
+.gw-char__arrow {
+  margin-inline-start: auto;
+}
+
+.gw-char:hover .gw-char__arrow {
+  color: var(--gw-text);
+}
+
+@media (max-width: 620px) {
+  .gw-character-tools__search {
+    flex-basis: 100%;
+    max-width: none;
+  }
+}

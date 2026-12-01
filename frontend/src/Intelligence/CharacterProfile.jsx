@@ -32,13 +32,13 @@ const characterProfileTabs = [
     id: 'professions',
     label: 'Professions',
     badge: (armory) => armory.professions.length || null,
-    render: ({ armory }) => <ProfessionsPane professions={armory.professions} recipes={armory.recipes} recipesStatus={armory.recipesStatus} carried={carriedCounts(armory.inventory)} />,
+    render: ({ armory, workspace }) => <ProfessionsPane workspace={workspace} professions={armory.professions} recipes={armory.recipes} recipesStatus={armory.recipesStatus} carried={carriedCounts(armory.inventory)} />,
   },
   {
     id: 'inventory',
     label: 'Inventory',
     badge: (armory) => armory.inventory?.usedSlots || null,
-    render: ({ armory }) => <InventoryPane inventory={armory.inventory} />,
+    render: ({ armory, workspace }) => <InventoryPane workspace={workspace} inventory={armory.inventory} />,
   },
 ]
 
@@ -73,7 +73,7 @@ export function CharacterHeader({ character, stats, loading = false }) {
   )
 }
 
-export default function CharacterProfile({ armory, tab = 'equipment', onTabChange }) {
+export default function CharacterProfile({ armory, tab = 'equipment', onTabChange, workspace = false }) {
   const character = armory.character
   const baseId = useId()
   const tabRefs = useRef(new Map())
@@ -99,7 +99,7 @@ export default function CharacterProfile({ armory, tab = 'equipment', onTabChang
       <div className="armory-tabs" role="tablist" aria-label="Character sections" onKeyDown={handleKeyDown}>
         {characterProfileTabs.map((entry) => {
           const selected = entry.id === active.id
-          const badge = entry.badge?.(armory)
+          const badge = workspace ? null : entry.badge?.(armory)
           return (
             <button
               key={entry.id}
@@ -107,7 +107,7 @@ export default function CharacterProfile({ armory, tab = 'equipment', onTabChang
               id={`${baseId}-tab-${entry.id}`}
               type="button"
               role="tab"
-              className="armory-tabs__tab"
+              className={workspace ? 'armory-tabs__tab gw-tactile' : 'armory-tabs__tab'}
               aria-selected={selected}
               aria-controls={`${baseId}-panel`}
               tabIndex={selected ? 0 : -1}
@@ -127,7 +127,7 @@ export default function CharacterProfile({ armory, tab = 'equipment', onTabChang
         aria-labelledby={`${baseId}-tab-${active.id}`}
         data-tab={active.id}
       >
-        {active.render({ armory, character })}
+        {active.render({ armory, character, workspace })}
       </section>
     </div>
   )
