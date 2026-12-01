@@ -60,7 +60,7 @@ function useEntrancePins(queryString) {
     try { globalThis.localStorage?.setItem('guildweaver:map:entrances', on ? '0' : '1') } catch { /* optional preference */ }
     setOn(!on)
   }, [on])
-  return { on, pins: on ? all : [], toggle, known: all.length }
+  return { on, pins: on ? all : [], toggle }
 }
 
 function MapView({ queryString, openRequest, openLegacySource }) {

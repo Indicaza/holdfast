@@ -12,7 +12,7 @@ import {
   worldArtOpacity, zoneArtOpacity, zoneLabelOpacity, zoneTotals, zoomAt, zoomLevel,
 } from './mapModel.js'
 import ResourceDetails from './ResourceDetails.jsx'
-import ResourceLegend, { SourceIcon } from './ResourceLegend.jsx'
+import ResourceLegend, { ResourceSearch, SourceIcon } from './ResourceLegend.jsx'
 import './ResourceMap.css'
 
 const MAP_TOPICS = ['farming']
@@ -354,9 +354,11 @@ export default function ResourceMap({
   useEffect(() => () => cancelAnimationFrame(viewFrame.current), [])
 
   const [legend, setLegend] = useState(() => {
-    if (variant === 'full' || globalThis.matchMedia?.('(max-width: 860px)').matches) return 'hidden'
+    if (variant === 'full') return initialQuery.trim() ? 'expanded' : 'hidden'
+    if (globalThis.matchMedia?.('(max-width: 860px)').matches) return 'hidden'
     return defaultLegend || 'compact'
   })
+  const openLegend = useCallback(() => setLegend('expanded'), [])
   const [hidden, setHidden] = useState(() => {
     try {
       const saved = JSON.parse(globalThis.localStorage?.getItem('guildweaver:map:hidden') || '[]')
@@ -371,7 +373,7 @@ export default function ResourceMap({
   useEffect(() => {
     if (variant !== 'full' || legend === 'hidden') return undefined
     const onPointer = (event) => {
-      if (!layersRef.current?.contains(event.target) && !event.target.closest?.('.gw-rmap__modal-layer')) setLegend('hidden')
+      if (!layersRef.current?.contains(event.target) && !event.target.closest?.('.gw-rmap__modal-layer, .gw-rmap__entrances')) setLegend('hidden')
     }
     const onEscape = (event) => {
       if (event.key !== 'Escape') return
@@ -930,7 +932,6 @@ export default function ResourceMap({
       unplaced={unplaced}
       variant={variant}
       art={art}
-      entranceLayer={variant === 'full' ? entranceLayer : null}
     />
   )
 
@@ -942,14 +943,16 @@ export default function ResourceMap({
     >
       {variant === 'full' ? (
         <section ref={layersRef} className={`gw-rmap__layers gw-glass${expandedLayers ? ' is-open' : ''}`} aria-label="Map layer controls">
-          <button ref={layersTriggerRef} type="button" className="gw-rmap__layers-trigger gw-tactile"
-            aria-expanded={expandedLayers} aria-controls={layersId}
-            onClick={() => setLegend(expandedLayers ? 'hidden' : 'expanded')}>
-            <Icon name="map" size={21} />
-            <span>Map layers</span>
-            <small>{shownSources}/{mapSources.length}</small>
-            <Icon name="chevron" className="gw-rmap__layers-caret" size={14} />
-          </button>
+          <div className="gw-rmap__layers-header">
+            <ResourceSearch query={query} publicData={mainIsPublic || Boolean(supplementalUrl)} onFocus={openLegend}
+              onQuery={(value) => { openLegend(); changeQuery(value) }} />
+            <button ref={layersTriggerRef} type="button" className="gw-rmap__layers-trigger gw-tactile"
+              aria-label="Map layers" aria-expanded={expandedLayers} aria-controls={layersId}
+              onClick={() => setLegend(expandedLayers ? 'hidden' : 'expanded')}>
+              <small>{shownSources}/{mapSources.length}</small>
+              <Icon name="chevron" className="gw-rmap__layers-caret" size={16} />
+            </button>
+          </div>
           <div id={layersId} className="gw-rmap__layers-content" inert={!expandedLayers} aria-hidden={!expandedLayers}>
             {legendNode}
           </div>
@@ -1155,9 +1158,18 @@ export default function ResourceMap({
           ) : null}
         </div>
 
-        <div className="gw-rmap__display" role="group" aria-label="Display">
-          <button type="button" aria-pressed={display === 'heat'} onClick={() => setDisplay('heat')}>Heat</button>
-          <button type="button" aria-pressed={display === 'spots'} onClick={() => setDisplay('spots')}>Spots</button>
+        <div className="gw-rmap__view-tools">
+          {variant === 'full' && entranceLayer ? (
+            <button type="button" className="gw-rmap__entrances gw-tactile" aria-label="Dungeon and raid entrances"
+              title="Dungeon and raid entrances" aria-pressed={entranceLayer.on} onClick={entranceLayer.toggle}>
+              <Icon name="dungeon" size={16} />
+              <span>Entrances</span>
+            </button>
+          ) : null}
+          <div className="gw-rmap__display" role="group" aria-label="Display">
+            <button type="button" aria-pressed={display === 'heat'} onClick={() => setDisplay('heat')}>Heat</button>
+            <button type="button" aria-pressed={display === 'spots'} onClick={() => setDisplay('spots')}>Spots</button>
+          </div>
         </div>
 
         {cursor ? (

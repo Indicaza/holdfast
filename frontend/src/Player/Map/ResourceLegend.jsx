@@ -5,6 +5,17 @@ import WowIcon from '../../WowAssets/WowIcon.jsx'
 import { Icon, Tip } from '../ui.jsx'
 import { formatCoords } from './mapModel.js'
 
+export function ResourceSearch({ query, onQuery, publicData, onFocus }) {
+  const label = publicData ? 'Find a resource or drop' : 'Filter resources'
+  return (
+    <label className="gw-rmap__legend-search gw-recessed">
+      <Icon name="search" size={17} />
+      <input type="search" value={query} onChange={(event) => onQuery(event.target.value)}
+        onFocus={onFocus} maxLength={100} placeholder="Search atlas" aria-label={label} />
+    </label>
+  )
+}
+
 export function SourceIcon({ source, size = 18 }) {
   return (
     <WowIcon
@@ -75,7 +86,7 @@ function ResourceRow({ source, color, shown, selected, onToggle, onSolo, onDetai
 
 export default memo(function ResourceLegend({
   mode, onMode, groups, colors, hidden, onToggle, onSolo, onGroup, onAll, onDetails, query, onQuery, search,
-  totalSources, shownSources, spots, spotZone, onSpot, sourcesByKey, unplaced, variant, art, entranceLayer, publicData,
+  totalSources, shownSources, spots, spotZone, onSpot, sourcesByKey, unplaced, variant, art, publicData,
   reveal, visible, loading, creaturesUnavailable,
 }) {
   const bodyRef = useRef(null)
@@ -174,22 +185,7 @@ export default memo(function ResourceLegend({
         </div>}
       </header>}
 
-      {entranceLayer ? (
-        <div className="gw-rmap__legend-entrance">
-          <label>
-            <input type="checkbox" className="gw-checkbox" checked={entranceLayer.on} onChange={entranceLayer.toggle} />
-            <Icon name="dungeon" size={17} />
-            <span>Dungeon entrances</span>
-            <small>{formatCount(entranceLayer.known)}</small>
-          </label>
-          {entranceLayer.on && !entranceLayer.known ? <p role="status">No dungeon entrance positions are known yet.</p> : null}
-        </div>
-      ) : null}
-
-      <label className="gw-rmap__legend-search gw-recessed">
-        <Icon name="search" size={14} />
-        <input type="search" value={query} onChange={(event) => onQuery(event.target.value)} maxLength={100} placeholder={publicData ? 'Find a resource or drop' : 'Filter resources'} aria-label={publicData ? 'Find a resource or drop' : 'Filter resources'} />
-      </label>
+      {mode !== 'popover' ? <ResourceSearch query={query} onQuery={onQuery} publicData={publicData} /> : null}
 
       <div className="gw-rmap__legend-actions">
         <button type="button" className="gw-tactile" onClick={() => onAll(true)} disabled={shownSources === totalSources}>Show all</button>
