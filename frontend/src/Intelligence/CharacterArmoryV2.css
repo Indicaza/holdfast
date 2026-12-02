@@ -91,7 +91,7 @@
   grid-column: 1 / -1;
   grid-row: 2;
   display: grid;
-  grid-template-columns: repeat(3, var(--paper-doll-sheet-slot));
+  grid-template-columns: repeat(4, var(--paper-doll-sheet-slot));
   justify-content: center;
   align-items: center;
   gap: min(.8rem, 1.25cqw);

@@ -11,7 +11,7 @@ export default function CharacterEquipmentSheet({
   race = '',
   level = null,
 }) {
-  // With nothing synced, an empty paper doll is 19 blank slots: say so instead.
+  // With nothing synced, an empty paper doll is 20 blank slots: say so instead.
   const hasGear = (equipment || []).some((entry) => entry?.itemId || entry?.name)
   const hasStats = ['attributes', 'offense', 'defense'].some((group) => Object.keys(stats?.[group] || {}).length)
   if (!hasGear && !hasStats) {

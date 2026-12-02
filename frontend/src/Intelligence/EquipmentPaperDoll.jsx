@@ -3,16 +3,20 @@ import { useEffect, useMemo, useState } from 'react'
 import { ItemDetailCard, ItemIcon } from '../WowAssets/WowIcon.jsx'
 import { raceScene } from './characterArt.js'
 import { GameTooltipHover } from './GameTooltip.jsx'
-import { canonicalEquipmentSlot } from './model.js'
+import { averageEquippedItemLevel, canonicalEquipmentSlot, equipmentSlotKey } from './model.js'
 import './CharacterArmoryV2.css'
 
 const leftSlots = ['HEAD', 'NECK', 'SHOULDER', 'BACK', 'CHEST', 'SHIRT', 'TABARD', 'WRIST']
 const rightSlots = ['HANDS', 'WAIST', 'LEGS', 'FEET', 'FINGER1', 'FINGER2', 'TRINKET1', 'TRINKET2']
-const weaponSlots = ['MAINHAND', 'OFFHAND', 'RANGED']
+// The bottom row as Classic draws it: main hand, off hand, ranged (bows,
+// guns, crossbows, wands, thrown weapons and relics), then ammo.
+const weaponSlots = ['MAINHAND', 'OFFHAND', 'RANGED', 'AMMO']
 const allSlots = [...leftSlots, ...rightSlots, ...weaponSlots]
 
 // The game's empty slot art (Interface/PaperDoll/UI-PaperDoll-Slot-*). The
-// back slot borrows the chest outline, as it does in game.
+// back slot borrows the chest outline, as it does in game (BackSlot's texture
+// is UI-PaperDoll-Slot-Chest). No ammo art is shipped, so an empty ammo slot
+// shows the generic marker.
 const EMPTY_SLOT_ART = {
   HEAD: 'head', NECK: 'neck', SHOULDER: 'shoulder', BACK: 'chest', CHEST: 'chest', SHIRT: 'shirt', TABARD: 'tabard', WRIST: 'wrists',
   HANDS: 'hands', WAIST: 'waist', LEGS: 'legs', FEET: 'feet', FINGER1: 'finger', FINGER2: 'rfinger', TRINKET1: 'trinket', TRINKET2: 'trinket',
@@ -24,7 +28,7 @@ function slotLabel(value) {
   const labels = {
     HEAD: 'Head', NECK: 'Neck', SHOULDER: 'Shoulder', BACK: 'Back', CHEST: 'Chest', SHIRT: 'Shirt', TABARD: 'Tabard', WRIST: 'Wrist',
     HANDS: 'Hands', WAIST: 'Waist', LEGS: 'Legs', FEET: 'Feet', FINGER1: 'Finger 1', FINGER2: 'Finger 2', TRINKET1: 'Trinket 1', TRINKET2: 'Trinket 2',
-    MAINHAND: 'Main Hand', OFFHAND: 'Off Hand', RANGED: 'Ranged',
+    MAINHAND: 'Main Hand', OFFHAND: 'Off Hand', RANGED: 'Ranged', AMMO: 'Ammo',
   }
   const key = canonicalEquipmentSlot(value)
   return labels[key] || String(value || 'Slot')
@@ -64,8 +68,7 @@ function EquipmentSlot({ item, slot, active, onSelect, tooltipSide = 'right', ic
 }
 
 function GearSummary({ equipment, className, race }) {
-  const itemLevels = equipment.map((item) => Number(item?.itemLevel)).filter((value) => Number.isFinite(value) && value > 0)
-  const average = itemLevels.length ? Math.round(itemLevels.reduce((sum, value) => sum + value, 0) / itemLevels.length) : null
+  const average = averageEquippedItemLevel(equipment)
   const notable = equipment.filter((item) => Number(item?.quality) >= 3).length
 
   return (
@@ -95,7 +98,7 @@ export default function EquipmentPaperDoll({
   const bySlot = useMemo(() => {
     const result = new Map()
     for (const item of equipment) {
-      const key = canonicalEquipmentSlot(item.slot)
+      const key = item && equipmentSlotKey(item)
       if (key) result.set(key, item)
     }
     return result

@@ -17,7 +17,7 @@ export const CATALOG_SLOTS = Object.freeze([
   ["shirt", "Shirt", [4]], ["tabard", "Tabard", [19]], ["wrist", "Wrist", [9]], ["hands", "Hands", [10]], ["waist", "Waist", [6]],
   ["legs", "Legs", [7]], ["feet", "Feet", [8]], ["finger", "Finger", [11]], ["trinket", "Trinket", [12]], ["one-hand", "One-Hand", [13]],
   ["main-hand", "Main Hand", [21]], ["off-hand", "Off Hand", [14, 22, 23]], ["two-hand", "Two-Hand", [17]],
-  ["ranged", "Ranged", [15, 25, 26]], ["relic", "Relic", [28]],
+  ["ranged", "Ranged", [15, 25, 26]], ["relic", "Relic", [28]], ["ammo", "Ammo", [24]],
 ].map(([key, label, types]) => Object.freeze({ key, label, types })));
 
 // "Item 12345" is stored for an item whose name nobody has reported.
