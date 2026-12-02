@@ -6,7 +6,7 @@ import { AuctionItem, FavoriteStar } from './AuctionParts.jsx'
 import { goAuction } from './auctionNavigation.js'
 import { Coins, Freshness, ListingState } from './MarketComponents.jsx'
 import { nextSort, pickCategory, rowId } from './marketBrowse.js'
-import { RARITIES, rarityList, rarityValue, readRecentSearches, rememberSearch } from './marketFormat.js'
+import { RARITIES, rarityList, rarityValue, readAuctionState, readRecentSearches, rememberSearch } from './marketFormat.js'
 import { marketWrite, useMarketApi, useMarketResource, useSuggestions } from './useMarket.js'
 
 // The Buy tab: WoW Forever's browse view. Search bar on top, the category
@@ -182,25 +182,30 @@ function FilterMenu({ state, server, levels, setLevels }) {
 // AuctionHouseSearchBarTemplate: favorites, the search box, Filter, Search.
 // Search (or Enter) searches the selected category with the text.
 function SearchBar({ state, server, inputRef, onPick, home, picked, onFavorites, hasFavorites, publicData }) {
-  const [value, setValue] = useState(state.q)
+  const [draft, setDraft] = useState(null)
+  const value = draft?.query === state.q ? draft.value : state.q
+  const changeValue = (text) => setDraft({ query: readAuctionState(window.location.search).q, value: text })
   const [levels, setLevels] = useState({ minLevel: state.minLevel, maxLevel: state.maxLevel })
   // Follow the link while rendering, not in an effect: an effect also runs
   // after the first render and would erase what was typed before it.
   const [linked, setLinked] = useState(state)
   if (linked.q !== state.q || linked.minLevel !== state.minLevel || linked.maxLevel !== state.maxLevel) {
     setLinked(state)
-    if (linked.q !== state.q) setValue(state.q)
+    if (linked.q !== state.q && draft?.query !== state.q) setDraft(null)
     if (linked.minLevel !== state.minLevel || linked.maxLevel !== state.maxLevel) setLevels({ minLevel: state.minLevel, maxLevel: state.maxLevel })
   }
-  const search = (q = value) => goAuction({ ...state, ...levels, q: q.trim(), category: picked[0] || '', sub: picked[1] || '', slot: picked[2] || '', page: 1, sel: '' }, server)
+  function search(q = inputRef.current?.value ?? value) {
+    const latest = readAuctionState(window.location.search)
+    goAuction({ ...latest, market: latest.market || state.market, ...levels, q: q.trim(), category: picked[0] || '', sub: picked[1] || '', slot: picked[2] || '', page: 1, sel: '' }, server)
+  }
   return (
     <form className="ah-search" role="search" aria-label="Search the auction house" onSubmit={(event) => { event.preventDefault(); search() }}>
       {!publicData ? <button type="button" className="ah-button ah-fav-button gw-tactile" title="Favorites" aria-label="Show favorites" aria-pressed={home}
-        onClick={() => { setValue(''); onFavorites(); goAuction({ market: state.market, tab: 'browse' }, server) }}>
+        onClick={() => { setDraft(null); onFavorites(); goAuction({ market: state.market, tab: 'browse' }, server) }}>
         <span aria-hidden="true">{hasFavorites ? '★' : '☆'}</span><span>Favorites</span>
       </button> : null}
-      <NameField value={value} onChange={setValue} inputRef={inputRef} marketKey={state.market} onSubmit={search}
-        onPick={(entry) => { setValue(entry.name); onPick(entry) }} />
+      <NameField value={value} onChange={changeValue} inputRef={inputRef} marketKey={state.market} onSubmit={search}
+        onPick={(entry) => { changeValue(entry.name); onPick(entry) }} />
       <button type="submit" className="ah-button ah-button--search gw-tactile">Search</button>
       <FilterMenu state={state} server={server} levels={levels} setLevels={setLevels} />
     </form>
