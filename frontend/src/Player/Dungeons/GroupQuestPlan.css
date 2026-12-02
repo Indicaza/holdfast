@@ -1,0 +1,23 @@
+/* The group quest plan (GroupQuestPlan.jsx): a quest × member grid. */
+.gw-qgroup { display: grid; gap: 0.6rem; }
+.gw-qgroup__pick { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; margin: 0; padding: 0; border: 0; }
+.gw-qgroup__pick > legend { margin-bottom: 0.3rem; color: var(--gw-dim); font-size: 12.5px; }
+.gw-qgroup__add { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+.gw-qgroup__add .gw-input { min-width: 0; max-width: 11rem; }
+.gw-qgroup__add .gw-qgroup__level { max-width: 4.5rem; }
+.gw-qgroup__entered { display: grid; gap: 0.25rem; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.gw-qgroup__entered .gw-link { margin-left: 0.5rem; }
+.gw-qgroup__tablewrap { overflow-x: auto; border: 1px solid var(--gw-line); border-radius: var(--gw-radius-sm); }
+.gw-qgroup__table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.gw-qgroup__table caption { padding: 0.45rem 0.6rem; text-align: left; color: var(--gw-dim); font-size: 12.5px; }
+.gw-qgroup__table th, .gw-qgroup__table td { padding: 0.45rem 0.6rem; border-top: 1px solid var(--gw-line); text-align: left; vertical-align: top; }
+.gw-qgroup__table thead th { white-space: nowrap; font-weight: 600; }
+.gw-qgroup__quest { min-width: 16rem; font-weight: 400; }
+.gw-qgroup__quest > strong { margin-right: 0.45rem; }
+.gw-qgroup__line { margin: 0.3rem 0 0; }
+.gw-qgroup__facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.15rem 0.6rem; margin: 0.35rem 0 0; color: var(--gw-dim); font-size: 12px; }
+.gw-qgroup__facts dt { font-weight: 600; }
+.gw-qgroup__facts dd { margin: 0; }
+.gw-qgroup__cell { white-space: nowrap; }
+.gw-qgroup__detail { display: block; margin-top: 0.2rem; color: var(--gw-dim); font-size: 11.5px; white-space: normal; }
+.gw-qgroup__who { display: block; font-weight: 400; font-size: 11.5px; }

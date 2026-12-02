@@ -5,6 +5,7 @@
 // Read-only and local.
 
 import { loadAtlas, loadQuestCatalog } from "./atlasData.js";
+import { MAX_GROUP_MEMBERS, buildGroupQuestPlan } from "./atlasGroupQuestPlan.js";
 import { buildQuestPlan } from "./atlasQuestPlan.js";
 import { readCharacterState } from "./atlasReadiness.js";
 import { resolveDungeonId } from "./atlasRepository.js";
@@ -93,4 +94,38 @@ export function atlasCharacterQuestPlan(id, stored) {
     character: stored ? { capturedAt: stored.capturedAt, receivedAt: stored.receivedAt,
       completedCoverage: stored.state.completed.coverage, questLogCoverage: stored.state.questLog.coverage } : null,
   };
+}
+
+// A member added by hand: only who it is (faction, race, class, level), no
+// quest state, so every quest that depends on its quests is "unknown".
+const ENTERED_FIELDS = ["faction", "race", "classToken", "level"];
+function enteredState(raw) {
+  const facts = Object.fromEntries(ENTERED_FIELDS.map((name) => [name, raw?.[name] ?? null]));
+  return readCharacterState({ schemaVersion: 1, ...facts, completed: { coverage: "none" }, questLog: { coverage: "none" } });
+}
+
+// The group plan (Atlas/atlasGroupQuestPlan.js) for a dungeon or wing.
+//   synced:  [{ key, name, stored }] the caller's own characters, `stored` as
+//            readCharacterQuestStateInDatabase returns it (null: nothing synced)
+//   entered: [{ name, faction, race, classToken, level }] members added by hand
+// { status: "ok", result } | { status: "invalid", problems } | null (no such dungeon).
+export function atlasGroupQuestPlan(id, { synced = [], entered = [] } = {}) {
+  const input = planInput(id);
+  if (!input) return null;
+  if (!Array.isArray(entered)) return { status: "invalid", problems: ["members must be a list"] };
+  if (synced.length + entered.length > MAX_GROUP_MEMBERS) return { status: "invalid", problems: [`at most ${MAX_GROUP_MEMBERS} members`] };
+  const problems = [];
+  const members = synced.map((member) => ({ key: member.key, name: member.name, source: "synced", state: member.stored?.state || null,
+    questLog: member.stored?.questLog || null, capturedAt: member.stored?.capturedAt ?? null }));
+  entered.forEach((raw, index) => {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) { problems.push(`members[${index}] must be an object`); return; }
+    const { state, problems: wrong } = enteredState(raw);
+    if (!state) { problems.push(...wrong.map((problem) => `members[${index}]: ${problem}`)); return; }
+    const name = typeof raw.name === "string" && raw.name.trim() ? raw.name.trim().slice(0, 40) : `Member ${index + 1}`;
+    members.push({ key: `entered:${index}`, name, source: "entered", state, questLog: null, capturedAt: null });
+  });
+  if (problems.length) return { status: "invalid", problems };
+  const result = buildGroupQuestPlan({ dungeon: input.dungeon, quests: input.quests, members, wingKey: input.target.wingKey,
+    editorial: loadEditorialQuestPlan(input.target.instanceId) });
+  return { status: "ok", result: { ...result, questList: input.questList } };
 }

@@ -138,6 +138,22 @@ export function exportableEditorialQuestPlan(raw, instanceId) {
   return { document, problems };
 }
 
+// The catalog quests with a checked editorial document laid over them, as
+// the planner sees them (deduplicated, first wins). For views that read
+// quest facts without building one character's plan (the group plan).
+//   { quests, editorial: the checked document | null, problems }
+export function questsWithEditorial(quests, editorial, instanceId) {
+  const read = readEditorialQuestPlan(editorial, instanceId);
+  const seen = new Set();
+  const merged = [];
+  for (const quest of quests || []) {
+    if (!quest || !isId(quest.questId) || seen.has(quest.questId)) continue;
+    seen.add(quest.questId);
+    merged.push(mergeQuest(quest, read.editorial?.quests.get(quest.questId)));
+  }
+  return { quests: merged, editorial: read.editorial, problems: read.problems };
+}
+
 // A catalog quest with its editorial entry laid over it (an absent field
 // inherits the catalog).
 function mergeQuest(quest, entry) {

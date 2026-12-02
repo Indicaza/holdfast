@@ -18,6 +18,7 @@ import {
 import { LootList, SourceGroups, UnverifiedBadge } from './AtlasLoot.jsx'
 import BossPortrait from './BossPortrait.jsx'
 import { QuestList, QuestReadiness, QuickGuide, ReadinessSummary, RoleSelect } from './AtlasPrepare.jsx'
+import GroupQuestPlan from './GroupQuestPlan.jsx'
 import QuestPlan from './QuestPlan.jsx'
 
 // What the Dungeon Journal's panels show: the dungeon, one encounter, the
@@ -479,7 +480,9 @@ export function LootSection({ groups, items, character, atlas, lootProps, select
 // Quests: the preparation checklist for the character (the planner's plan,
 // as in the add-on), then the quest facts and rewards on demand. Without a
 // plan (no quest list for this dungeon) the readiness groups stand in.
-export function QuestsSection({ atlas, character, readiness, plan, lootProps }) {
+// With planId (the dungeon or wing the plan is for), a signed-in player can
+// also plan for a group: their own characters and members added by hand.
+export function QuestsSection({ atlas, character, readiness, plan, lootProps, planId = '', characters = [] }) {
   const guest = usePublicData()
   const details = <QuestList quests={atlas.quests} rewardProps={lootProps} />
   return (
@@ -488,6 +491,12 @@ export function QuestsSection({ atlas, character, readiness, plan, lootProps }) 
       {character ? (
         <QuestPlan resource={plan} character={character} readiness={readiness} fallback={<QuestReadiness resource={readiness} character={character} />} />
       ) : atlas.quests.length && !guest ? <p className="gw-muted">Choose a character to get a preparation checklist from its synced quests.</p> : null}
+      {planId && !guest && atlas.quests.length ? (
+        <details className="gw-atlas-rgroup gw-qgroup__fold" data-group="group-plan">
+          <summary><h4>Plan for a group</h4></summary>
+          <GroupQuestPlan instanceId={planId} character={character} characters={characters} />
+        </details>
+      ) : null}
       {atlas.wing && atlas.quests.length ? <p className="gw-muted">These are the whole dungeon's quests: no source ties a quest to one wing.</p> : null}
       {character && atlas.quests.length ? (
         <details className="gw-atlas-rgroup" data-group="details">

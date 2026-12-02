@@ -240,7 +240,7 @@ export default function DungeonDetailModal({
                   onClose={() => setPlanning(false)} onImported={(next) => { if (next) wishlist.mutate(next) }} />
               ) : null} />
           )}
-          quests={<QuestsSection atlas={atlas} character={character} readiness={readiness} plan={plan} lootProps={lootProps} />}
+          quests={<QuestsSection atlas={atlas} character={character} readiness={readiness} plan={plan} lootProps={lootProps} planId={layout === 'embedded' ? '' : instanceId} characters={characters} />}
           runs={<Runs entry={merged} character={character} server={server} />} />
       ) : detail.status === 'ready' ? <div className="gw-jw-status"><EmptyState title="Nothing known about this dungeon yet." icon="dungeon" /></div> : null}
     </>

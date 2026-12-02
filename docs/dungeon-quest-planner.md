@@ -192,6 +192,34 @@ waypoints; "View on map" opens `/map?zone=<UiMap id>&mark=<x>,<y>&label=`,
 which marks the spot. Without a plan (no quest list) the readiness groups
 stand in; without a character, the quest list alone.
 
+## Group plan (engine `backend/src/Atlas/atlasGroupQuestPlan.js`, schema 1)
+
+`POST /api/player/loot/dungeons/:id/group-plan` with
+`{ characters: [<own character id>], members: [{ name, faction, race, classToken, level }] }`
+(at most 10 members together). Nothing is stored.
+
+- **Privacy.** Synced quest state stays personal: only the caller's own
+  characters are read (anyone else's id answers 404, like a missing one).
+  Everyone else is added by hand with what the caller knows of them; their
+  quests are `unknown` wherever completion or the quest log matters.
+- **Per member and quest**: the same `questState` as that member's own plan
+  (so the columns agree with each checklist), `objectivesComplete` from the
+  quest log, and `blockedBy` (the prerequisite known not done).
+- **Per quest**: `holders` (in the log), `sharers` (holders, only when
+  `shareable` is `yes`), `receive` (members for whom it is `available`,
+  when someone can share), `pickup` (`available` members nobody can share
+  with), `blocked`, `unknown`, `done`, `ineligible`, and one `action`:
+  `share`, `pickup`, `blocked`, `unknown`, `ready` or `none`.
+- **Facts, never guessed**: `giver` (name, location or null), `turnIn`
+  (editorial only; otherwise null, "not in our data"), `objectivesInside`
+  (`true` only with AzerothCore evidence of a creature, object or drop in
+  this instance, else `null`), `giverInside` likewise.
+- Dungeon and optional quests are listed, dungeon quests first, most urgent
+  action first. A quest nobody in the group can take is left out and counted
+  in `hidden.notForGroup`.
+
+The Quests section shows it under "Plan for a group" (`GroupQuestPlan.jsx`).
+
 ## Add-on
 
 `Systems/DungeonQuestPlan.lua` (Indicaza/guildweaver) runs the same rules
