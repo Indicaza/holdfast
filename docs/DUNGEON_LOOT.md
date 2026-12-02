@@ -130,13 +130,14 @@ A preview (`commit: false`) changes nothing. A commit is one transaction: any er
 
 The value is the lowest of the lowest ask, the typical ask and the reference price. Asking prices are not sales, so the cautious figure is used, and it is always an estimate. Variants are valued by their exact key and never lend a price to the base item. A character's market is its own faction's house on its own realm; unknown faction or no data means no market and no gold alerts.
 
-## Bridge contract (schema 1)
+## Bridge contract (schema 1, contract version 2)
 
-`GET /api/bridge/loot/snapshot`, authenticated with the paired device's key. `If-None-Match: "<digest>"` answers 304.
+`GET /api/bridge/loot/snapshot`, authenticated with the paired device's key. `If-None-Match: "<digest>"` answers 304. The bridge asks once a minute (`lootSyncIntervalMs`, at least 15 s) and writes `Data/BridgeLoot.generated.lua` (`GW.BridgeLoot`) in the add-on folder only when the content changed.
 
 ```json
 {
   "schemaVersion": 1,
+  "contractVersion": 2,
   "generatedAt": 1791761400,
   "revision": 12,
   "digest": "9f2c41aa07d3b6e1",
@@ -146,7 +147,12 @@ The value is the lowest of the lowest ask, the typical ask and the reference pri
       "aliases": ["character-rook"],
       "marketKey": "game:us:live-realm:alliance",
       "wishlist": { "revision": 5, "updatedAt": 1791761000, "items": [
-        { "itemId": 5191, "itemKey": "i:5191", "priority": "high", "note": "Main hand", "name": "Cruel Barb", "qualityId": 3, "source": "The Deadmines" }
+        { "itemId": 5191, "itemKey": "i:5191", "priority": "high", "note": "Main hand", "name": "Cruel Barb", "qualityId": 3, "source": "The Deadmines",
+          "instanceId": 36,
+          "sources": [ { "instanceId": 36, "dungeon": "The Deadmines", "boss": "Edwin VanCleef", "kind": "creature", "confidence": "confirmed" } ] },
+        { "itemId": 6694, "itemKey": "i:6694", "priority": "normal", "note": "", "name": "Phantom Shield", "qualityId": 3, "source": "",
+          "instanceId": null,
+          "sources": [ { "instanceId": 47, "dungeon": "Razorfen Kraul", "boss": "Charlga Razorflank", "kind": "reference", "confidence": "candidate", "npcId": 4421 } ] }
       ] }
     }
   ],
@@ -155,14 +161,29 @@ The value is the lowest of the lowest ask, the typical ask and the reference pri
     "markets": { "game:us:live-realm:alliance": { "name": "Live Realm Alliance", "items": [
       { "itemKey": "i:6694", "itemId": 6694, "value": 250000, "observedAt": 1791760800, "confidence": "medium" }
     ] } }
-  }
+  },
+  "auctionCapture": { "enabled": false }
 }
 ```
 
-- `revision` is the account's wishlist counter; `digest` covers everything except `generatedAt`. The bridge rewrites the add-on's file when the digest changes, independently of quests.
-- `aliases` are the add-on's own ids for the character; the add-on matches the logged-in character by alias, then by name and realm.
-- Only items still wanted are sent. Reading the snapshot reconciles the wishlists first, so an item the character now owns stops alerting after the next sync.
-- Bounds: 20 characters, 200 wishlist items each, 4 markets, 300 watchlist items each, notes of 140 characters.
+Fields:
+
+- `schemaVersion` stays 1: an add-on refuses any other. `contractVersion` counts additions that older readers ignore (2: `instanceId` and `sources` on items). Absent means 1.
+- `revision` is the account's wishlist counter; `digest` covers everything except `generatedAt` (and `contractVersion`). The bridge rewrites the add-on's file only when the content changes, independently of quests. `generatedAt` (Unix seconds) is when the website built the first snapshot with this content: the file is not rewritten for a newer `generatedAt` alone.
+- **Scoping.** The list a character gets is chosen by the add-on, from these keys, in this order:
+  1. `aliases`: the add-on's own character ids (`snapshot.characterId`, the raw id in every telemetry envelope). The requesting device's own ids come first, then other installations' by first sighting, newest first; at most 8. The website's `id` appears only when no alias was ever recorded.
+  2. `name` + `realm` (+ `region`) when no alias matches. `realm` is the last realm the character reported: an empty realm means never reported (Forever builds since 71037 hide realm names); a hidden realm in game keeps the realm last seen here. With no realm in game, the add-on matches only a two-word name in the same `region`, never a first name alone.
+  Two characters of the same name on two realms are two entries with their own `id`, `aliases` and lists. Another account's characters are never in the snapshot.
+- `characters`: at most 20; characters with a wanted item come first when the account has more, then the most recently played. The list is ordered by `id`, so playing another character does not change the document.
+- Items: only items still wanted, most wanted first (`priority`, then the player's order). Marking one acquired (on the website, by winning its roll, or by it turning up in the character's bags) removes it; wanting it again puts it back. A wish for a base item (`i:6468`) is any suffix of it; a wish for a variant (`i:6468:s-1081`) is acquired by a roll won for that exact variant only (ownership is still counted by item id; bags carry no suffix yet).
+- `instanceId`: the dungeon the player chose for the item (number), or null. `source` is the dungeon name as the player wrote it.
+- `sources`: where the item drops, at most 3, best evidence first (`confidence`: `confirmed`, `advertised`, `reported`, `candidate`), then by `instanceId`. `kind` is `encounter`, `creature` or `instance` for what the loot catalog observed, `reference` for the Atlas reference data (always a `candidate`). `boss` is empty when unknown; `npcId` is present when known (reference data). Quest rewards and delisted sources are left out. Empty list: no known source.
+- Text is cut to its bound without splitting a character, and never carries a lone UTF-16 surrogate.
+- Bounds: 20 characters, 8 aliases, 200 wishlist items each, 3 sources each, 4 markets, 300 watchlist items each, notes of 140 characters, names, dungeons and bosses of 80.
+
+### What the add-on reads
+
+The bridge checks the snapshot field by field, then writes it as Lua (contract in guildweaver-bridge `README.md`, "Loot inbox"): the same fields, plus `writtenAt` (when the bridge wrote this content) at the top. WoW loads add-on files only at login and `/reload`. A website change reaches a running game only through a `/reload` (or relog), and only one that comes after the bridge wrote the file (within about a minute of the change, `gw sync wishlist` at once). A `/reload` is never needed when the file did not change: the bridge leaves it untouched, and the add-on keeps its saved copy.
 
 ## Telemetry the add-on sends (payload schema 1)
 

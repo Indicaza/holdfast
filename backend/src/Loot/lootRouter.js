@@ -192,6 +192,7 @@ function bearerToken(req) {
 
 // Mounted at /api/bridge: the paired device's own account, never a
 // parameter. If-None-Match with the last digest answers 304 with no body.
+// The device matters too: its own add-on ids for each character come first.
 export function createLootBridgeRouter() {
   const router = Router();
   const rateLimit = createRateLimiter({ name: "guildweaver-loot-read", windowMs: 10 * 60 * 1000, max: 600 });
@@ -209,7 +210,7 @@ export function createLootBridgeRouter() {
       return;
     }
     try {
-      const snapshot = readLootBridgeSnapshot(device.memberId);
+      const snapshot = readLootBridgeSnapshot(device.memberId, { deviceId: device.id });
       const etag = `"${snapshot.digest}"`;
       res.set("Cache-Control", "no-store");
       res.set("ETag", etag);
