@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import test from 'node:test'
 
-import { coins, inventoryGroups, itemSearchText, leadingGap, matchesSearch, normalizeInventory, searchTerms } from '../src/Intelligence/inventoryModel.js'
+import { coins, EQUIP_SLOT_NAMES, inventoryGroups, itemSearchText, leadingGap, matchesSearch, normalizeInventory, searchTerms } from '../src/Intelligence/inventoryModel.js'
 import { normalizeArmory } from '../src/Intelligence/model.js'
 
 // The armory sends the canonical model (backend inventoryModel.js); the raw
@@ -116,4 +116,15 @@ test('missing or empty inventory telemetry normalizes to null', () => {
   assert.equal(normalizeInventory({ containers: [] }), null)
   assert.equal(normalizeArmory({}).inventory, null)
   assert.equal(normalizeArmory({ inventory: armoryInventory() }).inventory.windows.length, 1)
+})
+
+test('every Classic equip location has its tooltip slot name, ranged, relic and ammo included', () => {
+  const expected = {
+    INVTYPE_RANGED: 'Ranged', INVTYPE_RANGEDRIGHT: 'Ranged', INVTYPE_THROWN: 'Thrown', INVTYPE_RELIC: 'Relic', INVTYPE_AMMO: 'Ammo',
+    INVTYPE_WEAPONOFFHAND: 'Off Hand', INVTYPE_HOLDABLE: 'Held In Off-hand', INVTYPE_SHIELD: 'Off Hand', INVTYPE_BODY: 'Shirt',
+    INVTYPE_TABARD: 'Tabard', INVTYPE_CLOAK: 'Back', INVTYPE_WEAPONMAINHAND: 'Main Hand', INVTYPE_WEAPON: 'One-Hand', INVTYPE_2HWEAPON: 'Two-Hand',
+  }
+  for (const [location, name] of Object.entries(expected)) assert.equal(EQUIP_SLOT_NAMES[location], name, location)
+  assert.match(itemSearchText({ name: 'Idol of Rejuvenation', equipLocation: 'INVTYPE_RELIC' }), /\brelic\b/)
+  assert.match(itemSearchText({ name: 'Jagged Arrow', equipLocation: 'INVTYPE_AMMO' }), /\bammo\b/)
 })

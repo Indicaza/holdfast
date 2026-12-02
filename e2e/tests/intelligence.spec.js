@@ -20,7 +20,7 @@ test('member Armory modal renders equipment, talent tree, professions, recipes, 
   await expect(profile.getByRole('link', { name: /Open full profile/i })).toHaveCount(0)
 
   await profile.getByRole('tab', { name: /^Equipment/ }).click()
-  await expect(profile.locator('.paper-doll__slot--sheet')).toHaveCount(19)
+  await expect(profile.locator('.paper-doll__slot--sheet')).toHaveCount(20)
   const helmSlot = profile.getByRole('button', { name: 'Head: Golem Skull Helm' })
   await expect(helmSlot).toBeVisible()
   await expect(profile.getByTitle('Neck')).toBeVisible()
@@ -106,7 +106,7 @@ test('guild intelligence behaves like a fixed app with switchable workspaces', a
   await expect(profile).toHaveAttribute('aria-label', 'Armorytest')
   await expect(profile.locator('.armory-header')).toBeVisible()
   await profile.getByRole('tab', { name: /^Equipment/ }).click()
-  await expect(profile.locator('.paper-doll__slot--sheet')).toHaveCount(19)
+  await expect(profile.locator('.paper-doll__slot--sheet')).toHaveCount(20)
   await expect(profile.getByRole('button', { name: 'Head: Golem Skull Helm' })).toBeVisible()
   await profile.getByRole('button', { name: 'Close' }).click()
   await expect(profile).toHaveCount(0)

@@ -2,7 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 
 import {
+  averageEquippedItemLevel,
   canonicalEquipmentSlot,
+  equipmentSlotKey,
+  EQUIPMENT_SLOT_KEYS,
   formatSyncAge,
   normalizeArmory,
   normalizeIntelligence,
@@ -177,4 +180,35 @@ test('intelligence parsing ignores malformed collection fields and normalizes co
 test('sync age safely handles missing and malformed timestamps', () => {
   assert.equal(formatSyncAge(null), 'Not synced yet')
   assert.equal(formatSyncAge('not-a-date'), 'Sync time unavailable')
+})
+
+test('the ranged slot and ammo map onto the paper doll from slot names and slot ids', () => {
+  assert.equal(canonicalEquipmentSlot('RangedSlot'), 'RANGED')
+  assert.equal(canonicalEquipmentSlot('AmmoSlot'), 'AMMO')
+  assert.equal(equipmentSlotKey({ slot: 'ranged', slotId: 18 }), 'RANGED')
+  assert.equal(equipmentSlotKey({ slot: 'ammo', slotId: 0 }), 'AMMO')
+  assert.equal(equipmentSlotKey({ slot: 'RangedSlot' }), 'RANGED')
+  assert.equal(equipmentSlotKey({ slot: 'shirt', slotId: 4 }), 'SHIRT')
+  assert.equal(equipmentSlotKey({ slot: 'tabard', slotId: 19 }), 'TABARD')
+  assert.equal(equipmentSlotKey({ slot: 'off_hand', slotId: 17 }), 'OFFHAND')
+  // An entry that only carries its inventory slot id (the backend falls back
+  // to the id as the slot name) still lands in the right place, slot 0 included.
+  assert.equal(equipmentSlotKey({ slot: '18', slotId: 18 }), 'RANGED')
+  assert.equal(equipmentSlotKey({ slot: '0', slotId: 0 }), 'AMMO')
+  assert.equal(equipmentSlotKey({ slotId: 15 }), 'BACK')
+  assert.equal(EQUIPMENT_SLOT_KEYS.length, 20)
+})
+
+test('average item level counts the ranged slot but not ammo, shirts or tabards', () => {
+  const equipment = [
+    { slot: 'head', itemLevel: 60 },
+    { slot: 'main_hand', itemLevel: 70 },
+    { slot: 'ranged', slotId: 18, itemLevel: 80, equipLocation: 'INVTYPE_RELIC' },
+    { slot: 'ammo', slotId: 0, itemLevel: 5, equipLocation: 'INVTYPE_AMMO' },
+    { slot: 'shirt', itemLevel: 1 },
+    { slot: 'tabard', itemLevel: 1 },
+  ]
+  assert.equal(averageEquippedItemLevel(equipment), 70)
+  assert.equal(averageEquippedItemLevel([{ slot: 'ammo', itemLevel: 5 }]), null)
+  assert.equal(averageEquippedItemLevel([]), null)
 })

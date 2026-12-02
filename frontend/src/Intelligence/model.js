@@ -159,6 +159,38 @@ export function canonicalEquipmentSlot(value) {
   return aliases[normalized] || normalized
 }
 
+// The game's inventory slot ids (GetInventorySlotInfo) by paper-doll slot. In
+// Classic the ranged slot (18) holds bows, guns, crossbows, wands, thrown
+// weapons and relics (idols, librams, totems); ammo is slot 0.
+const EQUIPMENT_SLOT_BY_ID = Object.freeze({
+  0: 'AMMO', 1: 'HEAD', 2: 'NECK', 3: 'SHOULDER', 4: 'SHIRT', 5: 'CHEST', 6: 'WAIST', 7: 'LEGS', 8: 'FEET', 9: 'WRIST',
+  10: 'HANDS', 11: 'FINGER1', 12: 'FINGER2', 13: 'TRINKET1', 14: 'TRINKET2', 15: 'BACK', 16: 'MAINHAND', 17: 'OFFHAND',
+  18: 'RANGED', 19: 'TABARD',
+})
+export const EQUIPMENT_SLOT_KEYS = Object.freeze(Object.values(EQUIPMENT_SLOT_BY_ID))
+const KNOWN_SLOTS = new Set(EQUIPMENT_SLOT_KEYS)
+
+// An equipped item's paper-doll slot: its slot name, or else its slot id.
+export function equipmentSlotKey(item) {
+  const named = canonicalEquipmentSlot(item?.slot)
+  if (KNOWN_SLOTS.has(named)) return named
+  const id = item?.slotId
+  const byId = id === null || id === undefined || id === '' ? undefined : EQUIPMENT_SLOT_BY_ID[Number(id)]
+  return byId || named
+}
+
+// Cosmetic slots and ammunition do not count toward item level, as in game;
+// the ranged slot does.
+const ITEM_LEVEL_EXCLUDED_SLOTS = new Set(['SHIRT', 'TABARD', 'AMMO'])
+
+export function averageEquippedItemLevel(equipment) {
+  const levels = array(equipment)
+    .filter((item) => item && !ITEM_LEVEL_EXCLUDED_SLOTS.has(equipmentSlotKey(item)))
+    .map((item) => Number(item.itemLevel))
+    .filter((value) => Number.isFinite(value) && value > 0)
+  return levels.length ? Math.round(levels.reduce((sum, value) => sum + value, 0) / levels.length) : null
+}
+
 export function normalizeIntelligence(payload) {
   const source = object(payload)
   const summary = object(source.summary)

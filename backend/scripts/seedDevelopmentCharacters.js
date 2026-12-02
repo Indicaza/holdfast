@@ -83,7 +83,7 @@ const PROFESSIONS = {
 };
 
 const SLOT_IDS = {
-  head: 1, neck: 2, shoulder: 3, shirt: 4, chest: 5, waist: 6, legs: 7, feet: 8, wrist: 9, hands: 10,
+  ammo: 0, head: 1, neck: 2, shoulder: 3, shirt: 4, chest: 5, waist: 6, legs: 7, feet: 8, wrist: 9, hands: 10,
   finger_1: 11, finger_2: 12, trinket_1: 13, trinket_2: 14, back: 15, main_hand: 16, off_hand: 17,
   ranged: 18, tabard: 19,
 };
@@ -341,7 +341,7 @@ function statsFor({ className, raceName, level, equipment }) {
   const experience = level < 60
     ? { current: Math.round((hash(`${level}${className}`) % 1000) / 1000 * level * 1400), max: level * 1500, rested: level * 300 }
     : null;
-  const equippedItemLevels = equipment.filter((item) => !["shirt", "tabard"].includes(item.slot)).map((item) => item.itemLevel || 0);
+  const equippedItemLevels = equipment.filter((item) => !["shirt", "tabard", "ammo"].includes(item.slot)).map((item) => item.itemLevel || 0);
   const averageItemLevel = equippedItemLevels.length
     ? round(equippedItemLevels.reduce((sum, value) => sum + value, 0) / 17, 1)
     : 0;

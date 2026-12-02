@@ -32,7 +32,7 @@
 .paper-doll__figure { display:grid; min-height:100%; place-items:center; align-content:center; gap:.4rem; border-inline:1px solid rgba(196,166,103,.14); color:var(--color-text-muted); text-align:center; }
 .paper-doll__crest { color:rgba(196,166,103,.36); font-size:5rem; line-height:1; }
 .paper-doll__figure strong { color:var(--color-text-strong); font-family:var(--font-display); font-size:1.25rem; }
-.paper-doll__weapons { grid-column:1/-1; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.45rem; }
+.paper-doll__weapons { grid-column:1/-1; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.45rem; }
 
 .profession-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(15rem,1fr)); gap:var(--space-4); }
 .profession-card { display:grid; gap:var(--space-4); padding:var(--space-5); border:var(--border-subtle); border-radius:var(--radius-lg); background:linear-gradient(145deg,rgba(255,255,255,.025),rgba(255,255,255,.008)); }
