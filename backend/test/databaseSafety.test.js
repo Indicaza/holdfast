@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 
 import {
+  closeGuildDatabase,
   appliedMigrationVersions,
   openGuildDatabase,
   withGuildDatabase,
@@ -62,6 +63,7 @@ async function withTemporaryGuildDatabase(callback) {
     return await callback(directory);
   } finally {
     restoreEnvironment(previous);
+    closeGuildDatabase();
     await rm(directory, { recursive: true, force: true });
   }
 }

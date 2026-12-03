@@ -14,6 +14,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
 import {
+  closeGuildDatabase,
   guildDatabaseFile,
   withGuildDatabase,
 } from "../src/Data/database.js";
@@ -213,6 +214,7 @@ test("backup artifact can restore the same persistent guild state", async () => 
     assert.equal(manifest.includedProvisioningState, false);
 
     const liveDatabase = guildDatabaseFile();
+    closeGuildDatabase();
     await rm(liveDatabase, { force: true });
     await rm(`${liveDatabase}-wal`, { force: true });
     await rm(`${liveDatabase}-shm`, { force: true });
@@ -225,6 +227,7 @@ test("backup artifact can restore the same persistent guild state", async () => 
     assert.equal(after.foreignKeyViolations, 0);
   } finally {
     restoreEnvironment(previous);
+    closeGuildDatabase();
     await rm(root, { recursive: true, force: true });
   }
 });

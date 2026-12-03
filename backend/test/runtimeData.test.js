@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 
 import {
+  closeGuildDatabase,
   appliedMigrationVersions,
   guildDatabaseFile,
   openGuildDatabase,
@@ -54,6 +55,7 @@ test("SQLite initializes inside the configured runtime directory", async () => {
     assert.deepEqual(appliedMigrationVersions(), expectedMigrationVersions());
   } finally {
     restoreEnvironment(previous);
+    closeGuildDatabase();
     await rm(directory, { recursive: true, force: true });
   }
 });

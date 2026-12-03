@@ -15,6 +15,7 @@ import {
   readMemberContributionHistory,
 } from "../src/Contribution/contributionRepository.js";
 import { HOLDFAST_GUILD_ID } from "../src/Guild/guildScope.js";
+import { closeGuildDatabase } from "../src/Data/database.js";
 
 function preserveEnvironment() {
   return {
@@ -192,6 +193,7 @@ test("legacy runtime JSON imports once into a fresh SQLite database", async () =
     assert.equal(legacyJsonImportStatus().status, "imported");
   } finally {
     restoreEnvironment(previous);
+    closeGuildDatabase();
     await rm(directory, { recursive: true, force: true });
   }
 });
@@ -218,6 +220,7 @@ test("malformed legacy JSON aborts migration instead of marking it complete", as
     assert.equal(legacyJsonImportStatus(), null);
   } finally {
     restoreEnvironment(previous);
+    closeGuildDatabase();
     await rm(directory, { recursive: true, force: true });
   }
 });

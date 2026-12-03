@@ -16,6 +16,7 @@ import {
   upsertGuildMember,
 } from "../src/Guild/memberRepository.js";
 import { HOLDFAST_GUILD_ID } from "../src/Guild/guildScope.js";
+import { closeGuildDatabase } from "../src/Data/database.js";
 
 function preserveEnvironment() {
   return {
@@ -111,6 +112,7 @@ test("billets can be created, described, edited, and assigned to members", async
     assert.deepEqual(members[0].billets, []);
   } finally {
     restoreEnvironment(previous);
+    closeGuildDatabase();
     await rm(directory, { recursive: true, force: true });
   }
 });
@@ -173,6 +175,7 @@ test("custom billets delete cleanly while infrastructure billets stay protected"
     );
   } finally {
     restoreEnvironment(previous);
+    closeGuildDatabase();
     await rm(directory, { recursive: true, force: true });
   }
 });
@@ -215,6 +218,7 @@ test("billet validation rejects empty names and oversized responsibility text", 
     );
   } finally {
     restoreEnvironment(previous);
+    closeGuildDatabase();
     await rm(directory, { recursive: true, force: true });
   }
 });

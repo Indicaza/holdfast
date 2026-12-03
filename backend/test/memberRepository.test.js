@@ -13,6 +13,7 @@ import {
   upsertGuildMember,
 } from "../src/Guild/memberRepository.js";
 import { HOLDFAST_GUILD_ID } from "../src/Guild/guildScope.js";
+import { closeGuildDatabase } from "../src/Data/database.js";
 
 function preserveEnvironment() {
   return {
@@ -110,6 +111,7 @@ test("member profile and lifecycle survive SQLite upserts", async () => {
     assert.deepEqual(rejoined.permissions, ["quests.edit"]);
   } finally {
     restoreEnvironment(previous);
+    closeGuildDatabase();
     await rm(directory, { recursive: true, force: true });
   }
 });
@@ -170,6 +172,7 @@ test("website rank changes are persisted and owner rank stays locked", async () 
     assert.equal(locked.member.rank, "Commander");
   } finally {
     restoreEnvironment(previous);
+    closeGuildDatabase();
     await rm(directory, { recursive: true, force: true });
   }
 });

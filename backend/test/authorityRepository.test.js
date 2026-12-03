@@ -19,6 +19,7 @@ import {
   upsertGuildMember,
 } from "../src/Guild/memberRepository.js";
 import { HOLDFAST_GUILD_ID } from "../src/Guild/guildScope.js";
+import { closeGuildDatabase } from "../src/Data/database.js";
 
 function preserveEnvironment() {
   return {
@@ -100,6 +101,7 @@ test("rank and billet scopes merge into effective website authority", async () =
     assert.ok(owner.permissions.includes("billets.delete"));
   } finally {
     restoreEnvironment(previous);
+    closeGuildDatabase();
     await rm(directory, { recursive: true, force: true });
   }
 });
@@ -154,6 +156,7 @@ test("multiple billets only add to rank authority and the highest ceiling wins",
     assert.equal(combined.maxManagedRank, "Sergeant Major");
   } finally {
     restoreEnvironment(previous);
+    closeGuildDatabase();
     await rm(directory, { recursive: true, force: true });
   }
 });
@@ -257,6 +260,7 @@ test("authority designers cannot edit or grant scope above their own authority",
     assert.equal(allowed.status, "updated");
   } finally {
     restoreEnvironment(previous);
+    closeGuildDatabase();
     await rm(directory, { recursive: true, force: true });
   }
 });
@@ -290,6 +294,7 @@ test("authority scopes reject ceilings that grant no member-management capabilit
     assert.equal(result.status, "ceiling_requires_member_management");
   } finally {
     restoreEnvironment(previous);
+    closeGuildDatabase();
     await rm(directory, { recursive: true, force: true });
   }
 });
@@ -354,6 +359,7 @@ test("billet authority can be customized and appears in the catalog", async () =
     );
   } finally {
     restoreEnvironment(previous);
+    closeGuildDatabase();
     await rm(directory, { recursive: true, force: true });
   }
 });
