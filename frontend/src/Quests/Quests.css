@@ -372,10 +372,6 @@
     padding-block: var(--space-10);
   }
 
-  .quests-page.page-shell--centered .page-shell__header h1 {
-    font-size: clamp(4rem, 22vw, 6.5rem);
-  }
-
   .quests-page__command,
   .quests-page__tools {
     width: 100%;

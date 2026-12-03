@@ -186,6 +186,7 @@
   display: grid;
   width: 100%;
   height: 5.75rem;
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
   padding: var(--space-2);
   border: 1px solid var(--holdfast-edge);
@@ -199,6 +200,16 @@
 .ranks-page__rank-insignia > .rank-insignia {
   width: 5rem;
   max-width: 100%;
+}
+
+.ranks-page__rank-insignia .rank-insignia--entry {
+  align-content: center;
+  gap: 0.2rem;
+  color: inherit;
+}
+
+.ranks-page__rank-insignia .rank-insignia__entry-label {
+  position: static;
 }
 
 .ranks-page__rank-copy {
@@ -306,6 +317,15 @@
 
   .ranks-page__rank-insignia {
     height: 4.5rem;
+  }
+
+  .ranks-page__rank-insignia .rank-insignia__entry-mark {
+    width: 1.8rem;
+    height: 1.8rem;
+  }
+
+  .ranks-page__rank-insignia .rank-insignia__entry-mark::after {
+    margin-top: 0.6rem;
   }
 }
 
