@@ -1178,6 +1178,26 @@
   transition: opacity 220ms ease-out;
 }
 
+/* The world map with a hard edge: its painted feather (56px of the 1002 ×
+   668 image, matching WORLD_ART_EDGE) is clipped away. The clip is in the
+   image's own pixels, so it scales with the map. */
+.gw-rmap__art .gw-rmap__world-art {
+  clip-path: inset(56px round 4px);
+}
+
+/* A crisp rim and a cast shadow around the clipped world map, outside its
+   edge only: nothing soft falls over the art. */
+.gw-rmap__world-frame {
+  position: absolute;
+  border-radius: 3px;
+  box-shadow:
+    0 0 0 1px rgba(214, 222, 234, 0.16),
+    0 0 0 2px rgba(0, 0, 0, 0.55),
+    0 18px 48px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+  transition: opacity 220ms ease-out;
+}
+
 /* A zoom readout as a slim gauge. */
 .gw-rmap__readout .gw-icon {
   flex: none;
@@ -1701,7 +1721,7 @@
 /* Around the game's world map: neutral smoked graphite, so the parchment
    reads as a map laid on a dark glass table, not a muddy blur. Faint grain
    and a soft vignette; painted once on the stage, so it costs nothing while
-   the map moves, and the maps' feathered edges fade into it. */
+   the map moves. The world map sits on it with a clipped, hard edge. */
 .gw-rmap.has-art .gw-rmap__stage {
   background-color: #15171b;
   background-image:
