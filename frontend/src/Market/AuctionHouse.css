@@ -361,6 +361,24 @@ button.ah-head:hover {
   margin-block: .15rem;
 }
 
+/* Nested levels sit in a recessed well with a guide line, each one a step
+   smaller and quieter than its parent. */
+.ah-cats .ah-cats__branch {
+  position: relative;
+  gap: .05rem;
+  margin: .1rem 0 .3rem .6rem;
+  padding: .15rem 0 .15rem .3rem;
+  border-radius: 0 var(--gw-radius-sm) var(--gw-radius-sm) 0;
+  background: linear-gradient(90deg, rgb(0 0 0 / .16), rgb(0 0 0 / .05) 70%, transparent);
+  box-shadow: inset 1px 0 0 var(--gw-line-2);
+}
+
+.ah-cats .ah-cats__branch .ah-cats__branch {
+  margin-left: .45rem;
+  background: none;
+  box-shadow: inset 1px 0 0 var(--gw-line);
+}
+
 .ah-cats .ah-cats-toggle {
   display: none;
 }
@@ -370,13 +388,57 @@ button.ah-head:hover {
   width: 100%;
   align-items: center;
   min-height: 1.95rem;
-  gap: .35rem;
-  padding: .26rem .45rem .26rem calc(.42rem + var(--ah-category-depth) * .68rem);
+  gap: .4rem;
+  padding: .26rem .45rem .26rem .42rem;
   font: inherit;
   font-size: .8rem;
   font-weight: 550;
   text-align: start;
   cursor: pointer;
+}
+
+/* Root categories: the headline of the tree. */
+.ah-cat--root {
+  min-height: 2.15rem;
+  font-size: .84rem;
+  font-weight: 650;
+  letter-spacing: .01em;
+  --ah-ink: color-mix(in srgb, var(--gw-text) 90%, var(--gw-dim));
+}
+
+/* Nested: flat rows, smaller and dimmer, lit only on hover or when chosen. */
+.ah-cat--nested {
+  --key: transparent;
+  --key-hover: color-mix(in srgb, var(--gw-raise) 70%, transparent);
+  --key-sheen: none;
+  --key-light: transparent;
+  --key-cast: transparent;
+  --key-grow: 1;
+  min-height: 1.75rem;
+  padding-block: .18rem;
+  font-size: .76rem;
+  font-weight: 560;
+  --ah-ink: color-mix(in srgb, var(--gw-text) 70%, var(--gw-dim));
+}
+
+.ah-cats__branch .ah-cats__branch .ah-cat--nested {
+  min-height: 1.6rem;
+  font-size: .72rem;
+  --ah-ink: var(--gw-dim);
+}
+
+/* Each level's resting ink; hover, focus and the chosen path brighten. */
+.ah-cats .ah-cat:not(:hover, :focus-visible, .is-selected) {
+  --key-ink: var(--ah-ink, var(--gw-dim));
+}
+
+/* Leaves show items: no chevron, a small diamond, lighter type. */
+.ah-cat--leaf {
+  font-weight: 450;
+}
+
+.ah-cat--root.ah-cat--leaf {
+  font-weight: 600;
 }
 
 .ah-cat:not([aria-expanded], [aria-current])::before {
@@ -387,6 +449,10 @@ button.ah-head:hover {
   opacity: 1;
 }
 
+.ah-cat--nested[aria-expanded]:not([aria-current])::before {
+  opacity: 0;
+}
+
 .ah-cat.is-selected {
   color: var(--gw-text);
 }
@@ -395,15 +461,42 @@ button.ah-head:hover {
   border-color: var(--gw-line-2);
 }
 
+.ah-cat-chevron {
+  flex: none;
+  opacity: .8;
+  transition: transform var(--duration-fast, 120ms) ease-out;
+}
+
+.ah-cat--nested .ah-cat-chevron {
+  opacity: .6;
+}
+
 .ah-cat-chevron.is-open,
 .ah-cats-toggle[aria-expanded="true"] svg {
   transform: rotate(90deg);
 }
 
 .ah-cat-leaf {
+  display: grid;
   flex: 0 0 14px;
-  height: 1px;
-  background: var(--gw-line-2);
+  place-items: center;
+  height: 14px;
+}
+
+.ah-cat-leaf::after {
+  width: 5px;
+  height: 5px;
+  border-radius: 1px;
+  background: currentColor;
+  content: "";
+  opacity: .45;
+  transform: rotate(45deg);
+}
+
+.ah-cat--leaf[aria-current="true"] .ah-cat-leaf::after {
+  background: var(--gw-accent);
+  opacity: 1;
+  box-shadow: 0 0 6px color-mix(in srgb, var(--gw-accent) 60%, transparent);
 }
 
 .ah-list {

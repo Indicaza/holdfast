@@ -7,7 +7,7 @@ import { useLiveRefresh } from '../../Live/liveUpdatesContext.js'
 import { Icon, Tip } from '../ui.jsx'
 import { AZEROTH_MAP_ID, AZEROTH_RECT, WORLD as WORLD_ART, atlasZone, getAtlas, locateWorldPoint, mapArtUrl } from './atlas.js'
 import {
-  HOME_VIEW, MAX_ZOOM, MIN_ZOOM, ZONE_ZOOM, busiestSpots, clampView, fitBounds, fitScale, flightPath, formatCoords, portraitHome,
+  HOME_VIEW, MIN_ZOOM, ZONE_ZOOM, busiestSpots, clampView, clampZoom, homeView, maxZoom, fitBounds, fitScale, flightPath, formatCoords, portraitHome,
   isLegendCategorySearch, layerWeights, legendGroups, mapUrl, panBy, placeLabels, placePoints, smoothstep, sourceColors, toScreen, toWorld, viewAnchored,
   worldArtOpacity, zoneArtOpacity, zoneLabelOpacity, zoneTotals, zoomAt, zoomLevel,
 } from './mapModel.js'
@@ -149,6 +149,27 @@ function ArtLayer({ view, size, layers, dim }) {
       ) : null))}
       <div className="gw-rmap__art-dim" style={{ opacity: dim }} />
     </div>
+  )
+}
+
+// An instance portal, drawn for the entrance pins: four spiral arms wound
+// around a bright eye, over the pin's glowing disc (blue for a dungeon, green
+// for a raid, set by the pin's CSS). Original art, in currentColor.
+const PORTAL_ARM = 'M17.6 16L18.4 15.5L18.9 14.8L19.3 13.7L19.3 12.6L19 11.3L18.3 10L17.2 8.9L15.8 8L14 7.4L12 7.3L9.9 7.6L7.7 8.4'
+const PORTAL_CORE = 'M17.6 16L18.4 15.5L18.9 14.8L19.3 13.7L19.3 12.6L19 11.3L18.3 10'
+function PortalGlyph() {
+  return (
+    <svg className="gw-rmap__portal" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+      <g className="gw-rmap__portal-swirl" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
+        {[0, 90, 180, 270].map((turn) => (
+          <g key={turn} transform={`rotate(${turn} 16 16)`}>
+            <path d={PORTAL_ARM} strokeWidth="1.3" opacity="0.6" />
+            <path d={PORTAL_CORE} strokeWidth="2.2" />
+          </g>
+        ))}
+      </g>
+      <circle cx="16" cy="16" r="2.1" fill="currentColor" />
+    </svg>
   )
 }
 
@@ -435,7 +456,7 @@ export default function ResourceMap({
   const flyTo = useCallback((target, { duration } = {}) => {
     stopMotion()
     const token = motionRef.current
-    const goal = clampView(target)
+    const goal = clampView(target, sizeRef.current)
     if (prefersReducedMotion()) {
       setViewNow(goal)
       return
@@ -446,7 +467,7 @@ export default function ResourceMap({
     const step = (now) => {
       if (motionRef.current !== token) return
       const t = Math.min(1, (now - start) / total)
-      setViewNow(clampView(path.at(t)))
+      setViewNow(clampView(path.at(t), sizeRef.current))
       if (t < 1) requestAnimationFrame(step)
     }
     requestAnimationFrame(step)
@@ -458,7 +479,7 @@ export default function ResourceMap({
     const current = viewRef.current
     const at = anchor || { x: sizeRef.current.width / 2, y: sizeRef.current.height / 2 }
     const running = zoomTargetRef.current
-    const k = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, (running ? running.k : current.k) * factor))
+    const k = clampZoom((running ? running.k : current.k) * factor, sizeRef.current)
     const target = { k, anchor: at, world: toWorld(current, sizeRef.current, at) }
     if (prefersReducedMotion()) {
       setViewNow(viewAnchored(target.world, at, k, sizeRef.current))
@@ -546,9 +567,9 @@ export default function ResourceMap({
       target = fitBounds(padded, size, 0.92)
     } else if (first) {
       const busiest = totals[0]?.zone.rect
-      target = portraitHome(size, busiest ? busiest.x + busiest.width / 2 : undefined)
+      target = portraitHome(size, busiest ? busiest.x + busiest.width / 2 : undefined) || homeView(size)
     } else {
-      target = HOME_VIEW
+      target = homeView(size)
     }
     if (!target) return
     if (first) setViewNow(target)
@@ -779,8 +800,8 @@ export default function ResourceMap({
       ArrowRight: () => pan(-step, 0),
       ArrowUp: () => pan(0, step),
       ArrowDown: () => pan(0, -step),
-      0: () => flyTo(HOME_VIEW),
-      Home: () => flyTo(HOME_VIEW),
+      0: () => flyTo(homeView(sizeRef.current)),
+      Home: () => flyTo(homeView(sizeRef.current)),
       Escape: () => setPinned(null),
       Enter: () => { if (pinned) openDetails(pinned.sourceKey, pinned) },
     }
@@ -830,7 +851,7 @@ export default function ResourceMap({
   }, [mapSources])
   const setAll = useCallback((on) => setGroup(mapSources, on), [mapSources, setGroup])
   const goToSpot = useCallback((spot) => {
-    flyTo({ x: spot.world.x, y: spot.world.y, k: Math.max(viewRef.current.k, Math.min(MAX_ZOOM, ZONE_ZOOM * 2.4)) })
+    flyTo({ x: spot.world.x, y: spot.world.y, k: Math.max(viewRef.current.k, Math.min(maxZoom(sizeRef.current), ZONE_ZOOM * 2.4)) })
     const point = everywhere.find((entry) => entry.sourceKey === spot.sourceKey && entry.zone.mapId === (spot.mapId ?? spot.zone?.mapId) && Math.hypot(entry.x - spot.x, entry.y - spot.y) < 0.02)
     setPinned(point ? { ...point, x: spot.x, y: spot.y, observations: spot.observations, world: spot.world } : { ...spot, zone: spot.zone || atlasZone(spot.mapId) })
   }, [everywhere, flyTo])
@@ -886,7 +907,7 @@ export default function ResourceMap({
   if (centreContinent) crumbs.push({ id: 'continent', label: centreContinent.name })
   if (centre?.zone && level !== 'world') crumbs.push({ id: 'zone', label: centre.zone.name })
   function goToCrumb(id) {
-    if (id === 'world') flyTo(HOME_VIEW)
+    if (id === 'world') flyTo(homeView(sizeRef.current))
     else if (id === 'continent' && centreContinent) flyTo(fitBounds(centreContinent.bounds, size, 0.94))
     else if (id === 'zone' && centre?.zone) flyToZone(centre.zone)
   }
@@ -1080,7 +1101,7 @@ export default function ResourceMap({
                   onPointerDown={(event) => event.stopPropagation()} onPointerUp={(event) => event.stopPropagation()}
                   onDoubleClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}
                   onClick={(event) => { event.stopPropagation(); onPin?.(pin) }}>
-                  <Icon name={pin.icon || 'dungeon'} size={14} />
+                  {pin.kind === 'waypoint' ? <Icon name={pin.icon || 'pin'} size={14} /> : <PortalGlyph />}
                 </button>
               ))}
             </div>
@@ -1137,7 +1158,7 @@ export default function ResourceMap({
         <div className="gw-rmap__controls">
           <div className="gw-rmap__control-group">
             <Tip label="Zoom in" shortcut="+" side="left">
-              <button type="button" onClick={() => zoomBy(1.8)} aria-label="Zoom in" disabled={view.k >= MAX_ZOOM - 1e-6}><Icon name="plus" size={16} /></button>
+              <button type="button" onClick={() => zoomBy(1.8)} aria-label="Zoom in" disabled={view.k >= maxZoom(size) - 1e-6}><Icon name="plus" size={16} /></button>
             </Tip>
             <Tip label="Zoom out" shortcut="−" side="left">
               <button type="button" onClick={() => zoomBy(1 / 1.8)} aria-label="Zoom out" disabled={view.k <= MIN_ZOOM + 1e-6}><Icon name="minus" size={16} /></button>
@@ -1145,7 +1166,7 @@ export default function ResourceMap({
           </div>
           <div className="gw-rmap__control-group">
             <Tip label="Whole world" shortcut="0" side="left">
-              <button type="button" onClick={() => flyTo(HOME_VIEW)} aria-label="Show the whole world"><Icon name="globe" size={16} /></button>
+              <button type="button" onClick={() => flyTo(homeView(sizeRef.current))} aria-label="Show the whole world"><Icon name="globe" size={16} /></button>
             </Tip>
             <Tip label={fullscreenLabel} side="left">
               <button type="button" onClick={toggleFullscreen} aria-label={fullscreenLabel}><Icon name={fullscreen ? 'exitFullscreen' : 'fullscreen'} size={16} /></button>
@@ -1162,7 +1183,7 @@ export default function ResourceMap({
           {variant === 'full' && entranceLayer ? (
             <button type="button" className="gw-rmap__entrances gw-tactile" aria-label="Dungeon and raid entrances"
               title="Dungeon and raid entrances" aria-pressed={entranceLayer.on} onClick={entranceLayer.toggle}>
-              <Icon name="dungeon" size={16} />
+              <span className="gw-rmap__entrances-mark" aria-hidden="true"><PortalGlyph /></span>
               <span>Entrances</span>
             </button>
           ) : null}
