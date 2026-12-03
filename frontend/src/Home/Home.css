@@ -35,7 +35,11 @@
 
 .home__content {
   min-height: calc(100svh - var(--nav-height));
-  padding-bottom: var(--space-20);
+  padding-bottom: clamp(var(--space-10), 6vw, var(--space-16));
+}
+
+.home__frame > .footer {
+  border-top-color: color-mix(in srgb, var(--color-accent) 25%, var(--color-border));
 }
 
 .home__hero-section {
@@ -54,10 +58,6 @@
   .home__overlay {
     height: var(--hero-art-height);
     background: linear-gradient(180deg, transparent 70%, #07111f 100%);
-  }
-
-  .home__content {
-    padding-bottom: var(--space-12);
   }
 
   .home__hero-section {

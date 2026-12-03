@@ -48,10 +48,10 @@
   width: min(100%, 48rem);
   margin-inline: auto;
   padding: clamp(var(--space-6), 4vw, var(--space-10));
-  border: var(--border-subtle);
-  border-top: var(--border-accent);
-  background: rgba(7, 17, 31, 0.48);
-  box-shadow: var(--shadow-panel);
+  border: 1px solid var(--holdfast-edge);
+  border-radius: var(--radius-lg);
+  background: var(--holdfast-glass);
+  box-shadow: var(--holdfast-depth);
   color: var(--color-text-muted);
   text-align: center;
 }
@@ -94,6 +94,11 @@
   align-items: end;
   gap: var(--space-4) var(--space-6);
   margin-bottom: var(--space-8);
+  padding: clamp(var(--space-4), 2.4vw, var(--space-6));
+  border: 1px solid var(--holdfast-edge);
+  border-radius: var(--radius-lg);
+  background: var(--holdfast-glass);
+  box-shadow: var(--holdfast-depth);
 }
 
 .members-page__search {
@@ -117,13 +122,18 @@
   box-sizing: border-box;
   width: 100%;
   min-height: 3rem;
-  padding: 0 5rem 0 var(--space-4);
+  padding-inline: var(--space-4);
   border: var(--border-subtle);
-  border-radius: 0;
+  border-radius: var(--radius-md);
   outline: none;
-  background: rgba(3, 8, 15, 0.62);
+  background: var(--holdfast-well-color);
+  box-shadow: var(--holdfast-well-shadow);
   color: var(--color-text-strong);
   font: inherit;
+}
+
+.members-page__search > div:has(> button) input {
+  padding-right: 5rem;
 }
 
 .members-page__search input:focus {
@@ -179,9 +189,10 @@
   min-height: 3rem;
   padding: 0 2.3rem 0 var(--space-3);
   border: var(--border-subtle);
-  border-radius: 0;
+  border-radius: var(--radius-md);
   outline: none;
-  background: rgba(7, 17, 31, 0.46);
+  background: var(--holdfast-well-color);
+  box-shadow: var(--holdfast-well-shadow);
   color: var(--color-text-strong);
   font: inherit;
   font-size: var(--font-size-xs);
@@ -197,8 +208,10 @@
 .members-page__filters button {
   min-height: 3rem;
   padding-inline: var(--space-4);
-  border: var(--border-subtle);
-  background: rgba(7, 17, 31, 0.46);
+  border: 1px solid var(--holdfast-edge);
+  border-radius: var(--radius-md);
+  background: var(--holdfast-glass);
+  box-shadow: var(--holdfast-depth);
   color: var(--color-text-muted);
   font: inherit;
   font-size: var(--font-size-xs);
@@ -374,6 +387,7 @@
 
 .member-card {
   --member-tone: #9eb6cf;
+  --holdfast-tint: var(--member-tone);
   position: relative;
   display: grid;
   min-width: 0;
@@ -381,12 +395,10 @@
   gap: var(--space-4);
   padding: var(--space-5) var(--space-5) calc(var(--space-5) + 3px);
   overflow: hidden;
-  border: 1px solid rgba(223, 229, 236, 0.09);
+  border: 1px solid var(--holdfast-edge);
   border-radius: var(--radius-lg);
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.025), transparent 40%),
-    rgba(9, 18, 32, 0.72);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035);
+  background: var(--holdfast-light), var(--holdfast-glass);
+  box-shadow: var(--holdfast-depth);
   transition: border-color var(--duration-normal) var(--ease-standard), background-color var(--duration-normal) var(--ease-standard), box-shadow var(--duration-normal) var(--ease-standard);
 }
 
@@ -400,8 +412,7 @@
 
 .member-card:hover,
 .member-card:focus-within {
-  border-color: color-mix(in srgb, var(--member-tone) 32%, transparent);
-  background-color: rgba(12, 24, 42, 0.85);
+  border-color: color-mix(in srgb, var(--member-tone) 49%, transparent);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.05),
     0 1.2rem 2.4rem rgba(0, 0, 0, 0.32);
@@ -426,7 +437,8 @@
   overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--member-tone) 45%, transparent);
   border-radius: 50%;
-  background: rgba(3, 8, 15, 0.7);
+  background: var(--holdfast-well-color);
+  box-shadow: var(--holdfast-well-shadow);
   color: var(--member-tone);
   font-family: var(--font-display);
   font-size: var(--font-size-md);
@@ -614,3 +626,7 @@
   }
 }
 
+
+.members-page__filters .members-page__filter--active {
+  box-shadow: var(--holdfast-pressed);
+}

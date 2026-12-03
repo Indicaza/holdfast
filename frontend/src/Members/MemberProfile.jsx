@@ -20,6 +20,7 @@ import { syncedCharacterIndex } from './syncedCharacters.js'
 import WowIcon from '../WowAssets/WowIcon.jsx'
 import { navigate } from '../Navigation/navigation.js'
 import PageLoading from '../PageLoading/PageLoading.jsx'
+import '../Guild/guildSurfaces.css'
 import './MemberProfile.css'
 import { useGuildHref } from '../Guild/guildContext.js'
 
@@ -156,7 +157,7 @@ function characterDescriptor(character) {
 // A character listed on the profile that Guildweaver has not synced yet.
 function ListedCharacter({ character }) {
   return (
-    <article className={`member-profile__listed${character.isMain ? ' member-profile__listed--main' : ''}`}>
+    <article className={`holdfast-well member-profile__listed${character.isMain ? ' member-profile__listed--main' : ''}`}>
       <div>
         {character.isMain ? <span className="member-profile__listed-main">Main</span> : null}
         <h3>{character.name}</h3>
@@ -195,7 +196,7 @@ function Characters({ member, synced: syncedIndex, charactersReady, editable, on
   const hasAbout = profile.timezone || profile.availability || profile.bio
 
   return (
-    <section className="member-profile__section member-profile__player" aria-labelledby="member-player-title">
+    <section className="member-profile__section holdfast-surface member-profile__player" aria-labelledby="member-player-title">
       <div className="member-profile__section-heading">
         <div>
           <p>In Azeroth</p>
@@ -225,7 +226,7 @@ function Characters({ member, synced: syncedIndex, charactersReady, editable, on
               {synced.map((character) => {
                 const professions = listedById.get(character.id)?.professions || []
                 return (
-                  <article className="member-profile__character-tile" key={character.id} style={{ '--class-color': classIdentity(character.className).color }}>
+                  <article className="member-profile__character-tile holdfast-surface" key={character.id} style={{ '--class-color': classIdentity(character.className).color }}>
                     <CharacterCard character={character} onOpen={onOpenCharacter} showAffiliation={false} />
                     <div className="member-profile__character-meta">
                       <span className="member-profile__character-class">{characterDescriptor(character) || 'Adventurer'}</span>
@@ -420,7 +421,7 @@ function MemberProfile({ memberId }) {
       </nav>
 
       <section
-        className={`member-profile__hero member-profile__hero--${tier}${mainCharacter ? ' member-profile__hero--featured' : ''}`}
+        className={`member-profile__hero holdfast-surface member-profile__hero--${tier}${mainCharacter ? ' member-profile__hero--featured' : ''}`}
         style={heroArt}
         aria-labelledby="member-profile-name"
       >
@@ -457,7 +458,7 @@ function MemberProfile({ memberId }) {
         </div>
 
         {mainCharacter ? (
-          <aside className="member-profile__main" aria-label="Main character">
+          <aside className="member-profile__main holdfast-surface" aria-label="Main character">
             <span className="member-profile__main-label">Main character</span>
             <CharacterCard character={mainCharacter} onOpen={openCharacter} showAffiliation={false} />
             <span className="member-profile__main-class">{characterDescriptor(mainCharacter)}</span>
@@ -514,7 +515,7 @@ function MemberProfile({ memberId }) {
 
       <div className="member-profile__activity-grid">
       <section
-        className="member-profile__section"
+        className="member-profile__section holdfast-surface"
         aria-labelledby="member-assignments-title"
       >
         <div className="member-profile__section-heading">
@@ -593,7 +594,7 @@ function MemberProfile({ memberId }) {
       </section>
 
       <section
-        className="member-profile__section member-profile__service"
+        className="member-profile__section holdfast-surface member-profile__service"
         aria-labelledby="member-service-title"
       >
         <div className="member-profile__section-heading">
