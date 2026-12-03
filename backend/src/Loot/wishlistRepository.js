@@ -85,7 +85,9 @@ export function ownedItemCountsInDatabase(db, characterId) {
 }
 
 function evidenceInDatabase(db, memberId, rawIds, itemIds) {
-  const evidence = new Map(itemIds.map((id) => [id, { seenAt: null, offeredAt: null, wonAt: null }]));
+  // wonByKey: the last roll won per exact item key (a random suffix is its
+  // own item to a wishlist entry that names one).
+  const evidence = new Map(itemIds.map((id) => [id, { seenAt: null, offeredAt: null, wonAt: null, wonByKey: new Map() }]));
   if (!itemIds.length) return evidence;
   const marks = itemIds.map(() => "?").join(",");
   // Loot observations are stored without the account, under a hash of it.
@@ -99,7 +101,20 @@ function evidenceInDatabase(db, memberId, rawIds, itemIds) {
     evidence.get(row.item_id).offeredAt = row.offered ?? null;
     evidence.get(row.item_id).wonAt = row.won ?? null;
   }
+  for (const row of db.prepare(`SELECT item_id, item_key, MAX(started_at) AS won FROM loot_roll_events
+    WHERE member_id = ? AND raw_character_id IN (${rawIds.map(() => "?").join(",")}) AND item_id IN (${marks}) AND outcome = 'won' GROUP BY item_id, item_key`).all(memberId, ...rawIds, ...itemIds)) {
+    evidence.get(row.item_id).wonByKey.set(row.item_key, row.won);
+  }
   return evidence;
+}
+
+// The last roll this character won that satisfies a wishlist entry: any
+// copy of the item for the base item ("i:6468" is any suffix of it), only
+// the exact variant for an entry that names one ("i:6468:s-1081").
+function wonForRow(row, evidence) {
+  const seen = evidence.get(row.item_id);
+  if (!seen) return null;
+  return row.item_key === `i:${row.item_id}` ? seen.wonAt : seen.wonByKey.get(row.item_key) ?? null;
 }
 
 // Marks wanted items acquired when there is proof: the character owns more
@@ -114,7 +129,7 @@ function reconcileInDatabase(db, memberId, character, now = nowSeconds()) {
   for (const row of rows) {
     if (row.state !== "wanted") continue;
     const count = owned.counts.get(row.item_id) || 0;
-    const won = evidence.get(row.item_id).wonAt;
+    const won = wonForRow(row, evidence);
     const basis = owned.known && count > row.owned_baseline ? "owned" : won && won >= row.wanted_since ? "roll_won" : "";
     if (basis) {
       db.prepare("UPDATE character_wishlist_items SET state = 'acquired', acquired_at = ?, acquired_basis = ?, updated_at = ? WHERE id = ?").run(now, basis, now, row.id);
@@ -258,7 +273,8 @@ export function patchWishlistItem({ memberId, characterId, itemKey, state, move,
       const owned = ownedItemCountsInDatabase(db, character.id).counts.get(row.item_id) || 0;
       const rawIds = rawCharacterIdsInDatabase(db, member, character.id);
       const lastWon = db.prepare(`SELECT MAX(started_at) AS at FROM loot_roll_events WHERE member_id = ? AND item_id = ? AND outcome = 'won'
-        AND raw_character_id IN (${rawIds.map(() => "?").join(",")})`).get(member, row.item_id, ...rawIds)?.at || 0;
+        AND raw_character_id IN (${rawIds.map(() => "?").join(",")}) ${row.item_key === `i:${row.item_id}` ? "" : "AND item_key = ?"}`)
+        .get(member, row.item_id, ...rawIds, ...(row.item_key === `i:${row.item_id}` ? [] : [row.item_key]))?.at || 0;
       db.prepare("UPDATE character_wishlist_items SET state = 'wanted', acquired_at = NULL, acquired_basis = '', owned_baseline = ?, wanted_since = ?, updated_at = ? WHERE id = ?")
         .run(owned, Math.max(now, lastWon + 1), now, row.id);
     }
@@ -294,7 +310,7 @@ export function readWishlistsForBridgeInDatabase(db, memberId, characters, now =
     return { character, ...wishlistRevisionInDatabase(db, memberId, character.id), items: wanted.map((row) => {
       const facts = item(row.item_id);
       return { itemId: row.item_id, itemKey: row.item_key, priority: row.priority, note: row.note, name: facts.nameKnown ? facts.name : "",
-        qualityId: facts.qualityId, source: row.source_dungeon };
+        qualityId: facts.qualityId, source: row.source_dungeon, instanceId: row.source_instance_id ?? null };
     }) };
   });
 }
