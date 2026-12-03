@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 
 import { signInReturnTo } from '../Auth/returnTo.js'
 import { useSession } from '../Auth/sessionContext.js'
@@ -16,6 +16,8 @@ import PageLoading from '../PageLoading/PageLoading.jsx'
 import PageShell from '../PageShell/PageShell.jsx'
 import { accountMenuLinks, siteHomeLink } from '../navigation.js'
 import { matchRoute } from '../routing.js'
+import { ActiveCharacterContext, mainFirst, useActiveCharacterState } from './activeCharacter.js'
+import CharacterPicker, { GuestSelectors } from './CharacterPicker.jsx'
 import CommandPalette, { SearchTrigger } from './CommandPalette.jsx'
 import GuestPrompt from './GuestPrompt.jsx'
 import PlayerCharacters from './PlayerCharacters.jsx'
@@ -37,6 +39,7 @@ import {
   readServerParam,
   relativeTime,
   resolveServer,
+  serverLabel,
   serverParamValue,
   storeServer,
   storedServer,
@@ -193,6 +196,9 @@ export default function PlayerDashboard({ section = 'dungeons', aliasView = '', 
   const servers = useMemo(() => session.authenticated ? overview.data?.servers || [] : [], [session.authenticated, overview.data])
   const requested = readServerParam(queryString)
   const ready = session.authenticated && overview.status === 'ready'
+  // Choosing a server on a page whose URL does not carry it (the Item
+  // Catalog, settings) only remembers it: re-read the remembered one.
+  const [, rememberedServer] = useReducer((count) => count + 1, 0)
   const server = ready ? resolveServer({ requested, stored: storedServer(userId), servers }) : (requested === ALL_SERVERS ? '' : requested)
   // The URL always names the server shown ("all" for all servers) once the
   // player has servers.
@@ -215,6 +221,25 @@ export default function PlayerDashboard({ section = 'dungeons', aliasView = '', 
   const [characterParam, openCharacterParam] = useCharacterParam()
   const characterIsPageState = section === 'dungeons' || isMap
   const [armoryOnPage, setArmoryOnPage] = useState({ section: '', id: '' })
+  const characters = useMemo(() => overview.data?.characters || NO_CHARACTERS, [overview.data])
+  // On pages where ?character= is the page's character (the dungeons, the
+  // map), a deep link's character is the active one until another is chosen.
+  const linkedCharacter = characterIsPageState ? new URLSearchParams(queryString).get('character') || '' : ''
+  const activeState = useActiveCharacterState({ userId, characters, server, requested: linkedCharacter })
+  const chooseCharacter = activeState.select
+  const selectCharacter = useCallback((id) => {
+    chooseCharacter(id)
+    if (characterIsPageState && new URLSearchParams(window.location.search).has('character')) {
+      const url = new URL(window.location.href)
+      url.searchParams.delete('character')
+      navigate(`${url.pathname}${url.search}${url.hash}`, { preserveScroll: true })
+    }
+  }, [chooseCharacter, characterIsPageState])
+  const active = useMemo(() => (userId ? { ...activeState, select: selectCharacter } : activeState), [userId, activeState, selectCharacter])
+  // The player's characters with the active one first, for pages that
+  // default to the first (the auction house's faction, the map's planner)
+  // and for search.
+  const activeFirst = useMemo(() => mainFirst(characters, active.character?.id), [characters, active.character])
   const characterId = characterIsPageState ? (armoryOnPage.section === section ? armoryOnPage.id : '') : characterParam
   const openCharacter = useCallback((id) => {
     if (characterIsPageState) setArmoryOnPage({ section, id })
@@ -253,13 +278,16 @@ export default function PlayerDashboard({ section = 'dungeons', aliasView = '', 
 
   function changeServer(next) {
     storeServer(userId, serverParamValue(next))
+    if (!serverScoped && !requested) {
+      rememberedServer()
+      return
+    }
     navigate(withServer(`${window.location.pathname}${window.location.search}${window.location.hash}`, serverParamValue(next)), { preserveScroll: true })
   }
 
   // Guests see only what they can use. Links to personal pages still open.
   const views = useMemo(() => DASHBOARD_VIEWS.filter((view) => !guest || view.group !== 'personal')
     .map((view) => ({ ...view, href: dashboardHref(view.id, urlServer) })), [guest, urlServer])
-  const characters = useMemo(() => overview.data?.characters || [], [overview.data])
 
   if (session.status === 'loading') return <PageLoading label="Checking your session…" />
   if (session.status === 'error') return <ConnectionProblem session={session} />
@@ -293,9 +321,9 @@ export default function PlayerDashboard({ section = 'dungeons', aliasView = '', 
     content = <InstallPanel />
   } else if (ready || publicData) {
     if (section === 'dungeons') content = <PlayerDungeons guest={guest} server={publicData ? '' : server} queryString={queryString} characters={publicData ? [] : characters} />
-    else if (section === 'auctions') content = <PlayerAuctions server={server} queryString={queryString} characters={publicData ? [] : characters} />
+    else if (section === 'auctions') content = <PlayerAuctions server={server} queryString={queryString} characters={publicData ? [] : activeFirst} />
     else if (isMap) {
-      content = <PlayerMap queryString={queryString} openRequest={mapRequest} openLegacySource={publicData && requestedView === 'drops'} server={publicData ? '' : server} characters={publicData ? [] : characters} />
+      content = <PlayerMap queryString={queryString} openRequest={mapRequest} openLegacySource={publicData && requestedView === 'drops'} server={publicData ? '' : server} characters={publicData ? [] : activeFirst} />
     } else if (activeTab === 'drops') content = <PlayerFarming server={server} queryString={queryString} />
     else if (activeTab === 'gathering') content = <PlayerGathering server={server} />
     else if (activeTab === 'professions') content = <PlayerProfessions server={server} onOpenCharacter={openCharacter} />
@@ -303,13 +331,18 @@ export default function PlayerDashboard({ section = 'dungeons', aliasView = '', 
     else if (section === 'sync') content = <PlayerSync data={overview.data} onChanged={overview.mutate} />
   }
 
+  const characterStatus = overview.status === 'ready' ? 'ready' : error ? 'error' : 'loading'
+
   return (
-    <>
+    <ActiveCharacterContext.Provider value={active}>
       <PlayerShell
         views={views}
         activeView={guestDownload ? 'about' : current.id}
         title={guestDownload ? 'Download Guildweaver' : current.label}
-        serverPicker={!guest && serverScoped ? <ServerPicker servers={servers} server={server} onChange={changeServer} /> : null}
+        serverPicker={guest ? null : <ServerPicker servers={servers} server={server} onChange={changeServer} />}
+        characterPicker={guest ? <GuestSelectors /> : (
+          <CharacterPicker status={characterStatus} collapsed={collapsed} serverName={server ? serverLabel(servers, server) : ''} manageHref={dashboardHref('characters', urlServer)} />
+        )}
         syncStatus={!guest ? <SyncStatus sync={overview.data?.sync} ready={ready} paused={paused} server={server} collapsed={collapsed} /> : null}
         account={holdfastOnly ? null : guest ? <GuestAccount session={session} /> : <Account session={session} />}
         returnLink={returnLink}
@@ -343,7 +376,7 @@ export default function PlayerDashboard({ section = 'dungeons', aliasView = '', 
         open={searchOpen}
         onClose={closeSearch}
         triggerRef={searchTriggerRef}
-        characters={guest ? NO_CHARACTERS : characters}
+        characters={guest ? NO_CHARACTERS : activeFirst}
         views={views}
         publicData={guest}
         onOpenCharacter={openCharacter}
@@ -361,7 +394,7 @@ export default function PlayerDashboard({ section = 'dungeons', aliasView = '', 
           onClose={() => openCharacter('')}
         />
       ) : null}
-    </>
+    </ActiveCharacterContext.Provider>
   )
 }
 
