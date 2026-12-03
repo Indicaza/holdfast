@@ -53,7 +53,7 @@ test.each([
 test('guests see only the sections they can use', () => {
   open('/dashboard/characters', 'characters')
   const nav = screen.getByRole('navigation', { name: 'Dashboard workspaces' })
-  expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Dungeon Atlas', 'World Atlas', 'Item Catalog', 'Auction House', 'About Guildweaver'])
+  expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Dungeon Journal', 'World Atlas', 'Item Catalog', 'Auction House', 'About Guildweaver'])
   expect(within(nav).queryByText('Personal')).toBeNull()
 })
 

@@ -44,7 +44,7 @@ function api({ plan = DEADMINES_PLAN_START, detail = FIXTURE_DEADMINES_DETAIL, r
 function Quests(props) {
   return (
     <DungeonDetailModal instanceId={36} dungeons={FIXTURE_DUNGEON_LIST} character={ROOK} characters={[ROOK, BRICK]} section="quests" layout="page"
-      onCharacter={() => {}} onNavigate={() => {}} onClose={() => {}} {...props} />
+      onNavigate={() => {}} onClose={() => {}} {...props} />
   )
 }
 
@@ -213,15 +213,15 @@ describe('the preparation checklist', () => {
     await waitFor(() => expect(document.querySelector('.gw-qplan').dataset.readiness).toBe('ready'))
   })
 
-  test('switching character asks for that character\'s plan', async () => {
+  test('switching the active character asks for that character\'s plan', async () => {
     const calls = api({ plan: (request) => (request.query.get('character') === 'char-2' ? DEADMINES_PLAN_UNSYNCED : DEADMINES_PLAN_START) })
     function Switcher() {
       const [character, setCharacter] = useState(ROOK)
-      return <Quests character={character} onCharacter={(id) => setCharacter(id === 'char-2' ? BRICK : ROOK)} />
+      return <><button type="button" onClick={() => setCharacter(BRICK)}>Switch to Brick</button><Quests character={character} /></>
     }
     renderWithSession(<Switcher />)
     await checklist()
-    fireEvent.change(screen.getByRole('combobox', { name: 'Character' }), { target: { value: 'char-2' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Switch to Brick' }))
     expect(await screen.findByRole('region', { name: 'Quest preparation for Brick' })).toBeTruthy()
     expect(calls.filter((call) => call.path.endsWith('/plan')).map((call) => call.query.get('character'))).toEqual(['char-1', 'char-2'])
   })

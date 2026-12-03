@@ -4,7 +4,7 @@ import { FIXTURE_DEADMINES_DETAIL } from '../../frontend/src/Player/Dungeons/__f
 import { authenticate } from '../helpers/auth.js'
 import { connectAndSync } from '../helpers/player.js'
 
-// The Dungeon Atlas planner against the real backend: atlas data from
+// The Dungeon Journal planner against the real backend: atlas data from
 // backend/src/Atlas/data/atlas.json (Deadmines, instance 36), a character
 // synced through the bridge, the real wishlist and AI import endpoints.
 // Sprint-2 reference loot is not required: one journey adds it to the
@@ -44,12 +44,14 @@ test('explore recommends dungeons for the character and says why', async ({ page
   const card = page.locator('li', { has: deadmines })
   // Wait for the character's facts (runs, wishlist) before filtering.
   await expect(card).toContainText('Not run yet')
+  // The secondary filters sit behind the Filters button.
+  await page.getByRole('button', { name: /^Filters/ }).click()
   const recommended = page.getByRole('checkbox', { name: /Recommended for Plannerine/ })
   await recommended.click()
   await expect(page).toHaveURL(/rec=1/)
   await expect(recommended).toBeChecked()
-  // ?character= is the page's character here: it never opens the armory.
-  await expect(page).toHaveURL(/character=/)
+  await expect(page.getByRole('button', { name: /^Filters/ })).toContainText('1')
+  // The character comes from the dashboard, not the page: no armory opens.
   await expect(page.locator('.modal--armory')).toHaveCount(0)
   // The compact recommendation keeps its full explanation on the label.
   await expect(card.getByText('Recommended')).toHaveAttribute('title', /suits Plannerine \(level 20\)/)

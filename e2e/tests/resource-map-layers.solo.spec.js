@@ -13,7 +13,7 @@ test('map layers expand in place while the main navigation and camera stay uncha
 
   const nav = page.getByRole('navigation', { name: 'Dashboard workspaces' })
   await expect(nav.getByRole('link', { name: 'Characters' })).toBeVisible()
-  await expect(nav.getByRole('link', { name: 'Dungeon Atlas' })).toBeVisible()
+  await expect(nav.getByRole('link', { name: 'Dungeon Journal' })).toBeVisible()
 
   const map = page.locator('.gw-rmap--full')
   const stage = map.locator('.gw-rmap__stage')

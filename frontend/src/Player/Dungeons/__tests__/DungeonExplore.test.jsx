@@ -10,6 +10,7 @@ import {
 import AtlasModalHost, { AtlasPageSwitch } from '../AtlasModalHost.jsx'
 import DungeonExplore from '../DungeonExplore.jsx'
 import { navigate } from '../../../Navigation/navigation.js'
+import { ActiveCharacterContext } from '../../activeCharacter.js'
 import { BRICK, ROOK, Routed, mockApi, renderWithSession, resetHarness } from './harness.jsx'
 
 const RUNS = [
@@ -27,8 +28,13 @@ function api({ list = FIXTURE_DUNGEON_LIST, wishlists = {}, runs = RUNS } = {}) 
   ])
 }
 
-function Page({ characters = [ROOK, BRICK] }) {
-  return (
+// The shell's active character, as PlayerDashboard provides it.
+function shell(character, select = vi.fn()) {
+  return { character, characters: [ROOK, BRICK], mainCharacterId: '', select, setMain() {} }
+}
+
+function Page({ characters = [ROOK, BRICK], active = null }) {
+  const page = (
     <Routed>
       {(query) => (
         <>
@@ -38,6 +44,13 @@ function Page({ characters = [ROOK, BRICK] }) {
       )}
     </Routed>
   )
+  return active ? <ActiveCharacterContext.Provider value={active}>{page}</ActiveCharacterContext.Provider> : page
+}
+
+// The secondary filters sit behind the Filters button.
+function openFilters() {
+  const toggle = screen.getByRole('button', { name: /^Filters/ })
+  if (toggle.getAttribute('aria-expanded') !== 'true') fireEvent.click(toggle)
 }
 
 const card = (name) => screen.getByRole('link', { name: new RegExp(`^${name}`) }).closest('li')
@@ -63,6 +76,8 @@ describe('character-aware discovery', () => {
   test('"Recommended for me" keeps level fits and wishlist dungeons, and says why', async () => {
     api({ wishlists: { 'char-1': FIXTURE_WISHLIST } })
     renderWithSession(<Page />)
+    await screen.findByRole('link', { name: /^The Deadmines/ })
+    openFilters()
     const toggle = await screen.findByRole('checkbox', { name: /Recommended for Rook/ })
     await waitFor(() => expect(toggle.closest('label').textContent).toContain('(2)'))
     fireEvent.click(toggle)
@@ -77,15 +92,43 @@ describe('character-aware discovery', () => {
     expect(why).not.toMatch(/%|score/i)
   })
 
-  test('switching character re-evaluates fit and recommendations', async () => {
+  test('the shell\'s active character drives fit and recommendations, with no selector of its own', async () => {
     api()
-    renderWithSession(<Page />)
+    renderWithSession(<Page active={shell(BRICK)} />)
     await screen.findByRole('link', { name: /^The Deadmines/ })
-    fireEvent.change(screen.getByRole('combobox', { name: 'Character' }), { target: { value: 'char-2' } })
-    await waitFor(() => expect(window.location.search).toContain('character=char-2'))
+    expect(screen.queryByRole('combobox', { name: 'Character' })).toBeNull()
+    openFilters()
     fireEvent.click(await screen.findByRole('checkbox', { name: /Recommended for Brick/ }))
     await waitFor(() => expect(screen.getAllByRole('link').map((link) => link.getAttribute('aria-label'))).toEqual([expect.stringMatching(/^Molten Core/)]))
     expect(within(card('Molten Core')).getByText('Recommended').getAttribute('title')).toContain('Level 60 suits Brick')
+    // The sidebar's choice is not pinned into the URL.
+    expect(window.location.search).not.toContain('character=')
+  })
+
+  test('a ?character= deep link wins; with a shell it is adopted and dropped from the URL', async () => {
+    api()
+    resetHarness('?character=char-2')
+    renderWithSession(<Page />)
+    await screen.findByRole('link', { name: /^The Deadmines/ })
+    openFilters()
+    expect(await screen.findByRole('checkbox', { name: /Recommended for Brick/ })).toBeTruthy()
+
+    resetHarness('?character=char-2&kind=raid')
+    const select = vi.fn()
+    renderWithSession(<Page active={shell(ROOK, select)} />)
+    await waitFor(() => expect(select).toHaveBeenCalledWith('char-2'))
+    await waitFor(() => expect(window.location.search).toBe('?kind=raid'))
+  })
+
+  test('dungeons come first by recommended level, then raids under their own heading', async () => {
+    api()
+    renderWithSession(<Page />)
+    await screen.findByRole('link', { name: /^The Deadmines/ })
+    const sections = screen.getAllByRole('region')
+    expect(sections.map((section) => section.getAttribute('aria-labelledby'))).toEqual(['gw-atlas-section-dungeons', 'gw-atlas-section-raids'])
+    expect(within(sections[1]).getAllByRole('link').map((link) => link.getAttribute('aria-label'))).toEqual([expect.stringMatching(/^Molten Core/)])
+    const levels = within(sections[0]).getAllByRole('link').map((link) => Number(/Levels? (\d+)/.exec(link.getAttribute('aria-label'))?.[1] ?? Infinity))
+    expect(levels).toEqual([...levels].sort((a, b) => a - b))
   })
 
   test('without reference fields (sprint-1 backend) the cards still work', async () => {
@@ -100,9 +143,12 @@ describe('character-aware discovery', () => {
     api()
     renderWithSession(<Page />)
     await screen.findByRole('link', { name: /^The Deadmines/ })
-    fireEvent.change(screen.getByRole('combobox', { name: 'Type' }), { target: { value: 'raid' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Raids' }))
     await waitFor(() => expect(screen.getAllByRole('link')).toHaveLength(1))
+    expect(screen.getByRole('button', { name: 'Raids' }).getAttribute('aria-pressed')).toBe('true')
+    openFilters()
     fireEvent.change(screen.getByRole('combobox', { name: 'Zone' }), { target: { value: 'Westfall' } })
+    expect(screen.getByRole('button', { name: /^Filters/ }).textContent).toContain('1')
     expect(await screen.findByText('No dungeons match these filters.')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }))
     await waitFor(() => expect(screen.getAllByRole('link').length).toBe(FIXTURE_DUNGEON_LIST.length))
@@ -129,14 +175,13 @@ describe('the modal from the URL', () => {
     expect(window.location.search).toBe('?character=char-1&kind=dungeon')
   })
 
-  test('switching character inside the modal updates the URL and keeps it open', async () => {
+  test('the modal is for the active character and has no character selector', async () => {
     api()
-    resetHarness('?character=char-1&open=36')
-    renderWithSession(<Page />)
+    resetHarness('?open=36')
+    renderWithSession(<Page active={shell(BRICK)} />)
     const dialog = await screen.findByRole('dialog')
-    fireEvent.change(within(dialog).getByRole('combobox', { name: 'Character' }), { target: { value: 'char-2' } })
-    await waitFor(() => expect(window.location.search).toBe('?character=char-2&open=36'))
-    expect(screen.getByRole('dialog')).toBeTruthy()
+    expect(within(dialog).queryByRole('combobox', { name: 'Character' })).toBeNull()
+    expect(dialog.textContent).toContain('For Brick')
   })
 })
 
@@ -219,6 +264,6 @@ describe('when the dungeon list fails', () => {
     ])
     renderWithSession(<Page />)
     expect(await screen.findByRole('link', { name: /^The Deadmines/ })).toBeTruthy()
-    expect(screen.getByRole('note').textContent).toContain('showing the reference atlas only')
+    expect(screen.getByRole('note').textContent).toContain('showing reference data only')
   })
 })

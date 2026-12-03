@@ -1,4 +1,6 @@
 .catalog-page .page-shell__body { max-width: none; }
+/* The catalog uses the whole workspace, as the Dungeon Journal does. */
+.gw-content:has(.catalog-page) { max-width: none; }
 
 /* Search and filters */
 .catalog-toolbar { display: flex; align-items: end; flex-wrap: wrap; gap: 0.75rem 1rem; margin-bottom: 1.25rem; }
@@ -61,10 +63,21 @@
 .catalog-result__face > small { grid-column: 2; color: var(--gw-faint); font-size: 0.75rem; }
 .catalog-result:is(:hover, :focus-visible) .catalog-result__face { border-color: color-mix(in srgb, var(--gw-dim) 40%, transparent); }
 
-/* A faint light under the pointer, and a tilt of a degree or so. */
-.catalog-results--grid .catalog-result__face::after { position: absolute; inset: 0; border-radius: inherit; background: radial-gradient(11rem circle at calc(50% + var(--px, 0) * 50%) calc(50% + var(--py, 0) * 50%), rgb(255 255 255 / 0.05), transparent 70%); content: ""; opacity: 0; transition: opacity var(--duration-normal); }
+/* The Dungeon Journal's card treatment, kept cheap for dense grids: smoked
+   glass with no blur, a raised edge, and on a fine hovering pointer a faint
+   light under it and a tilt of a degree or so (cardPointer.js sets the
+   variables on the hovered card only). */
+.catalog-results--grid .catalog-result__face {
+  --gw-glass-surface: color-mix(in srgb, var(--gw-panel) 88%, rgb(6 7 10));
+  box-shadow: inset 0 1px 0 var(--gw-material-light), inset 0 -1px 0 rgb(0 0 0 / 0.25), 0 6px 14px -8px var(--gw-material-cast);
+}
+.catalog-results--grid .catalog-result__face::after { position: absolute; inset: 0; border-radius: inherit; background: radial-gradient(circle at var(--card-light, 50% 0%), rgb(255 255 255 / 0.045), transparent 55%); content: ""; opacity: 0; pointer-events: none; transition: opacity var(--duration-normal); }
+.catalog-results--grid .catalog-result:active .catalog-result__face { box-shadow: var(--gw-material-inset); }
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  .catalog-results--grid .catalog-result:hover .catalog-result__face { transform: perspective(48rem) rotateX(calc(var(--py, 0) * -1.2deg)) rotateY(calc(var(--px, 0) * 1.2deg)); }
+  .catalog-results--grid .catalog-result:hover .catalog-result__face {
+    box-shadow: inset 0 1px 0 var(--gw-material-light), inset 0 -1px 0 rgb(0 0 0 / 0.25), 0 12px 22px -12px var(--gw-material-cast);
+    transform: perspective(48rem) rotateX(var(--card-tilt-x, 0deg)) rotateY(var(--card-tilt-y, 0deg)) translateY(-1px);
+  }
   .catalog-results--grid .catalog-result:hover .catalog-result__face::after { opacity: 1; }
 }
 

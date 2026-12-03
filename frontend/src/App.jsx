@@ -114,7 +114,7 @@ const platformPages = {
   'admin-dungeons': {
     component: DungeonStudio,
     title: 'Dungeon Content Studio | Guildweaver',
-    description: 'Editorial content for the Dungeon Atlas.',
+    description: 'Editorial content for the Dungeon Journal.',
     robots: 'noindex,nofollow',
     props: (url, route) => ({ instanceId: route.instanceId }),
   },

@@ -14,7 +14,7 @@ const MODES = [
 // JSON → check and preview → confirm), for a chosen character, with the
 // planning prompt narrowed to one dungeon, every dungeon the character's
 // level suits, dungeons the player picks, or everything.
-export default function PlanMyGear({ character, characters = [], onCharacter = null, dungeon = null, dungeons = [], onImported, onClose }) {
+export default function PlanMyGear({ character, dungeon = null, dungeons = [], onImported, onClose }) {
   const fitting = useMemo(() => planScope('appropriate', { dungeons, character }), [dungeons, character])
   const modes = MODES.filter(([id]) => (id === 'dungeon' ? Boolean(dungeon) : id === 'appropriate' ? fitting.length > 0 : id === 'pick' ? dungeons.length > 1 : true))
   const [mode, setMode] = useState(modes[0][0])
@@ -27,13 +27,9 @@ export default function PlanMyGear({ character, characters = [], onCharacter = n
   const shown = query ? sorted.filter((entry) => String(entry.name || '').toLowerCase().includes(query)) : sorted
   const toggle = (id) => setPicked((current) => (current.includes(id) ? current.filter((value) => value !== id) : current.length >= MAX_PLAN_DUNGEONS ? current : [...current, id]))
 
-  const header = characters.length > 1 && onCharacter ? (
-    <label className="gw-filter gw-plan__character">
-      <span>Plan for</span>
-      <select value={character.id} onChange={(event) => onCharacter(event.target.value)} aria-label="Plan for character">
-        {characters.map((option) => <option key={option.id} value={option.id}>{option.name}{option.level ? ` · ${option.level}` : ''}{option.className ? ` ${option.className}` : ''}</option>)}
-      </select>
-    </label>
+  // The character is the dashboard's active one, chosen in the sidebar.
+  const header = character ? (
+    <p className="gw-muted gw-plan__character">Plan for <strong>{character.name}</strong>{character.level ? ` · ${character.level}` : ''}{character.className ? ` ${character.className}` : ''}</p>
   ) : null
 
   const scopeControl = (
