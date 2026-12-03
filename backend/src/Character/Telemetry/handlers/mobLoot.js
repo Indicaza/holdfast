@@ -15,7 +15,7 @@ export const mobLootTelemetryHandler = {
     // The public loot fact stays anonymous; the run link is private.
     linkDungeonRunLootInDatabase(db, { ...event, source: "mob_loot", observationId: result?.observationId });
     // Inside a dungeon, the sighting also feeds the dungeon loot catalog.
-    recordLootWindowInDatabase(db, { envelope: event.envelope, newItemIds: result?.newItemIds });
+    recordLootWindowInDatabase(db, { envelope: event.envelope, newItemIds: result?.newItemIds, memberId: event.memberId });
     // An atlas boss's or rare's corpse: one loot opportunity, whoever saw it
     // (Loot/lootObservationRepository.js), for observed drop rates.
     recordLootOpportunityInDatabase(db, event);

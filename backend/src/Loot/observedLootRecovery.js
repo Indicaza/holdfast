@@ -20,7 +20,8 @@ import { gameBuildKey } from "../GameData/gameDataCatalog.js";
 import { gameInteger, gameText, validMobLoot } from "../GameData/publicGameDataModel.js";
 import { outputsByAttribution } from "./lootAttribution.js";
 import { projectLootWindowInDatabase, recordDungeonLootInDatabase } from "./lootCatalogRepository.js";
-import { dungeonInstance, validDungeonLoot } from "./lootModel.js";
+import { observedDungeon } from "./dungeonIdentity.js";
+import { validDungeonLoot } from "./lootModel.js";
 import { atlasCreatureIds, recordLootOpportunityInDatabase } from "./lootObservationRepository.js";
 
 const hash = (parts) => createHash("sha256").update(parts.map((part) => String(part ?? "")).join("\u001f")).digest("hex");
@@ -38,17 +39,9 @@ function atlasInstances() {
   return out;
 }
 
-// The window's instance as the catalog needs it: what the add-on said, or,
-// for an atlas dungeon the add-on did not label (older versions), the
-// atlas's own type. Null outside dungeons.
-function instanceOf(raw, atlas) {
-  const said = dungeonInstance(raw);
-  if (said) return { instance: said, inferred: false };
-  const instanceId = gameInteger(raw?.instanceId, 1);
-  const known = instanceId ? atlas.get(instanceId) : null;
-  if (!known || (raw?.type && raw.type !== "party" && raw.type !== "raid")) return null;
-  return { instance: { instanceId, type: known.type, name: gameText(raw?.name, 120) || known.name, difficultyId: gameInteger(raw?.difficultyId) ?? 0 }, inferred: true };
-}
+// The window's instance as the catalog needs it, read as live ingestion
+// reads it (Loot/dungeonIdentity.js). Null outside dungeons.
+const instanceOf = (raw) => observedDungeon(raw);
 
 function decode(row) {
   return parseTelemetryJson(row.envelope_json, null);
@@ -92,7 +85,7 @@ export function scanObservedLootInDatabase(db, { limit = Infinity } = {}) {
       continue;
     }
     const payload = envelope.payload;
-    const place = instanceOf(payload.context?.instance, atlas);
+    const place = instanceOf(payload.context?.instance);
     if (!place) {
       report.scanned.outsideDungeons += 1;
       continue;
@@ -178,7 +171,7 @@ function scanDungeonLoot(db, report, { atlas, limit, note }) {
       continue;
     }
     const payload = envelope.payload;
-    const place = instanceOf(payload.context?.instance, atlas);
+    const place = instanceOf(payload.context?.instance);
     if (!place) {
       report.scanned.outsideDungeons += 1;
       continue;
@@ -205,8 +198,9 @@ function scanDungeonLoot(db, report, { atlas, limit, note }) {
 }
 
 // Projects what a scan found, through the live ingestion functions. Needs a
-// writable, migrated database (dungeon_loot_sightings).
-export function applyObservedLootRecoveryInDatabase(db, report) {
+// writable, migrated database (dungeon_loot_sightings). `onApplied(db,
+// applied)` runs inside the same transaction.
+export function applyObservedLootRecoveryInDatabase(db, report, { onApplied = null } = {}) {
   if (!tableExists(db, "dungeon_loot_sightings")) throw new Error("This database has not been migrated to version 32 (dungeon_loot_sightings).");
   const applied = { windows: 0, dungeonLoot: 0, counted: 0, opportunities: 0 };
   db.exec("BEGIN IMMEDIATE");
@@ -219,16 +213,36 @@ export function applyObservedLootRecoveryInDatabase(db, report) {
         continue;
       }
       if (work.itemIds.length || work.unattributed) {
-        const result = projectLootWindowInDatabase(db, { envelope: work.envelope, itemIds: work.itemIds, includeUnconfirmed: work.unattributed });
+        const result = projectLootWindowInDatabase(db, { envelope: work.envelope, itemIds: work.itemIds, includeUnconfirmed: work.unattributed,
+          memberId: work.memberId });
         applied.windows += 1;
         applied.counted += result.counted || 0;
       }
       if (work.opportunity && recordLootOpportunityInDatabase(db, { envelope: work.envelope, memberId: work.memberId })) applied.opportunities += 1;
     }
+    if (onApplied) onApplied(db, applied);
     db.exec("COMMIT");
   } catch (error) {
     db.exec("ROLLBACK");
     throw error;
   }
   return applied;
+}
+
+// The recovery, once, when the server starts (src/index.js, before the first
+// request): stored telemetry that live ingestion never projected into the
+// catalog and the observed rates is projected now, with the same functions
+// and the same once-per-corpse and once-per-observation counting, so what
+// is already counted is never counted again. Stored telemetry is only read.
+// The key records that it ran (and what it did); a later change to what
+// the recovery finds gives it a new key.
+export const OBSERVED_LOOT_BACKFILL_KEY = "observed_dungeon_loot_backfill_v1";
+
+export function backfillObservedDungeonLootInDatabase(db) {
+  if (!tableExists(db, "app_meta") || !tableExists(db, "dungeon_loot_sightings")) return { status: "not-migrated" };
+  if (db.prepare("SELECT 1 FROM app_meta WHERE key = ?").get(OBSERVED_LOOT_BACKFILL_KEY)) return { status: "already-complete" };
+  const report = scanObservedLootInDatabase(db);
+  const applied = applyObservedLootRecoveryInDatabase(db, report, { onApplied: (target, result) => target.prepare(`INSERT INTO app_meta (key, value, updated_at)
+    VALUES (?, ?, ?) ON CONFLICT(key) DO NOTHING`).run(OBSERVED_LOOT_BACKFILL_KEY, JSON.stringify({ scanned: report.scanned, applied: result }), new Date().toISOString()) });
+  return { status: "complete", ...applied };
 }

@@ -41,11 +41,20 @@ test("recovery finds stored dungeon loot the catalog and rates never received, a
   // Live: projected at once, nothing to recover.
   const live = await corpse(request, ash.token, { items: [ITEMS.barb.itemId] });
   assert.equal(live.status, 201, live.text);
-  // An older add-on that did not label the dungeon: stored, but never reached the catalog.
+  // An older add-on that did not label the dungeon: this server reads the
+  // atlas dungeon from its instance id, as the recovery does.
   const { type, ...unlabelled } = DEADMINES;
   assert.equal(type, "party");
   const old = await corpse(request, ash.token, { items: [ITEMS.cape.itemId], instance: unlabelled });
   assert.equal(old.status, 201, old.text);
+  const capeRows = () => withGuildDatabase((db) => db.prepare("SELECT source_kind, source_id, evidence_count FROM dungeon_loot_entries WHERE item_id = ?")
+    .all(ITEMS.cape.itemId).map((row) => ({ ...row })));
+  assert.deepEqual(capeRows(), [{ source_kind: "creature", source_id: 639, evidence_count: 1 }]);
+  // An older server stored that window but never projected it into the catalog.
+  withGuildTransaction((db) => {
+    db.prepare("DELETE FROM dungeon_loot_entries WHERE item_id = ?").run(ITEMS.cape.itemId);
+    db.prepare("DELETE FROM dungeon_loot_sightings").run();
+  });
   // A kill recorded before the observed rates existed (migration 25 had no backfill).
   withGuildTransaction((db) => db.prepare("DELETE FROM loot_opportunities").run());
   // Open-world loot is never dungeon loot.
@@ -86,8 +95,7 @@ test("recovery finds stored dungeon loot the catalog and rates never received, a
 
   const applied = withGuildDatabase((db) => applyObservedLootRecoveryInDatabase(db, report));
   assert.deepEqual(applied, { windows: 1, dungeonLoot: 0, counted: 1, opportunities: 2 });
-  const after = withGuildDatabase((db) => db.prepare("SELECT source_kind, source_id, evidence_count FROM dungeon_loot_entries WHERE item_id = ?").all(ITEMS.cape.itemId).map((row) => ({ ...row })));
-  assert.deepEqual(after, [{ source_kind: "creature", source_id: 639, evidence_count: 1 }]);
+  assert.deepEqual(capeRows(), [{ source_kind: "creature", source_id: 639, evidence_count: 1 }]);
   // Nothing left, and applying again changes nothing.
   const again = withGuildDatabase((db) => scanObservedLootInDatabase(db));
   assert.deepEqual(again.missing, { windowEntries: 0, unattributedEntries: 0, opportunities: 0, dungeonLootObservations: 0 });
