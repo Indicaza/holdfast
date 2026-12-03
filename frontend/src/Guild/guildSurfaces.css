@@ -2,7 +2,11 @@
 .page-shell:has(.ranks-page, .charter),
 .page-shell:is(.members-page, .member-profile, .quests-page) {
   --holdfast-canvas: #040b19;
-  background: radial-gradient(ellipse 64rem 36rem at 50% 0%, #0a162b, transparent), var(--holdfast-canvas);
+  background:
+    radial-gradient(ellipse 40rem 31rem at 16% 34rem, rgb(26 65 120 / 0.35), transparent),
+    radial-gradient(ellipse 44rem 32rem at 90% 54rem, rgb(26 47 88 / 0.2), transparent),
+    radial-gradient(ellipse 64rem 36rem at 50% 0%, #0a162b, transparent),
+    var(--holdfast-canvas);
 }
 
 .page-shell:has(.ranks-page, .charter) > .page-shell__background,
@@ -12,18 +16,25 @@
 
 :where(.holdfast-surface) {
   --holdfast-tint: #aebfd6;
-  --holdfast-edge: color-mix(in srgb, var(--holdfast-tint) 22%, transparent);
-  --holdfast-panel: #213149;
-  --holdfast-glass: linear-gradient(145deg, rgb(255 255 255 / 0.035), transparent 60%), var(--holdfast-panel);
-  --holdfast-depth: inset 0 1px rgb(255 255 255 / 0.075), 0 2px 4px rgb(0 0 0 / 0.26),
-    0 12px 24px rgb(0 0 0 / 0.3);
+  --holdfast-edge: color-mix(in srgb, var(--holdfast-tint) 25%, transparent);
+  --holdfast-glass:
+    radial-gradient(ellipse 79% 30% at 13% 0%, rgb(195 219 255 / 0.15), transparent 95%),
+    linear-gradient(130deg, transparent 10%, rgb(152 188 242 / 0.07) 30%, transparent 47%),
+    linear-gradient(151deg, rgb(38 63 101 / 0.44), rgb(15 26 43 / 0.38) 54%, rgb(31 53 86 / 0.24)),
+    rgb(7 13 24 / 0.64);
+  --holdfast-depth:
+    inset 0 1px rgb(217 233 255 / 0.23),
+    inset 1px 0 rgb(160 187 228 / 0.09),
+    inset -1px -1px rgb(0 0 0 / 0.35),
+    0 2px 5px rgb(0 0 0 / 0.26),
+    0 14px 34px rgb(0 0 0 / 0.39);
   --holdfast-pressed: inset 0 2px 6px rgb(0 0 0 / 0.5), inset 0 -1px rgb(232 240 255 / 0.07);
   --holdfast-light: radial-gradient(circle at var(--holdfast-pointer, 50% 0%),
     rgb(239 246 255 / var(--holdfast-light-opacity, 0)), transparent 45%);
 }
 
 :where(.holdfast-well) {
-  --holdfast-well-color: #101c30;
+  --holdfast-well-color: rgb(4 10 20 / 0.68);
   --holdfast-well-shadow: inset 1px 2px 4px rgb(0 0 0 / 0.38), inset 0 -1px rgb(223 235 255 / 0.07);
 }
 
@@ -39,6 +50,7 @@
   border-radius: inherit;
   background: var(--holdfast-light), var(--holdfast-glass);
   box-shadow: var(--holdfast-depth);
+  backdrop-filter: blur(12px) saturate(1.25);
 }
 
 .holdfast-card--underlay::before {

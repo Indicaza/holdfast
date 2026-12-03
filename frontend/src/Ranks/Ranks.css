@@ -182,14 +182,18 @@
   grid-template-columns: minmax(0, 1fr);
   place-items: center;
   padding: var(--space-2);
-  border-bottom: 1px solid var(--holdfast-edge);
-  background: linear-gradient(160deg, #1b2b43, var(--holdfast-well-color));
+  border-bottom: 1px solid rgb(184 207 244 / 0.13);
+  background:
+    radial-gradient(ellipse at 50% 12%, rgb(114 148 202 / 0.14), transparent 67%),
+    linear-gradient(180deg, rgb(4 9 18 / 0.52), rgb(10 18 32 / 0.25));
+  box-shadow: inset 0 -1px rgb(0 0 0 / 0.42);
   color: var(--rank-metal);
 }
 
 .ranks-page__rank-insignia > .rank-insignia {
   width: 5rem;
   max-width: 100%;
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.45));
 }
 
 .ranks-page__rank-insignia .rank-insignia--entry {
