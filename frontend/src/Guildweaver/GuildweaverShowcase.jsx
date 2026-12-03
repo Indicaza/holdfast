@@ -6,11 +6,23 @@ const bridge = guildweaverRepositories[1].href
 const addon = guildweaverRepositories[2].href
 
 const pipeline = [
-  ['WoW client', 'Lua addon', 'Captures gear, quests, dungeon events and Auction House scans through WoW APIs.'],
-  ['On disk', 'SavedVariables', 'WoW flushes the addon’s Lua tables when the player logs out or reloads.'],
-  ['Player device', 'Node.js bridge', 'Parses the saved data, tracks delivery and uploads over HTTPS with a paired device token.'],
-  ['Server intake', 'Express API', 'Validates telemetry envelopes, checks device access and applies admission limits.'],
-  ['Persistent disk', 'SQLite', 'Stores telemetry and read models in WAL mode. A separate worker ingests Blizzard API market data when enabled.'],
+  ['In game', 'Lua addon', 'Records gear, quests, dungeon runs and Auction House scans.'],
+  ['On disk', 'SavedVariables', 'WoW saves it when you reload or log out.'],
+  ['Your computer', 'Node.js bridge', 'Uploads the save over HTTPS with its own device key.'],
+  ['Server', 'Express API', 'Checks the device and validates every upload.'],
+  ['Storage', 'SQLite', 'Keeps your data and the shared market history.'],
+]
+
+const glance = [
+  ['Your characters', 'Gear, talents, bags and professions for every character, private to you.'],
+  ['Dungeon planning', 'The Dungeon Journal, wishlists and gear plans for the character you pick.'],
+  ['The shared world', 'World Atlas, Item Catalog and Auction House prices, built from everyone’s anonymous observations.'],
+]
+
+const privacy = [
+  'No WoW password and no access to your Discord messages.',
+  'Each computer gets its own revocable key; you approve it once.',
+  'Your characters are visible only to you. Shared views never name players.',
 ]
 
 const engineering = [
@@ -84,7 +96,7 @@ function Pipeline() {
     <figure className="guildweaver-pipeline" aria-labelledby="guildweaver-pipeline-caption">
       <figcaption id="guildweaver-pipeline-caption">
         <strong>From game client to dashboard and archive</strong>
-        <span>Discord OAuth establishes the browser session. Approving a pairing code grants the bridge a separate device token.</span>
+        <span>You sign in with Discord; your computer gets its own key.</span>
       </figcaption>
       <ol className="guildweaver-pipeline__stages" role="list">
         {pipeline.map(([boundary, title, body]) => (
@@ -102,15 +114,47 @@ function Pipeline() {
         <li className="guildweaver-pipeline__node">
           <span className="guildweaver-showcase__label">Website reads</span>
           <strong>Dashboard &amp; market views</strong>
-          <p>Session-authenticated APIs serve member-scoped character data and shared market summaries.</p>
+          <p>Your private character pages and the shared market views.</p>
         </li>
         <li className="guildweaver-pipeline__node">
           <span className="guildweaver-showcase__label">Auction House history</span>
           <strong>Archive ledger <span aria-hidden="true">→</span> research replicas</strong>
-          <p>Authorized devices pull sealed batches and return receipts after verification and durable writes.</p>
+          <p>Verified copies of the price history, kept by research replicas.</p>
         </li>
       </ul>
     </figure>
+  )
+}
+
+// The short version first; the engineering detail is one click away.
+export function GuildweaverGlance() {
+  return (
+    <section className="guildweaver-section guildweaver-showcase" aria-labelledby="guildweaver-glance-title">
+      <div className="guildweaver-section__heading">
+        <h2 id="guildweaver-glance-title">What you get</h2>
+      </div>
+      <ul className="guildweaver-glance" role="list">
+        {glance.map(([title, body]) => (
+          <li key={title}>
+            <strong>{title}</strong>
+            <p>{body}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+export function GuildweaverPrivacy() {
+  return (
+    <section className="guildweaver-section guildweaver-showcase" aria-labelledby="guildweaver-privacy-title">
+      <div className="guildweaver-section__heading">
+        <h2 id="guildweaver-privacy-title">Privacy in brief</h2>
+      </div>
+      <ul className="guildweaver-privacy" role="list">
+        {privacy.map((line) => <li key={line}>{line}</li>)}
+      </ul>
+    </section>
   )
 }
 
@@ -124,36 +168,43 @@ export default function GuildweaverShowcase() {
         <Pipeline />
       </section>
 
-      <ArchiveEvidence />
+      <details className="guildweaver-section guildweaver-showcase guildweaver-deep-dive">
+        <summary>
+          <strong>Engineering deep dive</strong>
+          <span>Archive numbers, design decisions and source code</span>
+        </summary>
 
-      <section className="guildweaver-section guildweaver-showcase" aria-labelledby="guildweaver-decisions-title">
-        <div className="guildweaver-section__heading">
-          <h2 id="guildweaver-decisions-title">Engineering decisions</h2>
-        </div>
-        <div className="guildweaver-showcase__decisions">
-          {engineering.map(({ topic, title, body, source }) => (
-            <article className="guildweaver-showcase__decision" key={topic}>
-              <p className="guildweaver-showcase__label">{topic}</p>
-              <div>
-                <h3>{title}</h3>
-                <p>{body}</p>
-                <SourceLink href={source[1]}>{source[0]}</SourceLink>
-              </div>
-            </article>
-          ))}
-        </div>
-      </section>
+        <ArchiveEvidence />
 
-      <section className="guildweaver-section guildweaver-showcase" aria-labelledby="guildweaver-source-title">
-        <div className="guildweaver-section__heading">
-          <h2 id="guildweaver-source-title">Read the source</h2>
-        </div>
-        <div className="guildweaver-showcase__repositories">
-          <SourceLink href={addon}>Lua addon</SourceLink>
-          <SourceLink href={bridge}>Node.js bridge and CLI</SourceLink>
-          <SourceLink href={website}>Website and Express API</SourceLink>
-        </div>
-      </section>
+        <section className="guildweaver-showcase" aria-labelledby="guildweaver-decisions-title">
+          <div className="guildweaver-section__heading">
+            <h2 id="guildweaver-decisions-title">Engineering decisions</h2>
+          </div>
+          <div className="guildweaver-showcase__decisions">
+            {engineering.map(({ topic, title, body, source }) => (
+              <article className="guildweaver-showcase__decision" key={topic}>
+                <p className="guildweaver-showcase__label">{topic}</p>
+                <div>
+                  <h3>{title}</h3>
+                  <p>{body}</p>
+                  <SourceLink href={source[1]}>{source[0]}</SourceLink>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <section className="guildweaver-showcase" aria-labelledby="guildweaver-source-title">
+          <div className="guildweaver-section__heading">
+            <h2 id="guildweaver-source-title">Read the source</h2>
+          </div>
+          <div className="guildweaver-showcase__repositories">
+            <SourceLink href={addon}>Lua addon</SourceLink>
+            <SourceLink href={bridge}>Node.js bridge and CLI</SourceLink>
+            <SourceLink href={website}>Website and Express API</SourceLink>
+          </div>
+        </section>
+      </details>
     </>
   )
 }

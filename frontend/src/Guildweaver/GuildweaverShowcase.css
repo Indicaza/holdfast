@@ -346,3 +346,107 @@
     font-size: var(--font-size-md);
   }
 }
+
+/* The TL;DR sections: three short cards and a privacy list, in the same
+   smoked-glass treatment as the dashboard's cards. */
+.guildweaver-glance {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.guildweaver-glance li {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  padding: var(--space-5) var(--space-6);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: var(--radius-lg, 14px);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.01)), rgba(10, 14, 22, 0.72);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 10px 24px rgba(0, 0, 0, 0.35);
+}
+
+.guildweaver-glance strong {
+  color: var(--color-text-strong);
+  font-family: var(--font-display);
+  font-size: var(--font-size-fib-21);
+}
+
+.guildweaver-glance p,
+.guildweaver-privacy li {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  line-height: 1.6;
+}
+
+.guildweaver-privacy {
+  display: grid;
+  gap: var(--space-3);
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 0;
+  list-style: none;
+}
+
+.guildweaver-privacy li {
+  position: relative;
+  padding-left: var(--space-6);
+  font-size: var(--font-size-base, 1rem);
+}
+
+.guildweaver-privacy li::before {
+  content: '';
+  position: absolute;
+  top: 0.55em;
+  left: 0.25rem;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--color-accent-bright);
+  box-shadow: 0 0 0 3px rgba(196, 166, 103, 0.15);
+}
+
+/* Engineering detail, folded away by default. */
+.guildweaver-deep-dive {
+  display: grid;
+  gap: clamp(var(--space-8), 5vw, var(--space-12));
+}
+
+.guildweaver-deep-dive > summary {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  padding: var(--space-4) var(--space-6);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: var(--radius-lg, 14px);
+  background: rgba(10, 14, 22, 0.6);
+  cursor: pointer;
+  list-style: none;
+  text-align: center;
+}
+
+.guildweaver-deep-dive > summary::-webkit-details-marker { display: none; }
+
+.guildweaver-deep-dive > summary strong {
+  color: var(--color-text-strong);
+  font-family: var(--font-display);
+  font-size: var(--font-size-fib-21);
+}
+
+.guildweaver-deep-dive > summary strong::after {
+  content: ' ▾';
+  color: var(--color-accent-bright);
+  font-size: 0.75em;
+}
+
+.guildweaver-deep-dive[open] > summary strong::after { content: ' ▴'; }
+
+.guildweaver-deep-dive > summary span {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}

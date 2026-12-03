@@ -4,7 +4,7 @@ import { useLiveResource } from '../Live/useLiveResource.js'
 import Modal from '../Modal/Modal.jsx'
 import PageShell from '../PageShell/PageShell.jsx'
 import GuildweaverDownload from './GuildweaverDownload.jsx'
-import GuildweaverShowcase from './GuildweaverShowcase.jsx'
+import GuildweaverShowcase, { GuildweaverGlance, GuildweaverPrivacy } from './GuildweaverShowcase.jsx'
 import './Guildweaver.css'
 
 const fallbackRelease = {
@@ -28,16 +28,16 @@ export default function Guildweaver({ hash = '' }) {
   return (
     <PageShell
       embedded
-      intro="Guildweaver turns WoW Forever gameplay into public atlases, item and auction data, plus a private dashboard for your characters. The open-source pipeline starts with a Lua addon, crosses a local Node.js bridge and ends in SQLite-backed APIs for players and market research."
+      intro="Guildweaver syncs your WoW Forever characters to a private dashboard and powers the shared Dungeon Journal, World Atlas, Item Catalog and Auction House. Free, open source, no guild required."
       centered
       className="guildweaver-page"
     >
       <div className="guildweaver-showcase__actions">
         <a className="guildweaver-download__primary" href="#install">Get Guildweaver</a>
-        <a className="guildweaver-download__secondary" href="#architecture">Explore the architecture</a>
+        <a className="guildweaver-download__secondary" href="#architecture">How it works</a>
       </div>
 
-      <GuildweaverShowcase />
+      <GuildweaverGlance />
 
       <section className="guildweaver-download-panel" id="install">
         <p className="guildweaver-release-status"><span aria-hidden="true" />{release.channelLabel} release · Windows · macOS · Linux</p>
@@ -66,25 +66,29 @@ export default function Guildweaver({ hash = '' }) {
             <span className="guildweaver-step-number">1</span>
             <div>
               <strong>Download for your platform</strong>
-              <span>Open the Windows or macOS installer. On Linux, choose the package for your CPU and follow the <a href="https://github.com/Indicaza/guildweaver-bridge/blob/main/README.md#linux">manual setup instructions</a>.</span>
+              <span>Windows or macOS installer. Linux: pick your CPU's package and follow the <a href="https://github.com/Indicaza/guildweaver-bridge/blob/main/README.md#linux">setup notes</a>.</span>
             </div>
           </li>
           <li>
             <span className="guildweaver-step-number">2</span>
             <div>
               <strong>Approve this computer</strong>
-              <span>Sign in with Discord to connect this device. No guild registration or membership required.</span>
+              <span>Sign in with Discord once to connect this computer.</span>
             </div>
           </li>
           <li>
             <span className="guildweaver-step-number">3</span>
             <div>
               <strong>Play</strong>
-              <span>Play, then reload or log out of WoW to save your data for upload. View it in the dashboard.</span>
+              <span><kbd>/reload</kbd> or log out to save; it shows up in your dashboard.</span>
             </div>
           </li>
         </ol>
       </section>
+
+      <GuildweaverPrivacy />
+
+      <GuildweaverShowcase />
 
       <nav className="guildweaver-footer-links" aria-label="Guildweaver resources">
         <a href={release.releasePage} target="_blank" rel="noreferrer">Current release ↗</a>
