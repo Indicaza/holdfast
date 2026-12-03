@@ -421,12 +421,6 @@ function Ranks() {
         <section className="ranks-page__section ranks-page__section--ranks">
           <header className="ranks-page__major-heading">
             <h2>Ranks</h2>
-            {canManageAuthority ? (
-              <p className="ranks-page__authority-hint">
-                Authority controls enabled. Select an editable rank to change
-                its baseline permissions.
-              </p>
-            ) : null}
           </header>
 
           <div className="ranks-page__rank-ladder">
@@ -468,11 +462,7 @@ function Ranks() {
                           <div className="ranks-page__rank-copy">
                             <div className="ranks-page__card-kicker">
                               <span className="ranks-page__rank-group">{rank.group}</span>
-                              {editable ? (
-                                <span className="ranks-page__edit-affordance">
-                                  Edit authority
-                                </span>
-                              ) : protectedScope ? (
+                              {protectedScope ? (
                                 <span className="ranks-page__protected">Protected</span>
                               ) : null}
                             </div>
@@ -499,11 +489,6 @@ function Ranks() {
           <header className="ranks-page__major-heading ranks-page__major-heading--with-action">
             <div>
               <h2>Billets</h2>
-              {canManageAuthority || canManageBilletDefinitions ? (
-                <p className="ranks-page__authority-hint">
-                  Select a manageable billet to edit its job, authority, or lifecycle.
-                </p>
-              ) : null}
             </div>
 
             {canCreateBillets ? (
@@ -559,16 +544,11 @@ function Ranks() {
                   )}
                 >
                   <div className="ranks-page__billet-face holdfast-card-face">
-                    <div className="ranks-page__card-kicker">
-                      <span className="ranks-page__rank-group">Billet</span>
-                      {editable ? (
-                        <span className="ranks-page__edit-affordance">
-                          Manage billet
-                        </span>
-                      ) : protectedScope ? (
+                    {protectedScope ? (
+                      <div className="ranks-page__card-kicker">
                         <span className="ranks-page__protected">Protected</span>
-                      ) : null}
-                    </div>
+                      </div>
+                    ) : null}
                     <h3>{billet.name}</h3>
                     <p>{billet.description}</p>
                     {canManageAuthority && scope ? (
