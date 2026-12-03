@@ -1,7 +1,8 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { DASHBOARD_GROUPS } from './playerModel.js'
 import Tip from './Tooltip.jsx'
+import { TopTabsSlot } from './topTabsSlot.js'
 import { Icon } from './ui.jsx'
 
 function Brand({ onNavigate }) {
@@ -97,6 +98,7 @@ export default function PlayerShell({
   children,
 }) {
   const menuButtonRef = useRef(null)
+  const [tabsSlot, setTabsSlot] = useState(null)
   const closeButtonRef = useRef(null)
   const wasOpen = useRef(false)
 
@@ -194,12 +196,15 @@ export default function PlayerShell({
             </button>
           </Tip>
           <h1 className="gw-top__title">{title}</h1>
+          <div className="gw-top__tabs" ref={setTabsSlot} />
           <div className="gw-top__actions">
             {search}
             {account}
           </div>
         </header>
-        <main className={`gw-content${fill ? ' gw-content--fill' : ''}`} id="main-content">{children}</main>
+        <TopTabsSlot.Provider value={tabsSlot}>
+          <main className={`gw-content${fill ? ' gw-content--fill' : ''}`} id="main-content">{children}</main>
+        </TopTabsSlot.Provider>
       </div>
     </div>
   )

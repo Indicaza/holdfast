@@ -20,7 +20,7 @@ function storedView() {
   try { return globalThis.localStorage?.getItem(VIEW_KEY) === 'list' ? 'list' : 'grid' } catch { return 'grid' }
 }
 
-// Searches a moment after typing stops, or at once with Enter or the button.
+// Searches a moment after typing stops, or at once with Enter.
 // The text follows the address (Back, Clear filters) without losing what is
 // being typed while a search of its own is on its way.
 export function CatalogSearch({ q, disabled, onSearch }) {
@@ -51,21 +51,20 @@ export function CatalogSearch({ q, disabled, onSearch }) {
 
   return (
     <form className="catalog-search" role="search" onSubmit={(event) => { event.preventDefault(); if (!disabled) search() }}>
-      <label htmlFor="catalog-search">Search items</label>
-      <div>
-        <span className="catalog-search__field gw-recessed">
-          <Icon name="search" size={16} />
-          <input id="catalog-search" type="search" placeholder="Item name or ID" maxLength={100} autoComplete="off"
-            value={text} onChange={(event) => setText(event.target.value)} />
-        </span>
-        <button type="submit" className="gw-btn gw-tactile" disabled={disabled}>Search</button>
-      </div>
+      <label htmlFor="catalog-search" className="catalog-sr">Search items</label>
+      <span className="catalog-search__field gw-recessed">
+        <Icon name="search" size={16} />
+        <input id="catalog-search" type="search" placeholder="Search items by name or ID" maxLength={100} autoComplete="off"
+          disabled={disabled} value={text} onChange={(event) => setText(event.target.value)} />
+      </span>
     </form>
   )
 }
 
+// A toolbar control: its label is for assistive tech; the first option
+// ("Any quality") or placeholder says what it is.
 export function Field({ id, label, children }) {
-  return <div className="catalog-field"><label htmlFor={id}>{label}</label>{children}</div>
+  return <div className="catalog-field"><label htmlFor={id} className="catalog-sr">{label}</label>{children}</div>
 }
 
 // A level is applied on Enter or when the field is left, not on each digit.
@@ -76,20 +75,17 @@ function LevelInput({ id, label, value, max, onCommit }) {
   }
   return (
     <input key={value} id={id} className="gw-recessed" type="number" inputMode="numeric" min="0" max={max} step="1" aria-label={label}
-      placeholder={label.startsWith('Min') ? 'Min' : 'Max'} defaultValue={value} onBlur={commit}
+      placeholder={label.startsWith('Min') ? 'Min lvl' : 'Max lvl'} defaultValue={value} onBlur={commit}
       onKeyDown={(event) => { if (event.key === 'Enter') commit(event) }} />
   )
 }
 
-// A filter shows only when this game version has data for it, or when the
-// address already uses it.
-function Filters({ state: current, scope, facets }) {
-  const [open, setOpen] = useState(false)
-  // A choice shows at once, and the next one builds on it, while the address
-  // catches up.
+// A choice shows at once, and the next one builds on it, while the address
+// catches up. Any new address settles it, so Back never brings an old
+// choice back.
+function useCatalogApply(current, scope) {
   const address = catalogLink(null, scope, current)
   const [chosen, setChosen] = useState({ address, change: {} })
-  // Any new address settles it, so Back never brings an old choice back.
   if (chosen.address !== address) setChosen({ address, change: {} })
   const pending = chosen.address === address ? chosen.change : {}
   const state = { ...current, ...pending }
@@ -97,6 +93,14 @@ function Filters({ state: current, scope, facets }) {
     setChosen({ address, change: { ...pending, ...change } })
     navigate(catalogLink(null, scope, { ...state, ...change, after: '' }), { preserveScroll: true })
   }
+  return [state, apply]
+}
+
+// The toolbar's filters. A filter shows only when this game version has
+// data for it, or when the address already uses it.
+export function CatalogFilters({ state: current, scope, facets }) {
+  const [open, setOpen] = useState(false)
+  const [state, apply] = useCatalogApply(current, scope)
   const select = (key, id, label, children) => (
     <Field id={id} label={label}>
       <select id={id} className="gw-recessed" value={state[key]} onChange={(event) => apply({ [key]: event.target.value })}>{children}</select>
@@ -106,11 +110,11 @@ function Filters({ state: current, scope, facets }) {
   const slots = facets?.slots || []
   const professions = facets?.professions || []
   const maxLevel = facets?.levels?.max
-  const active = ['quality', 'slot', 'minLevel', 'maxLevel', 'profession', 'incomplete'].filter((key) => state[key]).length
+  const active = ['quality', 'slot', 'minLevel', 'maxLevel', 'profession'].filter((key) => state[key]).length
   return (
     <div className="catalog-filter-area">
-      <button type="button" className="catalog-disclosure gw-glass" aria-expanded={open} aria-controls="catalog-filters" onClick={() => setOpen((value) => !value)}>
-        <span>Filters and sorting{active ? ` (${active})` : ''}</span><Icon name="chevron" size={16} />
+      <button type="button" className="catalog-disclosure gw-btn gw-tactile" aria-expanded={open} aria-controls="catalog-filters" onClick={() => setOpen((value) => !value)}>
+        <span>Filters{active ? ` (${active})` : ''}</span><Icon name="chevron" size={14} />
       </button>
       <div id="catalog-filters" className={`catalog-filters${open ? ' is-open' : ''}`}>
         {select('quality', 'catalog-quality', 'Quality', <>
@@ -124,7 +128,7 @@ function Filters({ state: current, scope, facets }) {
         </>) : null}
         {maxLevel || state.minLevel || state.maxLevel ? (
           <fieldset className="catalog-field catalog-levels">
-            <legend>Required level</legend>
+            <legend className="catalog-sr">Required level</legend>
             <div>
               <LevelInput id="catalog-min-level" label="Minimum required level" max={1000} value={state.minLevel} onCommit={(minLevel) => apply({ minLevel })} />
               <span aria-hidden="true">–</span>
@@ -136,18 +140,33 @@ function Filters({ state: current, scope, facets }) {
           <option value="">Any profession</option>
           {professions.map((profession) => <option key={profession.id} value={profession.id}>{profession.name}</option>)}
         </>) : null}
-        {select('sort', 'catalog-sort', 'Sort by', <>
-          <option value="">Name</option>
-          <option value="quality">Rarity</option>
-          <option value="id">Item ID</option>
-        </>)}
-        {facets?.incomplete || state.incomplete ? (
-          <label className="catalog-incomplete">
-            <input type="checkbox" className="gw-checkbox" checked={Boolean(state.incomplete)}
-              onChange={(event) => apply({ incomplete: event.target.checked ? '1' : '' })} />
-            <span>Show incomplete records{facets?.incomplete ? ` (${facets.incomplete.toLocaleString()})` : ''}</span>
-          </label>
-        ) : null}
+      </div>
+    </div>
+  )
+}
+
+// How the results show, beside their count: incomplete records, order, and
+// grid or list.
+function ResultOptions({ state: current, scope, facets, view, onView }) {
+  const [state, apply] = useCatalogApply(current, scope)
+  return (
+    <div className="catalog-options">
+      {facets?.incomplete || state.incomplete ? (
+        <label className={`catalog-incomplete${state.incomplete ? ' is-on' : ''}`} title="Show incomplete records: items seen without a full definition">
+          <input type="checkbox" className="gw-checkbox" checked={Boolean(state.incomplete)}
+            onChange={(event) => apply({ incomplete: event.target.checked ? '1' : '' })} />
+          <span>Incomplete{facets?.incomplete ? ` (${facets.incomplete.toLocaleString()})` : ''}</span>
+        </label>
+      ) : null}
+      <label htmlFor="catalog-sort" className="catalog-sr">Sort by</label>
+      <select id="catalog-sort" className="gw-recessed catalog-sort" value={state.sort} onChange={(event) => apply({ sort: event.target.value })}>
+        <option value="">Sort: Name</option>
+        <option value="quality">Sort: Rarity</option>
+        <option value="id">Sort: Item ID</option>
+      </select>
+      <div className="catalog-views gw-seg" role="group" aria-label="View">
+        <button type="button" className="gw-tactile" aria-pressed={view === 'grid'} onClick={() => onView('grid')}>Grid</button>
+        <button type="button" className="gw-tactile" aria-pressed={view === 'list'} onClick={() => onView('list')}>List</button>
       </div>
     </div>
   )
@@ -246,7 +265,7 @@ function Result({ item, href }) {
   )
 }
 
-export default function CatalogBrowse({ state, scope, facets, data, loading }) {
+export default function CatalogBrowse({ state, scope, facets, data, loading, toolbar = null }) {
   const [view, setView] = useState(storedView)
   const pointer = useCardPointer('.catalog-result')
   const choose = (next) => {
@@ -259,15 +278,12 @@ export default function CatalogBrowse({ state, scope, facets, data, loading }) {
     <div className="catalog-browse">
       <Categories state={state} scope={scope} facets={facets} />
       <div className="catalog-results-area">
-        <Filters state={state} scope={scope} facets={facets} />
+        {toolbar}
         <div className="catalog-heading">
-          <h2>{categoryTitle(state.category, facets)}</h2>
+          <h2 title="Browse items, and see where they were found and what they craft.">{categoryTitle(state.category, facets)}</h2>
           <p role="status">{loading ? 'Loading items…' : data?.total == null ? '' : `${data.total.toLocaleString()} item${data.total === 1 ? '' : 's'}`}</p>
           {filtered ? <a className="gw-link" href={cleared}>Clear filters</a> : null}
-          <div className="catalog-views" role="group" aria-label="View">
-            <button type="button" className="gw-tactile" aria-pressed={view === 'grid'} onClick={() => choose('grid')}>Grid</button>
-            <button type="button" className="gw-tactile" aria-pressed={view === 'list'} onClick={() => choose('list')}>List</button>
-          </div>
+          <ResultOptions state={state} scope={scope} facets={facets} view={view} onView={choose} />
         </div>
         {data?.items.length ? (
           <ul className={`catalog-results catalog-results--${view}`} aria-busy={loading} {...(view === 'grid' ? pointer : {})}>

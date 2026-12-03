@@ -18,7 +18,7 @@ test('signed out, the workspace opens on the Dungeon Journal, requests no privat
   })
   await page.goto('/dashboard')
   await expect(page).toHaveURL(/\/dashboard\/dungeons$/)
-  await expect(page.getByText(/\d+ of \d+ dungeons/)).toBeVisible()
+  await expect(page.getByRole('heading', { name: /^Dungeons \d+$/ })).toBeVisible()
   await page.goto('/dashboard/dungeons?view=explore&open=36')
   await expect(page.getByRole('navigation', { name: /sections$/ })).toBeVisible()
   await expect(page.getByText('Edwin VanCleef').first()).toBeVisible()
@@ -271,7 +271,7 @@ test('signed in, every page is in one app frame; signing out leaves nothing behi
   await menu.getByRole('menuitem', { name: 'Sign out' }).click()
   // Signing out keeps the public atlas open.
   await expect(page).toHaveURL(/\/dashboard\/dungeons(\?|$)/)
-  await expect(page.getByText(/\d+ of \d+ dungeons/)).toBeVisible()
+  await expect(page.getByRole('heading', { name: /^Dungeons \d+$/ })).toBeVisible()
   await expect(page.locator('.gw-top').getByRole('button', { name: 'Sign in', exact: true })).toBeVisible()
   await expect(account(page)).toHaveCount(0)
   await expect(page.locator('.gw-device')).toHaveCount(0)

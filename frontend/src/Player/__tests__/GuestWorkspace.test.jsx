@@ -81,7 +81,7 @@ function servePublicAtlas() {
 test('a guest browses dungeons, a dungeon and its quests through public data only', async () => {
   servePublicAtlas()
   open('/dashboard/dungeons?character=someone&server=us:x', 'dungeons')
-  expect(await screen.findByText(new RegExp(`of ${FIXTURE_DUNGEON_LIST.length} dungeon`))).toBeTruthy()
+  expect(await screen.findByRole('heading', { name: /^Dungeons \d+$/ })).toBeTruthy()
   cleanup()
 
   const id = Object.keys(FIXTURE_DETAILS)[0]

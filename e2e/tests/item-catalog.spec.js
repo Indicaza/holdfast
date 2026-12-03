@@ -34,7 +34,7 @@ test('public search → dungeon source → crafting use → ingredient, with rel
   await page.goto('/items')
   await expect(page.getByRole('heading', { name: 'Item Catalog', exact: true })).toBeVisible()
   await page.getByLabel('Search items').fill('Linen Cloth')
-  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  await page.getByLabel('Search items').press('Enter')
   await expect(page).toHaveURL(/q=Linen\+Cloth/)
   await expect(page.locator('.catalog-result')).toHaveCount(1)
   await page.locator('.catalog-result').click()
@@ -86,7 +86,7 @@ test('empty catalog gives public visitors a clear starting point', async ({ page
   await page.route('**/api/game-data/v1/scopes', (route) => route.fulfill({ json: { scopes: [] } }))
   await page.goto('/items')
   await expect(page.getByText(/No game facts have synced yet/)).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Search', exact: true })).toBeDisabled()
+  await expect(page.getByLabel('Search items')).toBeDisabled()
 })
 
 test('guest quality filter survives paging and detail navigation without private API calls', async ({ page }) => {
@@ -164,7 +164,7 @@ test('categories, filters and incomplete records narrow the catalog', async ({ p
   await expect(page).toHaveURL(/category=trade-goods$/)
   await expect(page.getByLabel('Slot', { exact: true })).toHaveCount(0)
 
-  await page.getByRole('checkbox', { name: /Show incomplete records/ }).check()
+  await page.getByRole('checkbox', { name: /Incomplete/ }).check()
   await expect(page).toHaveURL(/incomplete=1/)
   await expect.poll(() => requests.at(-1).records).toBe(undefined)
   await page.getByRole('link', { name: 'Clear filters' }).click()
