@@ -141,15 +141,19 @@ test("a group roll is an offer in the dungeon: its own evidence, counted once, p
   assert.equal(unknown.items[0].confidence, "reported");
   assert.equal(evidenceOf(unknown.items[0], "group_roll").evidenceCount, 1, "a resent roll is one roll");
 
-  // The looter's own client saw that item on exactly one corpse: pinned.
+  // The looter's own client saw that item on exactly one corpse. That is not
+  // the loot window's source pairs: the roll stays the dungeon's, never the creature's.
   await lootRoll(request, ash.token, { rollKey: "character-rook:1791761900:4", itemId: 5193, source: { npcId: 639, name: "Edwin VanCleef", basis: "loot_window_single_source" } });
-  // The corpse's loot window is separate evidence for the same item, not a second count of the roll.
+  // The corpse's loot window is separate evidence for the same item, under the boss.
   await corpseLoot(request, ash.token, { ...VANCLEEF, serial: 9, items: [ITEMS.cape] });
   catalog = await dungeon(request, bram.cookie);
   const cape = itemOf(catalog, "Edwin VanCleef", 5193);
-  assert.equal(evidenceOf(cape, "group_roll").evidenceCount, 1);
+  assert.equal(evidenceOf(cape, "group_roll"), undefined);
   assert.equal(evidenceOf(cape, "loot_window").evidenceCount, 1);
   assert.equal(cape.confidence, "confirmed");
+  const rolled = catalog.sources.find((source) => source.kind === "unknown").items.find((item) => item.itemId === 5193);
+  assert.equal(evidenceOf(rolled, "group_roll").evidenceCount, 1);
+  assert.equal(rolled.confidence, "reported");
   assert.ok(!JSON.stringify(catalog).includes(ASH.id), "the catalog names no account");
 
   // A roll out in the world is kept as the player's evidence, not as dungeon loot.

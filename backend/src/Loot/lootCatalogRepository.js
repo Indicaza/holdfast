@@ -22,6 +22,7 @@ import { richerLines, tooltipRichness } from "../Items/tooltipRows.js";
 import { inventoryTypeIndex } from "../Market/marketCategories.js";
 import { referenceItemFacts, referenceSourcesOf } from "../Atlas/referenceLoot.js";
 import { outputsByAttribution } from "./lootAttribution.js";
+import { observedDungeon } from "./dungeonIdentity.js";
 import { bestConfidence, compareBuilds, CONFIDENCE_ORDER, dungeonInstance, isObject, listOf, normalizedName, pinnedRollSource, slotLabel, sourceConfidence,
   wishlistItemKey } from "./lootModel.js";
 
@@ -135,14 +136,46 @@ function firstSighting(db, parts, at) {
   return db.prepare("INSERT OR IGNORE INTO dungeon_loot_sightings (sighting_key, first_seen_at) VALUES (?, ?)").run(hash(parts), at).changes > 0;
 }
 
+// One drop, seen by one player's client both in a loot window (or a loot
+// message) and in the group roll that followed, is one observation, not
+// two. Both carry the client's dungeon run (context.dungeonRun.runId), so a
+// run's sightings and rolls of one item are paired one to one: evidence
+// whose partner of the other kind is already there pairs with it and adds
+// no count. Each piece of evidence registers once (`evidenceId`), however
+// often it is re-sent or revised. Without a run id nothing is paired. Two
+// players' clients have different runs: their rolls are matched as one roll
+// (sameRollSeenByAnother), their identical windows as one window (seenNearby).
+const RUN_ID = /^[\w:.-]{1,160}$/;
+
+function runIdOf(payload) {
+  const runId = payload?.context?.dungeonRun?.runId;
+  return typeof runId === "string" && RUN_ID.test(runId) ? runId : null;
+}
+
+function pairedInRun(db, { memberId, runId, itemId, kind, evidenceId, at }) {
+  if (!runId || !memberId || !itemId) return false;
+  const base = ["run_drop", String(memberId), runId, itemId];
+  if (!firstSighting(db, [...base, kind, "evidence", String(evidenceId)], at)) return false;
+  const known = db.prepare("SELECT 1 FROM dungeon_loot_sightings WHERE sighting_key = ?");
+  const count = (which) => {
+    let n = 0;
+    while (known.get(hash([...base, which, n]))) n += 1;
+    return n;
+  };
+  const mine = count(kind);
+  const theirs = count(kind === "roll" ? "sighting" : "roll");
+  firstSighting(db, [...base, kind, mine], at);
+  return mine < theirs;
+}
+
 // A corpse's loot window inside a dungeon. `itemIds` are the confirmed items
 // to count (live ingestion passes the ones the observation had not reported
 // before); each becomes one sighting from that creature. Items the window
 // did not tie to the corpse (Loot/lootAttribution.js) are sightings in the
 // dungeon with no source: never the creature's, never a boss's.
-export function projectLootWindowInDatabase(db, { envelope, itemIds = [], includeUnconfirmed = true }) {
+export function projectLootWindowInDatabase(db, { envelope, itemIds = [], includeUnconfirmed = true, memberId = null }) {
   const payload = envelope?.payload;
-  const instance = dungeonInstance(payload?.context?.instance);
+  const instance = observedDungeon(payload?.context?.instance)?.instance;
   const npcId = gameInteger(payload?.source?.npcId, 1);
   const unconfirmed = includeUnconfirmed ? outputsByAttribution(payload).unconfirmed : [];
   if (!instance || !npcId || (!itemIds.length && !unconfirmed.length)) return { status: "skipped", counted: 0 };
@@ -154,6 +187,12 @@ export function projectLootWindowInDatabase(db, { envelope, itemIds = [], includ
   // Quest drops depend on who is on the quest; they are not gear.
   const quest = new Set((listOf(payload.outputs) || []).filter((output) => output?.isQuestItem === true).map((output) => gameInteger(output.itemId, 1)));
   const scope = { instanceId: instance.instanceId, difficultyId: instance.difficultyId, provenance: "loot_window", at, build };
+  // The player's run learns what this window showed, for a roll that follows
+  // (pairedInRun). A creature's confirmed drop still counts as the
+  // creature's: only the dungeon-level duplicate is left out.
+  const runId = runIdOf(payload);
+  const confirmed = new Set(outputsByAttribution(payload).confirmed.map((output) => gameInteger(output?.itemId, 1)).filter(Boolean));
+  for (const itemId of confirmed) if (!quest.has(itemId)) pairedInRun(db, { memberId, runId, itemId, kind: "sighting", evidenceId: payload.source.guid, at });
   let counted = 0;
   for (const itemId of itemIds) {
     if (quest.has(itemId) || !firstSighting(db, [...corpse, itemId, "creature"], at)) continue;
@@ -163,6 +202,7 @@ export function projectLootWindowInDatabase(db, { envelope, itemIds = [], includ
   for (const output of unconfirmed) {
     const itemId = gameInteger(output?.itemId, 1);
     if (!itemId || quest.has(itemId) || !firstSighting(db, [...corpse, itemId, "instance"], at)) continue;
+    if (pairedInRun(db, { memberId, runId, itemId, kind: "sighting", evidenceId: payload.source.guid, at })) continue;
     touchEntry(db, batch, { ...scope, sourceKind: "instance", sourceId: 0, sourceName: "", itemId });
     counted += 1;
   }
@@ -172,8 +212,8 @@ export function projectLootWindowInDatabase(db, { envelope, itemIds = [], includ
 // Live ingestion of a mob_loot event: the items the observation had not
 // reported before (GameData/publicGameDataProjection.js), counted once per
 // corpse whoever reported them.
-export function recordLootWindowInDatabase(db, { envelope, newItemIds = [] }) {
-  return projectLootWindowInDatabase(db, { envelope, itemIds: newItemIds });
+export function recordLootWindowInDatabase(db, { envelope, newItemIds = [], memberId = null }) {
+  return projectLootWindowInDatabase(db, { envelope, itemIds: newItemIds, memberId });
 }
 
 // Two guildmates looking at the same corpse, or reading the same loot
@@ -195,11 +235,14 @@ function seenNearby(db, parts, seconds, at) {
 // dungeon_loot: items seen in a dungeon with no readable source (Forever's
 // hidden creature GUIDs, or a loot message). Each item is one sighting in
 // the dungeon under no source: never a creature's or a boss's, never in a
-// drop rate. A resend of the same observation counts nothing; so does the
-// same window or message reported by another guildmate.
+// drop rate. A resend of the same observation counts nothing, and a newer
+// revision of it only the items it did not hold before; the same window or
+// message reported by another guildmate counts nothing; an item the
+// player's client also saw rolled for in the same run is that roll's drop
+// (pairedInRun).
 export function recordDungeonLootInDatabase(db, { envelope, memberId, rawCharacterId }) {
   const payload = envelope?.payload;
-  const instance = dungeonInstance(payload?.context?.instance);
+  const instance = observedDungeon(payload?.context?.instance)?.instance;
   if (!instance) return { status: "skipped", counted: 0 };
   const build = gameBuildKey(envelope.gameBuild);
   const observedSeconds = gameInteger(payload.capture?.observedAt, 1) ?? gameInteger(envelope.capturedAt, 1) ?? 0;
@@ -209,14 +252,25 @@ export function recordDungeonLootInDatabase(db, { envelope, memberId, rawCharact
   for (const output of outputs) learnPublicItemInDatabase(db, output, context, { capturedAt: at });
   if (!outputs.length) return { status: "skipped", counted: 0 };
   const observer = ["dungeon_loot", String(memberId), String(rawCharacterId || envelope.characterId || ""), payload.observationId];
-  if (!firstSighting(db, observer, at)) return { status: "duplicate", counted: 0 };
-  const place = [payload.evidence, build, String(envelope.region || ""), String(envelope.realm || ""), instance.instanceId, instance.difficultyId];
-  const contents = outputs.map((output) => `${gameInteger(output.itemId, 1)}x${gameInteger(output.quantity ?? 1, 1) ?? 1}`).sort();
-  if (seenNearby(db, [...place, contents.join(",")], observedSeconds, at)) return { status: "seen_by_another", counted: 0 };
+  const firstTime = firstSighting(db, observer, at);
+  const itemIds = [...new Set(outputs.map((output) => gameInteger(output.itemId, 1)))];
+  const itemKey = (itemId) => hash([...observer, "item", itemId]);
+  const seenItem = db.prepare("SELECT 1 FROM dungeon_loot_sightings WHERE sighting_key = ?");
+  // An observation counted before items were kept one by one: all of it was.
+  const legacy = !firstTime && itemIds.every((itemId) => !seenItem.get(itemKey(itemId)));
+  const fresh = itemIds.filter((itemId) => firstSighting(db, [...observer, "item", itemId], at));
+  if (legacy || !fresh.length) return { status: "duplicate", counted: 0 };
+  const runId = runIdOf(payload);
+  const paired = new Set(fresh.filter((itemId) => pairedInRun(db, { memberId, runId, itemId, kind: "sighting", evidenceId: payload.observationId, at })));
+  if (firstTime) {
+    const place = [payload.evidence, build, String(envelope.region || ""), String(envelope.realm || ""), instance.instanceId, instance.difficultyId];
+    const contents = outputs.map((output) => `${gameInteger(output.itemId, 1)}x${gameInteger(output.quantity ?? 1, 1) ?? 1}`).sort();
+    if (seenNearby(db, [...place, contents.join(",")], observedSeconds, at)) return { status: "seen_by_another", counted: 0 };
+  }
   const batch = changeBatch(db, at);
   noteInstance(db, instance, at);
   let counted = 0;
-  for (const itemId of new Set(outputs.map((output) => gameInteger(output.itemId, 1)))) {
+  for (const itemId of fresh.filter((id) => !paired.has(id))) {
     touchEntry(db, batch, { instanceId: instance.instanceId, difficultyId: instance.difficultyId, sourceKind: "instance", sourceId: 0, sourceName: "",
       itemId, provenance: "loot_window", at, build });
     counted += 1;
@@ -229,24 +283,30 @@ export function recordDungeonLootInDatabase(db, { envelope, memberId, rawCharact
 // together are rare, and merging them only undercounts.
 const ROLL_MATCH_SECONDS = 120;
 
-function sameRollSeenByAnother(db, { rowId, memberId, rawCharacterId, itemId, instance, build, pinned, startedAt }) {
+// The source a client may name for its roll (source_npc_id) is not part of
+// the match: the looter's client can name one while the others cannot.
+function sameRollSeenByAnother(db, { rowId, memberId, rawCharacterId, itemId, instance, build, startedAt }) {
   return Boolean(db.prepare(`SELECT 1 FROM loot_roll_events WHERE id <> ? AND item_id = ? AND instance_id = ? AND COALESCE(difficulty_id, -1) = ?
-    AND game_build = ? AND source_npc_id IS ? AND ABS(started_at - ?) <= ? AND NOT (member_id = ? AND raw_character_id = ?) LIMIT 1`)
-    .get(rowId, itemId, instance.instanceId, instance.difficultyId ?? -1, build, pinned, startedAt, ROLL_MATCH_SECONDS, String(memberId), rawCharacterId));
+    AND game_build = ? AND ABS(started_at - ?) <= ? AND NOT (member_id = ? AND raw_character_id = ?) LIMIT 1`)
+    .get(rowId, itemId, instance.instanceId, instance.difficultyId ?? -1, build, startedAt, ROLL_MATCH_SECONDS, String(memberId), rawCharacterId));
 }
 
 // A Need/Greed roll one player saw. Private (it names the account); the
-// catalog only learns "this item was rolled for in this dungeon". A resend
-// of the same roll updates its outcome and is never a second sighting.
+// catalog only learns "this item was rolled for in this dungeon", under the
+// dungeon itself, never a creature: a roll is not tied to a corpse by the
+// loot window's source pairs, so even a single-corpse pin
+// (loot_window_single_source) stays the player's own record (source_npc_id).
+// Every outcome counts (offered, won, not_won: someone else's win is still
+// an offer seen). A resend of the same roll updates its outcome and is never
+// a second sighting.
 export function recordLootRollInDatabase(db, { envelope, memberId, rawCharacterId }) {
   const payload = envelope.payload;
   const itemId = gameInteger(payload.item.itemId, 1);
   const itemKey = wishlistItemKey(itemId, payload.item.itemKey);
   const rollKey = hash(["roll", String(memberId), String(envelope.installationId || ""), payload.rollKey]);
   const now = Math.floor(Date.now() / 1000);
-  const instance = dungeonInstance(payload.context?.instance);
-  const pinnedSource = pinnedRollSource(payload);
-  const pinned = pinnedSource?.npcId ?? null;
+  const instance = observedDungeon(payload.context?.instance)?.instance;
+  const pinned = pinnedRollSource(payload)?.npcId ?? null;
   const acquiredBasis = payload.outcome === "won" ? String(payload.acquired?.basis || "") : "";
   const existing = db.prepare("SELECT id, outcome FROM loot_roll_events WHERE roll_key = ?").get(rollKey);
   if (existing) {
@@ -268,13 +328,15 @@ export function recordLootRollInDatabase(db, { envelope, memberId, rawCharacterI
     learnPublicItemInDatabase(db, payload.item, gameContext(envelope), { capturedAt: at });
     // The same roll seen by another character in the group is one roll:
     // each client has its own roll key, so it is matched by item, place,
-    // build, source and start time instead (ROLL_MATCH_SECONDS).
+    // build and start time instead (ROLL_MATCH_SECONDS).
     const character = String(rawCharacterId || envelope.characterId || "");
-    if (!sameRollSeenByAnother(db, { rowId: Number(inserted.lastInsertRowid), memberId, rawCharacterId: character, itemId, instance,
-      build: gameBuildKey(envelope.gameBuild), pinned, startedAt: gameInteger(payload.startedAt, 1) })) {
-      touchEntry(db, batch, { instanceId: instance.instanceId, difficultyId: instance.difficultyId, sourceKind: pinned ? "creature" : "instance",
-        sourceId: pinned || 0, sourceName: pinned ? pinnedSource.name : "", itemId, provenance: "group_roll", at,
-        build: gameBuildKey(envelope.gameBuild) });
+    // The roll of a drop this player's client already saw in a window (or a
+    // loot message) of the same run is that sighting, not a second one.
+    const paired = pairedInRun(db, { memberId, runId: runIdOf(payload), itemId, kind: "roll", evidenceId: rollKey, at });
+    if (!paired && !sameRollSeenByAnother(db, { rowId: Number(inserted.lastInsertRowid), memberId, rawCharacterId: character, itemId, instance,
+      build: gameBuildKey(envelope.gameBuild), startedAt: gameInteger(payload.startedAt, 1) })) {
+      touchEntry(db, batch, { instanceId: instance.instanceId, difficultyId: instance.difficultyId, sourceKind: "instance",
+        sourceId: 0, sourceName: "", itemId, provenance: "group_roll", at, build: gameBuildKey(envelope.gameBuild) });
     }
   }
   return { status: "created", rollId: Number(inserted.lastInsertRowid) };
@@ -418,6 +480,13 @@ export function lootItemFactsInDatabase(db, itemIds, { publicOnly = false } = {}
   };
 }
 
+// Whether a catalog row belongs to the dungeon itself rather than to a
+// creature or boss: rows under the instance, and every group roll (a roll is
+// never tied to a corpse). Rolls an older server filed under the creature a
+// client pinned them on are read as the dungeon's too; the rows stay as
+// they are.
+const dungeonLevel = (row) => row.source_kind === "instance" || row.provenance === "group_roll";
+
 function entryFromRow(row) {
   return { provenance: row.provenance, status: row.status, evidenceCount: Number(row.evidence_count), firstSeenAt: row.first_seen_at,
     lastSeenAt: row.last_seen_at, firstBuild: row.first_build || null, lastBuild: row.last_build || null, removedAt: row.removed_at || null,
@@ -471,7 +540,8 @@ export function readLootDungeons() {
     schemaVersion: 1,
     revision: lootCatalogRevisionInDatabase(db),
     dungeons: db.prepare(`SELECT i.*, COUNT(DISTINCT e.item_id) AS item_count,
-        COUNT(DISTINCT CASE WHEN e.source_kind <> 'instance' THEN e.source_kind || ':' || e.source_id END) AS source_count, MAX(e.last_seen_at) AS evidence_at
+        COUNT(DISTINCT CASE WHEN e.source_kind <> 'instance' AND e.provenance <> 'group_roll' THEN e.source_kind || ':' || e.source_id END) AS source_count,
+        MAX(e.last_seen_at) AS evidence_at
       FROM dungeon_loot_instances i LEFT JOIN dungeon_loot_entries e ON e.instance_id = i.instance_id AND e.status = 'active'
       GROUP BY i.instance_id ORDER BY i.name COLLATE NOCASE, i.instance_id`).all()
       .map((row) => ({ ...instanceFromRow(row), itemCount: Number(row.item_count), sourceCount: Number(row.source_count), lastEvidenceAt: row.evidence_at || null })),
@@ -507,10 +577,16 @@ export function readLootDungeonInDatabase(db, instanceId, { wishlisted = new Set
   const groups = new Map();
   for (const row of rows) {
     const name = normalizedName(row.source_name);
-    const boss = row.source_kind !== "instance" && Boolean(name) && bossNames.has(name);
-    const key = row.source_kind === "instance" ? "unknown" : boss ? `boss:${name}` : `${row.source_kind}:${row.source_id}`;
-    const group = groups.get(key) || { key, kind: row.source_kind === "instance" ? "unknown" : boss ? "boss" : "creature", name: null, npcIds: new Set(),
+    const dungeon = dungeonLevel(row);
+    const boss = !dungeon && Boolean(name) && bossNames.has(name);
+    const key = dungeon ? "unknown" : boss ? `boss:${name}` : `${row.source_kind}:${row.source_id}`;
+    const group = groups.get(key) || { key, kind: dungeon ? "unknown" : boss ? "boss" : "creature", name: null, npcIds: new Set(),
       encounterIds: new Set(), items: new Map() };
+    if (dungeon) {
+      group.items.set(row.item_id, [...(group.items.get(row.item_id) || []), entryFromRow(row)]);
+      groups.set(key, group);
+      continue;
+    }
     if (row.source_name && (!group.name || row.source_kind === "encounter")) group.name = row.source_name;
     if (row.source_kind === "creature") group.npcIds.add(Number(row.source_id));
     if (row.source_kind === "encounter") group.encounterIds.add(Number(row.source_id));
@@ -549,10 +625,11 @@ export function lootSourcesForItemsInDatabase(db, itemIds) {
     for (const row of db.prepare(`SELECT e.*, i.name AS instance_name FROM dungeon_loot_entries e JOIN dungeon_loot_instances i ON i.instance_id = e.instance_id
       WHERE e.item_id IN (${chunk.map(() => "?").join(",")})`).all(...chunk)) {
       const name = normalizedName(row.source_name);
-      const key = `${row.item_id}|${row.instance_id}|${row.source_kind === "instance" ? "unknown" : name || `${row.source_kind}:${row.source_id}`}`;
+      const dungeon = dungeonLevel(row);
+      const key = `${row.item_id}|${row.instance_id}|${dungeon ? "unknown" : name || `${row.source_kind}:${row.source_id}`}`;
       const group = grouped.get(key) || { itemId: row.item_id, instanceId: Number(row.instance_id), dungeon: row.instance_name || `Instance ${row.instance_id}`,
-        source: null, sourceKind: row.source_kind, entries: [] };
-      if (row.source_name && (!group.source || row.source_kind === "encounter")) group.source = row.source_name;
+        source: null, sourceKind: dungeon ? "instance" : row.source_kind, entries: [] };
+      if (!dungeon && row.source_name && (!group.source || row.source_kind === "encounter")) group.source = row.source_name;
       if (row.source_kind === "encounter") group.sourceKind = "encounter";
       group.entries.push(entryFromRow(row));
       grouped.set(key, group);

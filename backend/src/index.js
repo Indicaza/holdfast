@@ -1,5 +1,6 @@
 import http from "node:http";
 import { backfillPublicGameData } from "./GameData/backfillPublicGameData.js";
+import { backfillObservedDungeonLootInDatabase } from "./Loot/observedLootRecovery.js";
 import dotenv from "dotenv";
 import { createApp } from "./app.js";
 import { assertProductionEnvironment } from "./Config/environment.js";
@@ -172,6 +173,13 @@ try {
   const publicGameBackfill = await lifecycle.phase("public_game_backfill", () => backfillPublicGameData());
   if (publicGameBackfill.observations || publicGameBackfill.states) {
     console.log("Projected public game facts from stored telemetry", publicGameBackfill);
+  }
+
+  // Dungeon loot that stored telemetry proves but the loot catalog and the
+  // observed drop rates never received, projected once (docs/observed-dungeon-loot.md).
+  const observedLootBackfill = await lifecycle.phase("observed_loot_backfill", () => withGuildDatabase(backfillObservedDungeonLootInDatabase));
+  if (observedLootBackfill.counted || observedLootBackfill.opportunities) {
+    console.log("Projected observed dungeon loot from stored telemetry", observedLootBackfill);
   }
 
   // Auction data from Blizzard's API, one house per minute at most; without
