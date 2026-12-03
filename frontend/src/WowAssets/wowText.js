@@ -30,6 +30,8 @@ const SEQUENCE = new RegExp([
   String.raw`\|K[^|\n]*(?:\|k)?`,
   String.raw`\|H[^|\n]*(?:\|h)?`,
   String.raw`\|4(?<forms>[^;|\n]*:[^;|\n]*);`,
+  // A line break written out as "\n" (text escaped once too often).
+  String.raw`(?<escapedNewline>\\n)`,
   String.raw`\|[htakwW]`,
   String.raw`\|$`,
 ].join('|'), 'g')
@@ -59,12 +61,12 @@ export function wowSegments(value) {
   for (const match of source.matchAll(SEQUENCE)) {
     write(source.slice(position, match.index))
     position = match.index + match[0].length
-    const { hex, named, reset, newline, texture, forms } = match.groups
+    const { hex, named, reset, newline, escapedNewline, texture, forms } = match.groups
     if (match[0] === '||') write('|')
     else if (hex) colors.push(`#${hex.slice(2).toLowerCase()}`)
     else if (named) colors.push(NAMED_COLORS[named])
     else if (reset) colors.pop()
-    else if (newline) write('\n')
+    else if (newline || escapedNewline) write('\n')
     else if (forms !== undefined) write(plural(forms, written))
     else if (texture !== undefined && match[0].endsWith('|t')) {
       const coin = COIN.exec(texture)?.[1]
@@ -105,12 +107,28 @@ function isCutSellPrice(line) {
   return /^sell\s+price\s*:/i.test(String(line.left)) && /\|T(?:(?!\|t).)*$/.test(String(line.left))
 }
 
+// What the client draws while it still waits for the server to send an
+// item's data. A tooltip showing it describes nothing yet (the backend's
+// Items/tooltipRows.js and the add-on refuse it too).
+const RETRIEVING = /retrieving item information/i
+
+function awaitsItemData(source) {
+  return source.some((value) => {
+    const entry = typeof value === 'string' ? { left: value } : value && typeof value === 'object' ? value : {}
+    return [entry.left, entry.leftText, entry.text, entry.right, entry.rightText]
+      .some((text) => typeof text === 'string' && RETRIEVING.test(plainWowText(text)))
+  })
+}
+
 // An item's captured tooltip lines in one shape ({ left, right, leftColor,
 // rightColor, offset, blank, sellPrice }), their text still as the game
-// wrote it (see WowText), without empty or other add-ons' rows.
+// wrote it (see WowText), without empty or other add-ons' rows. None at all
+// for a render still waiting for the item's data: the item shows as not
+// described yet, never with the client's placeholder.
 export function wowTooltipLines(source) {
   const result = []
-  for (const value of Array.isArray(source) ? source : []) {
+  if (!Array.isArray(source) || awaitsItemData(source)) return result
+  for (const value of source) {
     const entry = typeof value === 'string' ? { left: value } : value && typeof value === 'object' ? value : {}
     const line = {
       ...entry,

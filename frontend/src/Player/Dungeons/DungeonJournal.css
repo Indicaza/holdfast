@@ -355,13 +355,7 @@
   line-height: 1.34;
 }
 .gw-journal-tooltip .game-tooltip__title { font-size: 14.5px; line-height: 1.3; }
-/* Blizzard's quality colours, exactly. */
-.gw-journal-tooltip .item-quality-0 { color: #9d9d9d; }
-.gw-journal-tooltip .item-quality-1 { color: #fff; }
-.gw-journal-tooltip .item-quality-2 { color: #1eff00; }
-.gw-journal-tooltip .item-quality-3 { color: #2a8eff; }
-.gw-journal-tooltip .item-quality-4 { color: #b048f8; }
-.gw-journal-tooltip .item-quality-5 { color: #ff8000; }
+/* Quality colours: the client's own, shared by every page's tooltip (GameTooltip.css). */
 .gw-journal-tooltip .game-tooltip__reference-label { margin-top: 0.25rem; color: rgba(255, 255, 255, 0.42); font-size: 10.5px; font-style: normal; }
 
 /* ---------------------------------------- The item inspector (a popover) */

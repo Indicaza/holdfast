@@ -4,6 +4,8 @@ import test from "node:test";
 import { withGuildDatabase, withGuildTransaction } from "../src/Data/database.js";
 import { upsertGameDataEntityInDatabase } from "../src/GameData/gameDataCatalog.js";
 import { describeItems, describedItem, tooltipLineCount } from "../src/Items/describeItems.js";
+import { learnPublicItemInDatabase } from "../src/GameData/publicGameDataProjection.js";
+import { observedItemDefinitionsInDatabase } from "../src/GameData/publicGameDataRepository.js";
 import { withHttpApp } from "../testSupport/httpHarness.js";
 
 // Every list of items a page shows (dungeon loot, your gathering, drop
@@ -59,6 +61,47 @@ test("what the caller already knows wins", () => withHttpApp(async () => {
   assert.equal(tooltipLineCount(item), 3);
   assert.equal(tooltipLineCount({ tooltipLines: [{ left: "a" }] }), 1);
   assert.equal(tooltipLineCount({}), 0);
+}));
+
+test("a capture still waiting for the item's data gives way to the index's tooltip", () => withHttpApp(async () => {
+  withGuildTransaction(seed);
+  const waiting = { source: "GameTooltip", lines: [{ left: "Retrieving item information" }, { left: "Item ID: 2589" }] };
+  const [item] = withGuildDatabase((db) => describeItems(db, [{ itemId: 2589, tooltip: waiting }]));
+  assert.equal(tooltipLineCount({ tooltip: waiting }), 0);
+  assert.deepEqual(item.tooltip.lines.map((line) => line.left), ["Linen Cloth", "Max Stack: 20"]);
+}));
+
+test("the richest render in the best locale is the item's tooltip, never one still waiting", () => withHttpApp(async () => {
+  const definition = (lines) => JSON.stringify({ itemId: 4444, name: "Thorny Blade", tooltipLines: lines });
+  const full = [{ left: "Thorny Blade" }, { left: "One-Hand", right: "Sword" }, { left: "12 - 23 Damage", right: "Speed 2.00" }, { left: "Durability 75 / 75" }];
+  withGuildTransaction((db) => {
+    const insert = db.prepare(`INSERT INTO public_game_items (item_id, game_build, locale, name, quality_id, icon_file_id, definition_json, captured_at)
+      VALUES (4444, ?, ?, 'Thorny Blade', 2, 1, ?, ?)`);
+    insert.run("70800", "en_US", definition(full), "2026-10-01");
+    // Newer, but cut short, and newer still, but waiting for the item.
+    insert.run("70850", "en_US", definition(full.slice(0, 2)), "2026-10-15");
+    insert.run("70888", "en_US", definition([{ left: "Retrieving item information" }, { left: "Item ID: 4444" }]), "2026-11-01");
+    // Another locale says more, but English is preferred.
+    insert.run("70888", "de_DE", definition([...full, { left: "Mehr" }, { left: "Noch mehr" }]), "2026-11-02");
+  });
+  const [item] = withGuildDatabase((db) => describeItems(db, [{ itemId: 4444 }]));
+  assert.deepEqual(item.tooltip.lines.map((line) => line.left), full.map((line) => line.left));
+  assert.equal(item.tooltip.gameBuild, "70800");
+  const definitions = withGuildDatabase((db) => observedItemDefinitionsInDatabase(db, [4444]));
+  assert.deepEqual(definitions.get(4444).tooltipLines.map((line) => line.left), full.map((line) => line.left));
+  assert.equal(definitions.get(4444).locale, "en_US");
+}));
+
+test("a waiting render never replaces a definition already learned", () => withHttpApp(async () => {
+  const full = [{ left: "Thorny Blade" }, { left: "One-Hand", right: "Sword" }];
+  const context = { gameBuild: "70888", locale: "en_US" };
+  withGuildTransaction((db) => {
+    learnPublicItemInDatabase(db, { itemId: 4445, name: "Thorny Blade", qualityId: 2, tooltip: { lines: full } }, context, { base: true, capturedAt: "2026-11-01" });
+    learnPublicItemInDatabase(db, { itemId: 4445, name: "Thorny Blade", qualityId: 2, tooltip: { lines: [{ left: "Retrieving item information" }, { left: "x" }] } },
+      context, { base: true, capturedAt: "2026-11-02" });
+  });
+  const definitions = withGuildDatabase((db) => observedItemDefinitionsInDatabase(db, [4445]));
+  assert.deepEqual(definitions.get(4445).tooltipLines.map((line) => line.left), ["Thorny Blade", "One-Hand"]);
 }));
 
 test("describedItem by itself", () => {

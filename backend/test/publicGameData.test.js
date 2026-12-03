@@ -219,6 +219,9 @@ test('public catalog quality filters paginate and reference sources stay separat
   const reference = await request(`/api/game-data/v1/items/6463?${scope}`);
   assert.equal(reference.status, 200);
   assert.equal(reference.json.item.referenceOnly, true);
+  // Its reference facts, for the catalog's tooltip card, say where they come from.
+  assert.ok(reference.json.item.reference.factSources.length);
+  assert.ok(reference.json.item.reference.slot || reference.json.item.reference.itemSubclass);
   assert.deepEqual(reference.json.sources, []);
   assert.ok(reference.json.referenceSources.some(({ instanceId }) => instanceId === 43));
   assert.equal((await request(`/api/game-data/v1/items/6463?${scope}&character=PRIVATE`)).status, 400);
@@ -229,6 +232,7 @@ test('public catalog quality filters paginate and reference sources stay separat
   assert.equal(incomplete.status, 200);
   assert.equal(incomplete.json.item.name, 'Catalog item 100');
   assert.equal(incomplete.json.item.tooltipLines, undefined);
+  assert.equal(incomplete.json.item.reference, undefined, "no reference record, no reference facts");
 }));
 
 test('newer base definitions and recipes survive sparse or stale reports; unknown schemas are rejected atomically', () => withHttpApp(async () => {

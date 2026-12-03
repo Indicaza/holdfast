@@ -18,6 +18,7 @@ import { gameContext, gameInteger, gameText } from "../GameData/publicGameDataMo
 import { learnPublicItemInDatabase } from "../GameData/publicGameDataProjection.js";
 import { observedItemDefinitionsInDatabase } from "../GameData/publicGameDataRepository.js";
 import { itemsInDatabase } from "../Market/marketRepository.js";
+import { richerLines, tooltipRichness } from "../Items/tooltipRows.js";
 import { inventoryTypeIndex } from "../Market/marketCategories.js";
 import { referenceItemFacts, referenceSourcesOf } from "../Atlas/referenceLoot.js";
 import { bestConfidence, compareBuilds, CONFIDENCE_ORDER, dungeonInstance, isObject, listOf, normalizedName, slotLabel, sourceConfidence,
@@ -290,9 +291,12 @@ export function lootItemFactsInDatabase(db, itemIds, { publicOnly = false } = {}
     const itemClass = client?.itemClass?.name || known.itemClass || null;
     const itemSubclass = client?.itemSubclass?.name || known.itemSubclass || null;
     const inventoryType = inventoryTypeIndex(client?.equipLocation) ?? slots.get(itemId) ?? null;
-    const captured = (client?.tooltipLines || []).filter((line) => line.left || line.right);
-    const clientTooltip = captured.length > 1;
-    const lines = clientTooltip ? client.tooltipLines : known.tooltipLines || [];
+    // The client's own render, unless it says nothing (only the name, or
+    // still waiting for the item) or the index holds a fuller one.
+    const clientLines = tooltipRichness(client?.tooltipLines) > 1 ? client.tooltipLines : [];
+    const knownLines = tooltipRichness(known.tooltipLines) > 1 ? known.tooltipLines : [];
+    const clientTooltip = clientLines.length > 0 && richerLines(clientLines, knownLines) === clientLines;
+    const lines = clientTooltip ? clientLines : knownLines;
     return {
       itemId, itemKey: `i:${itemId}`, name: clientName || known.name, nameKnown: Boolean(clientName || known.nameKnown),
       qualityId: client?.qualityId ?? known.qualityId ?? null,

@@ -7,6 +7,7 @@ import { normalizeIngestionControls, validateIngestionControlsInput } from "./ma
 import { withGuildDatabase, withGuildTransaction } from "../Data/database.js";
 import { iconStatusInDatabase } from "../GameData/iconRegistry.js";
 import { publicItemDefinition } from "../GameData/publicGameDataModel.js";
+import { richerLines, tooltipRichness } from "../Items/tooltipRows.js";
 import { marketMetrics, marketSignals } from "./marketAnalysis.js";
 import {
   categorySql,
@@ -1220,11 +1221,20 @@ export function tooltipsInDatabase(db, ids) {
   const lines = new Map();
   if (!unique.length) return lines;
   const marks = unique.map(() => "?").join(",");
-  for (const row of db.prepare(`SELECT item_id, game_build, definition_json FROM public_game_items WHERE item_id IN (${marks}) AND definition_json <> '{}'
-    ORDER BY (locale = 'en_US') ASC, captured_at ASC`).all(...unique)) {
+  // The newest render in the best locale, unless an older one of that locale
+  // says more (one cut short or still waiting for the item's data).
+  const locales = new Map();
+  for (const row of db.prepare(`SELECT item_id, game_build, locale, definition_json FROM public_game_items WHERE item_id IN (${marks}) AND definition_json <> '{}'
+    ORDER BY (locale = 'en_US') DESC, captured_at DESC`).all(...unique)) {
+    if (locales.has(row.item_id) && locales.get(row.item_id) !== row.locale) continue;
     const definition = publicItemDefinition(json(row.definition_json, {}), { base: true });
     // A "tooltip" that is only the name says nothing: the facts do better.
-    if (definition?.tooltipLines?.length > 1) lines.set(row.item_id, { lines: definition.tooltipLines, source: "game", gameBuild: row.game_build });
+    if (tooltipRichness(definition?.tooltipLines) <= 1) continue;
+    locales.set(row.item_id, row.locale);
+    const known = lines.get(row.item_id);
+    if (!known || richerLines(known.lines, definition.tooltipLines) !== known.lines) {
+      lines.set(row.item_id, { lines: definition.tooltipLines, source: "game", gameBuild: row.game_build });
+    }
   }
   // Blizzard's item data: its tooltip text where no game rendered one, and
   // the slot as the game names it ("Two-Hand") for tooltips with bare facts.
@@ -1235,7 +1245,7 @@ export function tooltipsInDatabase(db, ids) {
     const known = lines.get(id);
     const slotName = typeof metadata.inventoryTypeName === "string" ? metadata.inventoryTypeName : "";
     if (known?.source === "game") { if (slotName) known.slotName = slotName; continue; }
-    if (Array.isArray(metadata.tooltipLines) && metadata.tooltipLines.length > 1) lines.set(id, { lines: metadata.tooltipLines.slice(0, 40), source: "blizzard", slotName });
+    if (tooltipRichness(metadata.tooltipLines) > 1) lines.set(id, { lines: metadata.tooltipLines.slice(0, 40), source: "blizzard", slotName });
     else if (slotName) lines.set(id, { lines: [], source: null, slotName });
   }
   return lines;
@@ -1245,13 +1255,26 @@ export function tooltipsInDatabase(db, ids) {
 // public projection: tooltip lines the game rendered, slot, binding), from
 // the newest English definition. Nothing when no player's game described it.
 function itemDefinitionInDatabase(db, id) {
-  const row = db.prepare(`SELECT definition_json, game_build FROM public_game_items WHERE item_id = ? AND definition_json <> '{}'
-    ORDER BY (locale = 'en_US') DESC, captured_at DESC LIMIT 1`).get(id);
-  if (!row) {
-    const catalog = tooltipsInDatabase(db, [id]).get(id);
+  const rows = db.prepare(`SELECT definition_json, game_build, locale FROM public_game_items WHERE item_id = ? AND definition_json <> '{}'
+    ORDER BY (locale = 'en_US') DESC, captured_at DESC LIMIT 20`).all(id);
+  // The newest in the best locale, unless an older one of it says more.
+  let chosen = null;
+  for (const row of rows) {
+    if (chosen && row.locale !== chosen.row.locale) break;
+    const definition = publicItemDefinition(json(row.definition_json, {}), { base: true }) || {};
+    if (!chosen || richerLines(chosen.definition.tooltipLines, definition.tooltipLines) !== chosen.definition.tooltipLines) chosen = { row, definition };
+  }
+  const catalog = !chosen || tooltipRichness(chosen.definition.tooltipLines) <= 1 ? tooltipsInDatabase(db, [id]).get(id) : null;
+  if (!chosen) {
     return { tooltipLines: catalog?.lines || [], tooltipSource: catalog?.source || null, slotName: catalog?.slotName || "", described: Boolean(catalog?.lines?.length) };
   }
-  const definition = publicItemDefinition(json(row.definition_json, {}), { base: true }) || {};
+  const { row, definition } = chosen;
+  // A definition whose render said nothing (only the name, or the client
+  // still waiting for the item) takes Blizzard's text where there is some.
+  if (catalog?.lines?.length) {
+    return { tooltipLines: catalog.lines, tooltipSource: catalog.source, equipLocation: definition.equipLocation || "", described: true,
+      ...(catalog.gameBuild ? { gameBuild: catalog.gameBuild } : {}) };
+  }
   return { tooltipLines: definition.tooltipLines || [], tooltipSource: "game", equipLocation: definition.equipLocation || "", described: true, gameBuild: row.game_build };
 }
 

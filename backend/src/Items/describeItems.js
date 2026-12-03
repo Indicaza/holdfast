@@ -1,4 +1,5 @@
 import { itemsInDatabase } from "../Market/marketRepository.js";
+import { awaitsItemData } from "./tooltipRows.js";
 
 // Fills in what the game's own tooltip needs for a page's items: the name,
 // quality and icon when the caller only had an id, and the tooltip lines a
@@ -14,10 +15,16 @@ function positiveInteger(value) {
   return Number.isSafeInteger(number) && number > 0 ? number : null;
 }
 
+function ownLines(item) {
+  if (Array.isArray(item?.tooltip?.lines)) return item.tooltip.lines;
+  if (Array.isArray(item?.tooltipLines)) return item.tooltipLines;
+  return [];
+}
+
+// A render still waiting for the item's data counts as no lines at all.
 export function tooltipLineCount(item) {
-  if (Array.isArray(item?.tooltip?.lines)) return item.tooltip.lines.length;
-  if (Array.isArray(item?.tooltipLines)) return item.tooltipLines.length;
-  return 0;
+  const lines = ownLines(item);
+  return awaitsItemData(lines) ? 0 : lines.length;
 }
 
 // One item with the index's facts folded in. `facts` is what
@@ -33,6 +40,7 @@ export function describedItem(item, facts) {
   };
   // A tooltip that is only the item's name says nothing: leave the item
   // waiting for a real one rather than show an empty frame.
+  // A capture still waiting for the item's data counts as none.
   if (lines.length > 1 && tooltipLineCount(item) <= 1) {
     described.tooltip = { lines, source: facts.tooltipSource || null, gameBuild: facts.tooltipBuild || null };
   }
