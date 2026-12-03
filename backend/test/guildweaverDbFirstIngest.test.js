@@ -10,7 +10,7 @@ import {
   readTelemetryHistory,
   recordTelemetry,
 } from "../src/Character/telemetryRecordRepository.js";
-import { withGuildTransaction } from "../src/Data/database.js";
+import { closeGuildDatabase, withGuildTransaction } from "../src/Data/database.js";
 import { importMembersIntoDatabase } from "../src/Guild/memberRepository.js";
 
 function preserveEnvironment() {
@@ -129,6 +129,7 @@ test("Guildweaver character and generic telemetry ingest are durable before Guil
     assert.equal(telemetry.records[0].streamKey, "talent_tree_definition:warrior:1491:1117:test:enus");
   } finally {
     restoreEnvironment(previous);
+    closeGuildDatabase();
     await rm(directory, { recursive: true, force: true });
   }
 });

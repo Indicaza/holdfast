@@ -199,9 +199,11 @@ export async function backupGuildDatabaseBeforeMigrations({
       ...STARTUP_CONVERSIONS.filter((conversion) => conversion.pending(sourceDb)).map(({ name }) => ({ version: null, name })),
     ];
     if (!pending.length) {
+      sourceDb.close();
       return { status: "not-needed", pending: [] };
     }
     if (pending.every((change) => change.indexOnly)) {
+      sourceDb.close();
       return { status: "index-only", pending };
     }
     fromVersion = Number(sourceDb.prepare("SELECT MAX(version) AS version FROM schema_migrations").get()?.version ?? 0);

@@ -3,3 +3,8 @@ backend/src/Archive/protocol.js text eol=lf
 backend/test/fixtures/archive/*.gz -text
 backend/test/fixtures/archive/*.json -text
 backend/test/fixtures/archive/protocol.sha256 -text
+
+# Hashed by backend/test/frozenRelease.test.js: released migration bodies and
+# the frozen release schema must read the same on every checkout.
+backend/src/Data/database.js text eol=lf
+backend/test/fixtures/release-schema-v5.sql text eol=lf

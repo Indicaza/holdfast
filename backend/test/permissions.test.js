@@ -12,7 +12,7 @@ import {
   requireHoldfastMember,
   requirePermission,
 } from "../src/Auth/permissions.js";
-import { withGuildDatabase } from "../src/Data/database.js";
+import { closeGuildDatabase, withGuildDatabase } from "../src/Data/database.js";
 import { seedGuildOperationsInDatabase } from "../src/Guild/guildDefaults.js";
 import {
   updateGuildMemberRank,
@@ -220,6 +220,7 @@ test("permission middleware ignores stale session permissions and fails closed f
     assert.deepEqual(req.auth.permissions, []);
   } finally {
     restore(previous);
+    closeGuildDatabase();
     await rm(directory, { recursive: true, force: true });
   }
 });
@@ -284,6 +285,7 @@ test("any-permission middleware admits one matching database capability", async 
     assert.equal(req.auth.permissions.includes("rewards.issue"), false);
   } finally {
     restore(previous);
+    closeGuildDatabase();
     await rm(directory, { recursive: true, force: true });
   }
 });
@@ -325,6 +327,7 @@ test("any-permission middleware denies when none of the requested capabilities a
     assert.deepEqual(req.auth.permissions, []);
   } finally {
     restore(previous);
+    closeGuildDatabase();
     await rm(directory, { recursive: true, force: true });
   }
 });
@@ -375,6 +378,7 @@ test("permission middleware admits only authority granted by rank and billets", 
     assert.equal(denied.statusCode, 403);
   } finally {
     restore(previous);
+    closeGuildDatabase();
     await rm(directory, { recursive: true, force: true });
   }
 });
@@ -433,6 +437,7 @@ test("Holdfast-member middleware admits Holdfast's roster and turns away other a
     assert.equal((await run({ user: { id: "323456789012345678" } })).res.statusCode, 403);
   } finally {
     restore(previous);
+    closeGuildDatabase();
     await rm(directory, { recursive: true, force: true });
   }
 });
@@ -484,6 +489,7 @@ test("guild middleware checks membership and authority in the request's guild", 
     assert.equal((await run(requireGuildMember, "owner-one", undefined)).nextCalls, 1);
   } finally {
     restore(previous);
+    closeGuildDatabase();
     await rm(directory, { recursive: true, force: true });
   }
 });

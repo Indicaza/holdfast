@@ -72,7 +72,11 @@ test('short public pages end at the footer without a trailing empty viewport', a
   for (const viewport of [{ width: 1366, height: 900 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(viewport)
     await page.goto('/missing-page')
-    await page.locator('main h1:visible').waitFor()
+    // With guild features on, /missing-page first renders as a guild page for
+    // the slug "missing-page" (its own h1) until /api/guilds answers 404; the
+    // swap to the lazy NotFound page then shows the loading screen with the
+    // old footer hidden. Wait for the 404 page itself, not any h1.
+    await expect(page.getByRole('heading', { level: 1, name: 'Nothing is waiting here.' })).toBeVisible()
     await page.evaluate(() => document.fonts.ready)
     await noOverflow(page)
     const gap = await page.evaluate(() => document.documentElement.scrollHeight - document.querySelector('footer').getBoundingClientRect().bottom - window.scrollY)

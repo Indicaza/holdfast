@@ -8,7 +8,7 @@ import {
   awardObjectiveInDatabase,
   readContributionTotals,
 } from "../src/Contribution/contributionRepository.js";
-import { withGuildTransaction } from "../src/Data/database.js";
+import { closeGuildDatabase, withGuildTransaction } from "../src/Data/database.js";
 import {
   readQuests,
   readQuestsFromDatabase,
@@ -166,6 +166,7 @@ test("reward and objective completion roll back together", async () => {
     });
   } finally {
     restoreEnvironment(previous);
+    closeGuildDatabase();
     await rm(directory, { recursive: true, force: true });
   }
 });

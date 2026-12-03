@@ -12,6 +12,7 @@ import {
   writeQuests,
 } from "../src/Quest/questRepository.js";
 import { HOLDFAST_GUILD_ID } from "../src/Guild/guildScope.js";
+import { closeGuildDatabase } from "../src/Data/database.js";
 
 function questDocument() {
   return {
@@ -102,6 +103,7 @@ test("quest revisions reject stale admin writes and retain audit history", async
     assert.equal(events[0].payload.after.rewardPolicy, "Keep rewards useful.");
   } finally {
     restoreEnvironment(previous);
+    closeGuildDatabase();
     await rm(directory, { recursive: true, force: true });
   }
 });

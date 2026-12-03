@@ -15,7 +15,7 @@ import {
   writeQuestEconomyToDatabase,
   writeQuests,
 } from "../src/Quest/questRepository.js";
-import { withGuildDatabase } from "../src/Data/database.js";
+import { closeGuildDatabase, withGuildDatabase } from "../src/Data/database.js";
 import { HOLDFAST_GUILD_ID } from "../src/Guild/guildScope.js";
 
 function validDocument() {
@@ -249,6 +249,7 @@ test("stored rewards above configured caps remain readable without changing poli
       process.env.NODE_ENV = previousNodeEnv;
     }
 
+    closeGuildDatabase();
     await rm(directory, { recursive: true, force: true });
   }
 });
@@ -324,6 +325,7 @@ test("economy updates do not rewrite quest or assignment rows", async () => {
       process.env.NODE_ENV = previousNodeEnv;
     }
 
+    closeGuildDatabase();
     await rm(directory, { recursive: true, force: true });
   }
 });

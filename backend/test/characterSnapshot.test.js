@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { importMembersIntoDatabase } from "../src/Guild/memberRepository.js";
-import { withGuildTransaction } from "../src/Data/database.js";
+import { closeGuildDatabase, withGuildTransaction } from "../src/Data/database.js";
 import {
   readLatestCharacterSnapshot,
   recordCharacterSnapshot,
@@ -77,6 +77,7 @@ test("character snapshots retain source, time, and payload", async () => {
     assert.equal(latest.payload.gear[0].itemId, 123);
   } finally {
     restoreEnvironment(previous);
+    closeGuildDatabase();
     await rm(directory, { recursive: true, force: true });
   }
 });

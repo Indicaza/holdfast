@@ -5,7 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import test from 'node:test'
-import { guildMigrationHistory, openGuildDatabase } from '../src/Data/database.js'
+import { closeGuildDatabase, guildMigrationHistory, openGuildDatabase } from '../src/Data/database.js'
 import { readQuests } from '../src/Quest/questRepository.js'
 import { readGuildMembers } from '../src/Guild/memberRepository.js'
 import { readMemberContributionHistory } from '../src/Contribution/contributionRepository.js'
@@ -52,6 +52,7 @@ test('the frozen release database upgrades without losing profiles, quests, auth
       if (value === undefined) delete process.env[name]
       else process.env[name] = value
     }
+    closeGuildDatabase()
     await rm(directory, { recursive: true, force: true })
   }
 })

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { copyFile, mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readdir, readlink, realpath, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -46,6 +46,17 @@ async function withTemporaryData(callback) {
     restoreEnvironment(previous);
     await rm(directory, { recursive: true, force: true });
   }
+}
+
+// How many descriptors this process holds open on `file`, where the platform
+// lists them (Linux); null elsewhere. Windows instead refuses to delete a file
+// that is still open, so the cleanup in withTemporaryData catches a leak there.
+async function openDescriptors(file) {
+  const descriptors = await readdir("/proc/self/fd").catch(() => null);
+  if (!descriptors) return null;
+  const target = await realpath(file);
+  const links = await Promise.all(descriptors.map((fd) => readlink(`/proc/self/fd/${fd}`).catch(() => "")));
+  return links.filter((link) => link === target).length;
 }
 
 function seedVersionFiveDatabase() {
@@ -177,10 +188,12 @@ test("an ordinary restart with no pending migration copies nothing", async () =>
   await withTemporaryData(async () => {
     process.env.NODE_ENV = "production";
     openGuildDatabase().close();
+    const descriptors = await openDescriptors(guildDatabaseFile());
 
     const result = await backupGuildDatabaseBeforeMigrations();
     assert.deepEqual(result, { status: "not-needed", pending: [] });
     assert.deepEqual(await listStartupBackups(), []);
+    assert.equal(await openDescriptors(guildDatabaseFile()), descriptors, "the database is closed again");
   });
 });
 
@@ -291,10 +304,12 @@ test("a release that only adds indexes takes no snapshot, and one with any other
   await withTemporaryData(async () => {
     process.env.NODE_ENV = "production";
     forgetMigrations(31);
+    const descriptors = await openDescriptors(guildDatabaseFile());
 
     const result = await backupGuildDatabaseBeforeMigrations();
     assert.deepEqual(result, { status: "index-only", pending: [{ version: 31, name: "world_atlas_index", indexOnly: true }] });
     assert.deepEqual(await listStartupBackups(), []);
+    assert.equal(await openDescriptors(guildDatabaseFile()), descriptors, "the database is closed again");
 
     const db = openGuildDatabase();
     try {

@@ -25,7 +25,7 @@ async function run() {
   const report = path.join(directory, 'backend.lcov')
   await mkdir(directory, { recursive: true })
   const status = await new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, ['--test', '--experimental-test-coverage', '--test-coverage-include=src/**/*.js', '--test-coverage-exclude=src/index.js', '--test-coverage-lines=85', '--test-coverage-branches=75', '--test-coverage-functions=90', '--test-reporter=spec', '--test-reporter-destination=stdout', '--test-reporter=lcov', `--test-reporter-destination=${report}`], { cwd: root, stdio: 'inherit' })
+    const child = spawn(process.execPath, ['--test', '--experimental-test-coverage', '--test-coverage-include=src/**/*.js', '--test-coverage-exclude=src/index.js', '--test-coverage-lines=85', '--test-coverage-branches=75', '--test-coverage-functions=90', '--test-reporter=spec', '--test-reporter-destination=stdout', '--test-reporter=lcov', `--test-reporter-destination=${report}`, 'test/**/*.test.js'], { cwd: root, stdio: 'inherit' })
     child.once('error', reject)
     child.once('exit', resolve)
   })

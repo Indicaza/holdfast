@@ -9,6 +9,7 @@ import {
   readContributionTotals,
 } from "../src/Contribution/contributionRepository.js";
 import { HOLDFAST_GUILD_ID } from "../src/Guild/guildScope.js";
+import { closeGuildDatabase } from "../src/Data/database.js";
 
 function preserveEnvironment() {
   return {
@@ -79,6 +80,7 @@ test("objective reward transactions are idempotent per member", async () => {
     });
   } finally {
     restoreEnvironment(previous);
+    closeGuildDatabase();
     await rm(directory, { recursive: true, force: true });
   }
 });

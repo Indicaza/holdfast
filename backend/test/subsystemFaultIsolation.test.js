@@ -4,7 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
-import { withGuildDatabase } from "../src/Data/database.js";
+import { closeGuildDatabase, withGuildDatabase } from "../src/Data/database.js";
 import { readGuildMembers } from "../src/Guild/memberRepository.js";
 import { resolveMemberAuthority } from "../src/Guild/authorityRepository.js";
 import { readContributionTotals } from "../src/Contribution/contributionRepository.js";
@@ -143,6 +143,7 @@ test("invalid quest data cannot take member and contribution systems down with i
     assert.ok(authority.permissions.includes("site.admin"));
   } finally {
     restoreEnvironment(previous);
+    closeGuildDatabase();
     await rm(directory, { recursive: true, force: true });
   }
 });
