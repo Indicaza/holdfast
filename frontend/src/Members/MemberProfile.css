@@ -1080,21 +1080,16 @@
 
 /* Character tiles */
 .member-profile__character-tile {
+  --holdfast-tint: var(--class-color, #aebfd6);
   display: grid;
   align-content: start;
   gap: var(--space-3);
   padding: var(--space-3);
-  border: 1px solid color-mix(in srgb, var(--class-color, #c4a667) 22%, transparent);
-  border-radius: var(--radius-lg);
-  background:
-    radial-gradient(ellipse 70% 60% at 0% 0%, color-mix(in srgb, var(--class-color, #c4a667) 10%, transparent), transparent),
-    var(--holdfast-glass);
-  box-shadow: var(--holdfast-depth);
 }
 
 .member-profile__character-tile:focus-within,
 .member-profile__character-tile:hover {
-  border-color: color-mix(in srgb, var(--class-color, #c4a667) 42%, transparent);
+  --holdfast-edge: color-mix(in srgb, var(--holdfast-tint) 50%, transparent);
 }
 
 .member-profile__character-meta {

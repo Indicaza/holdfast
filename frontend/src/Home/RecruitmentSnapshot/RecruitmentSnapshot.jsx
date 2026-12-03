@@ -21,12 +21,12 @@ function RecruitmentSnapshot({ content }) {
       <div className="recruitment-snapshot__facts">
         {content.facts.map((fact) => (
           <article
-            className="recruitment-snapshot__fact"
+            className="recruitment-snapshot__fact holdfast-card holdfast-surface"
             key={fact.id}
             onPointerMove={followGuildCardPointer}
             onPointerLeave={resetGuildCardPointer}
           >
-            <div className="recruitment-snapshot__surface holdfast-surface">
+            <div className="recruitment-snapshot__surface holdfast-card-face">
               <span className="recruitment-snapshot__fact-label">{fact.label}</span>
               <h3>{fact.value}</h3>
               <p>{fact.detail}</p>

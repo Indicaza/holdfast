@@ -240,7 +240,7 @@ function PrincipleCard({ principle, onOpen }) {
 
   return (
     <li
-      className="charter__card holdfast-surface holdfast-well"
+      className="charter__card holdfast-card holdfast-card--underlay holdfast-surface holdfast-well"
       onPointerMove={followGuildCardPointer}
       onPointerLeave={resetGuildCardPointer}
     >

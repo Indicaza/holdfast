@@ -92,7 +92,7 @@ function QuestCard({ quest, featured, creatorName, onOpen }) {
 
   return (
     <button
-      className={`quests-page__card holdfast-surface holdfast-well${
+      className={`quests-page__card holdfast-card holdfast-surface holdfast-well${
         featured ? ' quests-page__card--featured' : ''
       }`}
       type="button"
@@ -100,46 +100,48 @@ function QuestCard({ quest, featured, creatorName, onOpen }) {
       onPointerMove={followGuildCardPointer}
       onPointerLeave={resetGuildCardPointer}
     >
-      <div className="quests-page__card-topline">
-        <div className="quests-page__card-badges">
-          {featured ? <span className="quests-page__badge--featured">Featured</span> : null}
-          <span className={`quests-page__badge--${publication}`}>
-            {publication}
-          </span>
-          {quest.mode === 'permanent' ? <span>Permanent</span> : null}
+      <div className="quests-page__card-face holdfast-card-face">
+        <div className="quests-page__card-topline">
+          <div className="quests-page__card-badges">
+            {featured ? <span className="quests-page__badge--featured">Featured</span> : null}
+            <span className={`quests-page__badge--${publication}`}>
+              {publication}
+            </span>
+            {quest.mode === 'permanent' ? <span>Permanent</span> : null}
+          </div>
+          <span className="quests-page__card-open">Open ↗</span>
         </div>
-        <span className="quests-page__card-open">Open ↗</span>
-      </div>
 
-      <div className="quests-page__card-copy">
-        <h2>{quest.title}</h2>
-        <p>{quest.summary || 'No summary yet.'}</p>
-      </div>
+        <div className="quests-page__card-copy">
+          <h2>{quest.title}</h2>
+          <p>{quest.summary || 'No summary yet.'}</p>
+        </div>
 
-      <div className="quests-page__card-meta">
-        <span>
-          <strong>{completed}/{total}</strong>
-          objectives
-        </span>
-        {rewards.rep > 0 ? (
+        <div className="quests-page__card-meta">
           <span>
-            <strong>{rewards.rep}</strong>
-            Rep
+            <strong>{completed}/{total}</strong>
+            objectives
           </span>
-        ) : null}
-        {rewards.pending > 0 ? (
-          <span className="quests-page__pending">
-            <strong>{rewards.pending}</strong>
-            pending approval
-          </span>
+          {rewards.rep > 0 ? (
+            <span>
+              <strong>{rewards.rep}</strong>
+              Rep
+            </span>
+          ) : null}
+          {rewards.pending > 0 ? (
+            <span className="quests-page__pending">
+              <strong>{rewards.pending}</strong>
+              pending approval
+            </span>
+          ) : null}
+        </div>
+
+        {creatorName ? (
+          <footer className="quests-page__card-footer">
+            Created by {creatorName}
+          </footer>
         ) : null}
       </div>
-
-      {creatorName ? (
-        <footer className="quests-page__card-footer">
-          Created by {creatorName}
-        </footer>
-      ) : null}
     </button>
   )
 }

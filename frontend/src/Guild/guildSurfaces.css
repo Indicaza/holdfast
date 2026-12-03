@@ -1,15 +1,78 @@
+:where(.home),
+.page-shell:has(.ranks-page, .charter),
+.page-shell:is(.members-page, .member-profile, .quests-page) {
+  --holdfast-canvas: #040b19;
+  background:
+    radial-gradient(ellipse 40rem 31rem at 16% 34rem, rgb(26 65 120 / 0.35), transparent),
+    radial-gradient(ellipse 44rem 32rem at 90% 54rem, rgb(26 47 88 / 0.2), transparent),
+    radial-gradient(ellipse 64rem 36rem at 50% 0%, #0a162b, transparent),
+    var(--holdfast-canvas);
+}
+
+.page-shell:has(.ranks-page, .charter) > .page-shell__background,
+.page-shell:is(.members-page, .member-profile, .quests-page) > .page-shell__background {
+  opacity: 0.3;
+}
+
 :where(.holdfast-surface) {
-  --holdfast-tint: #7396bb;
-  --holdfast-edge: color-mix(in srgb, var(--holdfast-tint) 28%, transparent);
-  --holdfast-glass: linear-gradient(150deg, rgb(33 55 81 / 0.84), rgb(10 21 36 / 0.94) 78%);
-  --holdfast-depth: inset 0 1px rgb(232 240 255 / 0.08), inset 0 -1px rgb(0 0 0 / 0.26),
-    0 4px 8px rgb(0 0 0 / 0.16), 0 16px 32px rgb(0 0 0 / 0.22);
+  --holdfast-tint: #aebfd6;
+  --holdfast-edge: color-mix(in srgb, var(--holdfast-tint) 25%, transparent);
+  --holdfast-glass:
+    radial-gradient(ellipse 79% 30% at 13% 0%, rgb(195 219 255 / 0.15), transparent 95%),
+    linear-gradient(130deg, transparent 10%, rgb(152 188 242 / 0.07) 30%, transparent 47%),
+    linear-gradient(151deg, rgb(38 63 101 / 0.44), rgb(15 26 43 / 0.38) 54%, rgb(31 53 86 / 0.24)),
+    rgb(7 13 24 / 0.64);
+  --holdfast-depth:
+    inset 0 1px rgb(217 233 255 / 0.23),
+    inset 1px 0 rgb(160 187 228 / 0.09),
+    inset -1px -1px rgb(0 0 0 / 0.35),
+    0 2px 5px rgb(0 0 0 / 0.26),
+    0 14px 34px rgb(0 0 0 / 0.39);
   --holdfast-pressed: inset 0 2px 6px rgb(0 0 0 / 0.5), inset 0 -1px rgb(232 240 255 / 0.07);
-  --holdfast-light: radial-gradient(ellipse at var(--holdfast-pointer, 50% 0%),
-    color-mix(in srgb, var(--holdfast-tint) 15%, transparent), transparent 65%);
+  --holdfast-light: radial-gradient(circle at var(--holdfast-pointer, 50% 0%),
+    rgb(239 246 255 / var(--holdfast-light-opacity, 0)), transparent 45%);
 }
 
 :where(.holdfast-well) {
-  --holdfast-well-color: rgb(6 14 25 / 0.7);
-  --holdfast-well-shadow: inset 0 2px 6px rgb(0 0 0 / 0.37), 0 1px rgb(223 235 255 / 0.06);
+  --holdfast-well-color: rgb(4 10 20 / 0.68);
+  --holdfast-well-shadow: inset 1px 2px 4px rgb(0 0 0 / 0.38), inset 0 -1px rgb(223 235 255 / 0.07);
+}
+
+.holdfast-card {
+  position: relative;
+  isolation: isolate;
+  border-radius: var(--radius-lg);
+}
+
+.holdfast-card--underlay::before,
+.holdfast-card-face {
+  border: 1px solid var(--holdfast-edge);
+  border-radius: inherit;
+  background: var(--holdfast-light), var(--holdfast-glass);
+  box-shadow: var(--holdfast-depth);
+  backdrop-filter: blur(12px) saturate(1.25);
+}
+
+.holdfast-card--underlay::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  content: '';
+}
+
+.holdfast-card:active {
+  --holdfast-depth: var(--holdfast-pressed);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .holdfast-card--underlay::before,
+  .holdfast-card-face {
+    transform: perspective(900px) rotateX(var(--holdfast-tilt-x, 0deg)) rotateY(var(--holdfast-tilt-y, 0deg));
+    transition: transform 160ms ease-out, border-color 160ms ease-out;
+  }
+}
+
+.holdfast-card:is(button, [role='button']) > .holdfast-card-face {
+  pointer-events: none;
 }

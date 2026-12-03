@@ -4,10 +4,6 @@
   isolation: isolate;
   min-height: 100svh;
   overflow-x: clip;
-  background:
-    radial-gradient(circle at 18% 28%, rgba(29, 69, 111, 0.2), transparent 34rem),
-    radial-gradient(circle at 84% 64%, rgba(196, 166, 103, 0.055), transparent 30rem),
-    linear-gradient(180deg, #07111f 0%, #091725 42%, #050b13 100%);
   color: var(--color-text);
 }
 
@@ -57,7 +53,7 @@
 @media (max-width: 48rem) {
   .home__overlay {
     height: var(--hero-art-height);
-    background: linear-gradient(180deg, transparent 70%, #07111f 100%);
+    background: linear-gradient(180deg, transparent 70%, var(--holdfast-canvas) 100%);
   }
 
   .home__hero-section {
