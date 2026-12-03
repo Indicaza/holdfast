@@ -171,39 +171,34 @@
   margin-inline: auto;
 }
 
-.quests-page__card {
+.quests-page .quests-page__card {
   --interactive-radius: var(--radius-lg);
-  position: relative;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  filter: none;
+}
+
+.quests-page__card-face {
   display: flex;
+  height: 100%;
   min-height: 15rem;
   flex-direction: column;
   gap: var(--space-5);
   padding: var(--space-6);
-  border: 1px solid var(--holdfast-edge);
-  border-radius: var(--radius-lg);
-  background: var(--holdfast-light), var(--holdfast-glass);
-  box-shadow: var(--holdfast-depth);
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition:
-    border-color var(--duration-fast) var(--ease-standard),
-    box-shadow var(--duration-fast) var(--ease-standard);
 }
 
-.quests-page__card:hover,
-.quests-page__card:focus-visible {
-  border-color: rgba(196, 166, 103, 0.5);
+.quests-page__card:focus-visible,
+.quests-page__card:hover {
+  --holdfast-edge: rgb(196 166 103 / 0.45);
 }
 
 .quests-page__card:focus-visible {
   outline: var(--focus-ring-width) solid var(--focus-ring-color);
   outline-offset: var(--focus-ring-offset);
-}
-
-.quests-page__card:active {
-  box-shadow: var(--holdfast-pressed);
 }
 
 .quests-page__card--featured {
@@ -408,8 +403,7 @@
     width: 100%;
   }
 
-  .quests-page__card {
-    min-height: 15rem;
+  .quests-page__card-face {
     padding: var(--space-5);
   }
 }

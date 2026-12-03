@@ -21,6 +21,7 @@ import WowIcon from '../WowAssets/WowIcon.jsx'
 import { navigate } from '../Navigation/navigation.js'
 import PageLoading from '../PageLoading/PageLoading.jsx'
 import '../Guild/guildSurfaces.css'
+import { followGuildCardPointer, resetGuildCardPointer } from '../Guild/guildCardPointer.js'
 import './MemberProfile.css'
 import { useGuildHref } from '../Guild/guildContext.js'
 
@@ -226,7 +227,13 @@ function Characters({ member, synced: syncedIndex, charactersReady, editable, on
               {synced.map((character) => {
                 const professions = listedById.get(character.id)?.professions || []
                 return (
-                  <article className="member-profile__character-tile holdfast-surface" key={character.id} style={{ '--class-color': classIdentity(character.className).color }}>
+                  <article
+                    className="member-profile__character-tile holdfast-card holdfast-card--underlay holdfast-surface"
+                    key={character.id}
+                    style={{ '--class-color': classIdentity(character.className).color }}
+                    onPointerMove={followGuildCardPointer}
+                    onPointerLeave={resetGuildCardPointer}
+                  >
                     <CharacterCard character={character} onOpen={onOpenCharacter} showAffiliation={false} />
                     <div className="member-profile__character-meta">
                       <span className="member-profile__character-class">{characterDescriptor(character) || 'Adventurer'}</span>

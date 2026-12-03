@@ -93,7 +93,7 @@ function MemberCard({ member, isSelf, synced, charactersReady, onOpenCharacter }
 
   return (
     <article
-      className={`member-card holdfast-surface holdfast-well member-card--${memberTier(member)}${isSelf ? ' member-card--self' : ''}`}
+      className={`member-card holdfast-card holdfast-card--underlay holdfast-surface holdfast-well member-card--${memberTier(member)}${isSelf ? ' member-card--self' : ''}`}
       onPointerMove={followGuildCardPointer}
       onPointerLeave={resetGuildCardPointer}
     >

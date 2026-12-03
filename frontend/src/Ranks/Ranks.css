@@ -1,9 +1,3 @@
-.page-shell:has(.ranks-page) {
-  background:
-    radial-gradient(circle at 82% 10%, rgba(29, 69, 111, 0.32), transparent 34rem),
-    linear-gradient(180deg, var(--color-blue-900), var(--color-background) 32rem);
-}
-
 .page-shell:has(.ranks-page) .page-shell__body,
 .page-shell:has(.ranks-page) .page-shell__header {
   width: min(100%, 76rem);
@@ -172,28 +166,24 @@
 
 .ranks-page__rank-card {
   --holdfast-tint: var(--rank-metal);
+}
+
+.ranks-page__rank-face {
   display: grid;
+  height: 100%;
   align-content: start;
-  gap: var(--space-4);
-  padding: clamp(var(--space-4), 2vw, var(--space-6));
-  border: 1px solid var(--holdfast-edge);
-  border-radius: var(--radius-lg);
-  background: var(--holdfast-light), var(--holdfast-glass);
-  box-shadow: var(--holdfast-depth);
+  overflow: hidden;
 }
 
 .ranks-page__rank-insignia {
   display: grid;
   width: 100%;
-  height: 5.75rem;
+  height: 6.75rem;
   grid-template-columns: minmax(0, 1fr);
   place-items: center;
   padding: var(--space-2);
-  border: 1px solid var(--holdfast-edge);
-  border-radius: var(--radius-md);
-  background: radial-gradient(ellipse at 50% 42%, color-mix(in srgb, var(--rank-metal) 13%, transparent), transparent 72%),
-    var(--holdfast-well-color);
-  box-shadow: var(--holdfast-well-shadow);
+  border-bottom: 1px solid var(--holdfast-edge);
+  background: linear-gradient(160deg, #1b2b43, var(--holdfast-well-color));
   color: var(--rank-metal);
 }
 
@@ -217,6 +207,7 @@
   align-content: start;
   justify-items: start;
   min-width: 0;
+  padding: clamp(var(--space-4), 2vw, var(--space-6));
 }
 
 .ranks-page__rank-copy h4 {
@@ -249,8 +240,7 @@
 }
 
 .ranks-page__rank-band--officers .ranks-page__rank-card:last-child {
-  --holdfast-glass: linear-gradient(150deg, rgb(52 49 45 / 0.9), rgb(12 21 35 / 0.95) 78%);
-  border-color: color-mix(in srgb, var(--rank-metal) 46%, transparent);
+  --holdfast-edge: color-mix(in srgb, var(--rank-metal) 42%, transparent);
 }
 
 /* ============================================================
@@ -263,15 +253,12 @@
   gap: var(--space-4);
 }
 
-.ranks-page__billet-card {
+.ranks-page__billet-face {
   display: flex;
+  height: 100%;
   min-height: 9rem;
   flex-direction: column;
   padding: var(--space-5);
-  border: 1px solid var(--holdfast-edge);
-  border-radius: var(--radius-lg);
-  background: var(--holdfast-glass);
-  box-shadow: var(--holdfast-depth);
 }
 
 .ranks-page__billet-card h3 {
@@ -307,16 +294,25 @@
     grid-template-columns: 1fr;
   }
 
-  .ranks-page__billet-card {
+  .ranks-page__billet-face {
     min-height: 0;
   }
 
-  .ranks-page__rank-card {
+  .ranks-page__rank-face {
     grid-template-columns: 4.5rem minmax(0, 1fr);
+    align-items: start;
+    padding: var(--space-4);
+    gap: var(--space-4);
+  }
+
+  .ranks-page__rank-copy {
+    padding: 0;
   }
 
   .ranks-page__rank-insignia {
     height: 4.5rem;
+    border: 1px solid var(--holdfast-edge);
+    border-radius: var(--radius-md);
   }
 
   .ranks-page__rank-insignia .rank-insignia__entry-mark {
@@ -396,51 +392,27 @@
   text-transform: uppercase;
 }
 
-.ranks-page__rank-card--editable,
-.ranks-page__billet-card--editable {
+.ranks-page :is(.ranks-page__rank-card--editable, .ranks-page__billet-card--editable) {
   --interactive-radius: var(--radius-lg);
-  position: relative;
   cursor: pointer;
-  outline: none;
-  transition:
-    border-color var(--duration-fast) var(--ease-standard),
-    box-shadow var(--duration-fast) var(--ease-standard),
-    background var(--duration-fast) var(--ease-standard);
+  filter: none;
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .ranks-page__rank-card--editable:hover,
-  .ranks-page__billet-card--editable:hover {
-    border-color: rgba(196, 166, 103, 0.52);
-
-  }
-
-  .ranks-page__rank-card--editable:hover .ranks-page__edit-affordance,
-  .ranks-page__billet-card--editable:hover .ranks-page__edit-affordance {
-    border-color: var(--color-accent-bright);
-    background: rgba(196, 166, 103, 0.08);
-  }
-}
-
-.ranks-page__rank-card--editable:focus-visible,
-.ranks-page__billet-card--editable:focus-visible {
+.ranks-page :is(.ranks-page__rank-card--editable, .ranks-page__billet-card--editable):focus-visible {
   outline: var(--focus-ring-width) solid var(--focus-ring-color);
   outline-offset: var(--focus-ring-offset);
 }
 
-.ranks-page__rank-card--editable:active,
-.ranks-page__billet-card--editable:active {
-  box-shadow: var(--holdfast-pressed);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ranks-page__rank-card--editable,
-  .ranks-page__billet-card--editable {
-    transition: none;
+@media (hover: hover) and (pointer: fine) {
+  .ranks-page :is(.ranks-page__rank-card--editable, .ranks-page__billet-card--editable):hover {
+    --holdfast-edge: rgb(196 166 103 / 0.45);
   }
 
+  .ranks-page :is(.ranks-page__rank-card--editable, .ranks-page__billet-card--editable):hover .ranks-page__edit-affordance {
+    border-color: var(--color-accent-bright);
+    background: rgba(196, 166, 103, 0.08);
+  }
 }
-
 
 .ranks-page__major-heading--with-action {
   display: grid;
@@ -521,6 +493,6 @@
   margin-top: auto;
 }
 
-.ranks-page__billet-card > p {
+.ranks-page__billet-face > p {
   margin-bottom: var(--space-4);
 }

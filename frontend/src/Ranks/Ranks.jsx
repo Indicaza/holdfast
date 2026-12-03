@@ -449,40 +449,42 @@ function Ranks() {
 
                     return (
                       <article
-                        className={`ranks-page__rank-card holdfast-surface holdfast-well${
+                        className={`ranks-page__rank-card holdfast-card holdfast-surface holdfast-well${
                           editable ? ' ranks-page__rank-card--editable' : ''
                         }`}
                         key={rank.name}
-                        onPointerMove={editable ? followGuildCardPointer : undefined}
-                        onPointerLeave={editable ? resetGuildCardPointer : undefined}
+                        onPointerMove={followGuildCardPointer}
+                        onPointerLeave={resetGuildCardPointer}
                         {...interactiveCardProps(
                           editable,
                           () => openScope('rank', scope),
                           rank.name,
                         )}
                       >
-                        <div className="ranks-page__rank-insignia">
-                          <RankInsignia rank={rank.name} />
-                        </div>
-                        <div className="ranks-page__rank-copy">
-                          <div className="ranks-page__card-kicker">
-                            <span className="ranks-page__rank-group">{rank.group}</span>
-                            {editable ? (
-                              <span className="ranks-page__edit-affordance">
-                                Edit authority
-                              </span>
-                            ) : protectedScope ? (
-                              <span className="ranks-page__protected">Protected</span>
+                        <div className="ranks-page__rank-face holdfast-card-face">
+                          <div className="ranks-page__rank-insignia">
+                            <RankInsignia rank={rank.name} />
+                          </div>
+                          <div className="ranks-page__rank-copy">
+                            <div className="ranks-page__card-kicker">
+                              <span className="ranks-page__rank-group">{rank.group}</span>
+                              {editable ? (
+                                <span className="ranks-page__edit-affordance">
+                                  Edit authority
+                                </span>
+                              ) : protectedScope ? (
+                                <span className="ranks-page__protected">Protected</span>
+                              ) : null}
+                            </div>
+                            <h4>{rank.name}</h4>
+                            <span className="ranks-page__rank-marker">{rank.marker}</span>
+                            <p>{rank.description}</p>
+                            {canManageAuthority && scope ? (
+                              <small className="ranks-page__authority-summary">
+                                {authoritySummary(scope)}
+                              </small>
                             ) : null}
                           </div>
-                          <h4>{rank.name}</h4>
-                          <span className="ranks-page__rank-marker">{rank.marker}</span>
-                          <p>{rank.description}</p>
-                          {canManageAuthority && scope ? (
-                            <small className="ranks-page__authority-summary">
-                              {authoritySummary(scope)}
-                            </small>
-                          ) : null}
                         </div>
                       </article>
                     )
@@ -544,33 +546,37 @@ function Ranks() {
 
               return (
                 <article
-                  className={`ranks-page__billet-card holdfast-surface${
+                  className={`ranks-page__billet-card holdfast-card holdfast-surface${
                     editable ? ' ranks-page__billet-card--editable' : ''
                   }`}
                   key={billet.name}
+                  onPointerMove={followGuildCardPointer}
+                  onPointerLeave={resetGuildCardPointer}
                   {...interactiveCardProps(
                     editable,
                     () => openScope('billet', scope),
                     billet.name,
                   )}
                 >
-                  <div className="ranks-page__card-kicker">
-                    <span className="ranks-page__rank-group">Billet</span>
-                    {editable ? (
-                      <span className="ranks-page__edit-affordance">
-                        Manage billet
-                      </span>
-                    ) : protectedScope ? (
-                      <span className="ranks-page__protected">Protected</span>
+                  <div className="ranks-page__billet-face holdfast-card-face">
+                    <div className="ranks-page__card-kicker">
+                      <span className="ranks-page__rank-group">Billet</span>
+                      {editable ? (
+                        <span className="ranks-page__edit-affordance">
+                          Manage billet
+                        </span>
+                      ) : protectedScope ? (
+                        <span className="ranks-page__protected">Protected</span>
+                      ) : null}
+                    </div>
+                    <h3>{billet.name}</h3>
+                    <p>{billet.description}</p>
+                    {canManageAuthority && scope ? (
+                      <small className="ranks-page__authority-summary">
+                        {authoritySummary(scope)}
+                      </small>
                     ) : null}
                   </div>
-                  <h3>{billet.name}</h3>
-                  <p>{billet.description}</p>
-                  {canManageAuthority && scope ? (
-                    <small className="ranks-page__authority-summary">
-                      {authoritySummary(scope)}
-                    </small>
-                  ) : null}
                 </article>
               )
             })}
