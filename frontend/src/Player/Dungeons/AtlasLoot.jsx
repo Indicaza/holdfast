@@ -23,9 +23,23 @@ function Provenance({ row }) {
     const item = row.item
     const confidence = item.confidence ? confidenceCopy(item.confidence) : null
     const evidence = evidenceText(item)
+    // Seen by Guildweaver from this source, and no reference table lists it here.
+    const discovered = !row.reference && row.sourceKind === 'boss' && item.confidence === 'confirmed'
+    // Under a named creature, "reported" is a roll its looter saw on that one corpse only.
+    const help = item.confidence === 'reported' && row.sourceKind && row.sourceKind !== 'unknown'
+      ? 'Rolled for after the looter saw it on this creature\'s corpse only. No loot window has confirmed it from this creature yet.'
+      : confidence?.help
     return (
-      <span className={`gw-tag gw-tag--${confidence?.tone || 'ok'} gw-atlas-loot__evidence`} title={[confidence?.help, evidence].filter(Boolean).join(' ')}>
-        {confidence?.label || 'Seen by Guildweaver'}
+      <span className={`gw-tag gw-tag--${confidence?.tone || 'ok'} gw-atlas-loot__evidence`}
+        title={[help, evidence, discovered ? 'Not in any reference loot table: found by Guildweaver players.' : ''].filter(Boolean).join(' ')}>
+        {confidence?.label || 'Seen by Guildweaver'}{discovered ? ' · new' : ''}
+      </span>
+    )
+  }
+  if (row.seenInDungeon) {
+    return (
+      <span className="gw-tag gw-tag--quiet gw-atlas-unverified" title="Guildweaver players saw this item drop in this dungeon, but not tied to this source. The source comes from reference data.">
+        Reference · seen in dungeon
       </span>
     )
   }

@@ -12,6 +12,7 @@ import { professionsTelemetryHandler } from "./handlers/professions.js";
 import { statsTelemetryHandler } from "./handlers/stats.js";
 import { talentsTelemetryHandler } from "./handlers/talents.js";
 import { lootRollTelemetryHandler } from "./handlers/lootRoll.js";
+import { dungeonLootTelemetryHandler } from "./handlers/dungeonLoot.js";
 import { lootCatalogSnapshotTelemetryHandler } from "./handlers/lootCatalogSnapshot.js";
 import { questStateTelemetryHandler } from "./handlers/questState.js";
 
@@ -31,6 +32,7 @@ const handlers = new Map(
     mobLootTelemetryHandler,
     gameItemDefinitionTelemetryHandler,
     lootRollTelemetryHandler,
+    dungeonLootTelemetryHandler,
     lootCatalogSnapshotTelemetryHandler,
     questStateTelemetryHandler,
   ].map((handler) => [handler.eventType, handler]),

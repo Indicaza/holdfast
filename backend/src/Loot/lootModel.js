@@ -13,6 +13,7 @@
 
 import { gameBuildKey } from "../GameData/gameDataCatalog.js";
 import { gameInteger, gameText } from "../GameData/publicGameDataModel.js";
+import { ATTRIBUTION_WORD, attributionOf, validAttribution } from "./lootAttribution.js";
 
 export const PROVENANCES = Object.freeze(["loot_window", "group_roll", "encounter_journal", "external"]);
 export const DUNGEON_TYPES = Object.freeze(["party", "raid"]);
@@ -61,7 +62,10 @@ export function dungeonInstance(raw) {
   return { instanceId, type, name: gameText(raw.name, 120), difficultyId: gameInteger(raw.difficultyId) ?? 0 };
 }
 
-// loot_roll, payload schema 1: one Need/Greed roll one player saw.
+// loot_roll, payload schema 1: one Need/Greed roll one player saw. An
+// `acquired` other than the player's own win (a newer add-on may report
+// who else won, from chat) is accepted and ignored: only "won" with
+// chat_loot_self says the player received it.
 export function validLootRoll({ kind, envelope, payloadSchemaVersion }) {
   const payload = envelope?.payload;
   const item = payload?.item;
@@ -71,9 +75,47 @@ export function validLootRoll({ kind, envelope, payloadSchemaVersion }) {
     && Boolean(String(envelope.characterId || "").trim())
     && gameInteger(item?.itemId, 1) !== null && wishlistItemKey(item.itemId, item.itemKey) !== null
     && gameInteger(payload.startedAt, 1) !== null
-    && (payload.acquired === undefined || payload.acquired === null || (isObject(payload.acquired) && payload.acquired.basis === "chat_loot_self"))
-    && (payload.outcome !== "won" || isObject(payload.acquired))
-    && (payload.context === undefined || isObject(payload.context));
+    && (payload.acquired === undefined || payload.acquired === null
+      || (isObject(payload.acquired) && typeof payload.acquired.basis === "string" && ATTRIBUTION_WORD.test(payload.acquired.basis)))
+    && (payload.outcome !== "won" || (isObject(payload.acquired) && payload.acquired.basis === "chat_loot_self"))
+    && (payload.context === undefined || isObject(payload.context))
+    && validAttribution(payload.attribution) && validAttribution(payload.context?.source?.attribution) && validAttribution(payload.context?.attribution);
+}
+
+// dungeon_loot, payload schema 1: items one player saw in a dungeon whose
+// source the client could not read (Forever hides creature GUIDs, so a loot
+// slot often cannot be tied to its corpse), from a loot window or a loot
+// message in chat. Never a creature's drop, whatever it says: the
+// attribution is always taken as "unattributed". Names no player.
+export const DUNGEON_LOOT_EVIDENCE = Object.freeze(["loot_window", "chat_loot"]);
+const OBSERVATION_ID = /^[\w:.-]{1,160}$/;
+export function validDungeonLoot({ kind, envelope, payloadSchemaVersion }) {
+  const payload = envelope?.payload;
+  const outputs = listOf(payload?.outputs);
+  return kind === "event" && Number(payloadSchemaVersion ?? payload?.schemaVersion) === 1 && payload?.schemaVersion === 1
+    && typeof payload.observationId === "string" && OBSERVATION_ID.test(payload.observationId)
+    && DUNGEON_LOOT_EVIDENCE.includes(payload.evidence)
+    && Boolean(String(envelope.characterId || "").trim()) && Boolean(gameBuildKey(envelope.gameBuild))
+    && validAttribution(payload.attribution)
+    && (payload.recipient === undefined || payload.recipient === null || payload.recipient === "self" || payload.recipient === "group_member")
+    && (payload.source === undefined || isObject(payload.source))
+    && (payload.context === undefined || isObject(payload.context))
+    && outputs !== null && outputs.length > 0 && outputs.length <= 200
+    && outputs.every((output) => gameInteger(output?.itemId, 1) !== null && gameInteger(output.quantity ?? 1, 1, 100000) !== null);
+}
+
+// The creature a roll's item is pinned to, or null: the looter's own client
+// saw the item on exactly one corpse (loot_window_single_source), and no
+// attribution field says otherwise.
+export function pinnedRollSource(payload) {
+  const source = payload?.context?.source;
+  if (!isObject(source) || source.basis !== "loot_window_single_source") return null;
+  // The add-on's own word for a pinned roll is the basis itself.
+  const raw = source.attribution ?? payload.context.attribution ?? payload.attribution;
+  const said = raw === "loot_window_single_source" ? "confirmed" : attributionOf(raw);
+  if (said && said !== "confirmed") return null;
+  const npcId = gameInteger(source.npcId, 1);
+  return npcId ? { npcId, name: gameText(source.name, 120) } : null;
 }
 
 // loot_catalog_snapshot, payload schema 1: the loot the client's Encounter
@@ -111,14 +153,19 @@ export function compareBuilds(left, right) {
 // of evidence behind it (rows of one item and source).
 //   confirmed   seen in that creature's loot window
 //   advertised  the client's journal lists it; nobody has reported seeing it
-//   reported    seen in a group roll here; the source is not pinned down
+//   reported    seen in a group roll here, or in a window that did not tie
+//               it to its corpse; the source is not confirmed
 //   candidate   only an outside table says so
 //   delisted    the journal stopped listing it and nobody saw it since
-export function sourceConfidence(rows = []) {
+// A loot window only confirms a source it names: under no source (the
+// instance itself: an item whose corpse was not pinned down) a sighting is
+// "reported", never "confirmed".
+export function sourceConfidence(rows = [], { sourceKind = null } = {}) {
   const active = (provenance) => rows.find((row) => row.provenance === provenance && row.status === "active");
   const window = active("loot_window");
   const journal = rows.find((row) => row.provenance === "encounter_journal");
   if (journal?.status === "removed" && !(window && window.lastSeenAt > journal.removedAt)) return "delisted";
+  if (window && sourceKind === "instance") return "reported";
   if (window) return "confirmed";
   if (journal?.status === "active") return "advertised";
   if (active("group_roll")) return "reported";

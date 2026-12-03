@@ -93,11 +93,18 @@ export function atlasSummary(instanceId) {
   };
 }
 
-// The catalog's item records of this dungeon by item id: what was observed
-// here. Observed facts win over reference facts.
+// Whether a catalog item was seen dropping here (a loot window or a roll),
+// not only listed by the journal.
+const SIGHTINGS = new Set(["loot_window", "group_roll"]);
+const seenHere = (item) => (item.evidence || []).some((line) => SIGHTINGS.has(line.provenance) && line.status !== "removed");
+
+// The catalog's item records of this dungeon by item id: what players saw
+// drop here, from any source (a reference item marked observed was seen in
+// this dungeon; whose drop it was is the catalog source's business).
+// Observed facts win over reference facts.
 function observedItems(sources) {
   const observed = new Map();
-  for (const source of sources || []) for (const item of source.items || []) if (!observed.has(item.itemId)) observed.set(item.itemId, item);
+  for (const source of sources || []) for (const item of source.items || []) if (!observed.has(item.itemId) && seenHere(item)) observed.set(item.itemId, item);
   return observed;
 }
 
