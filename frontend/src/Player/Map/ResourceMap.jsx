@@ -125,12 +125,26 @@ function usePreloadArt(enabled) {
 // only move textures the browser already has: nothing is repainted. (Drawn
 // as SVG <image>s under one transform, every zone in view was re-rasterized
 // on every frame of a pan or zoom.)
+// Pixels of the world map image (1002 × 668) taken by its feathered edge.
+const WORLD_ART_EDGE = 56
+
 function ArtLayer({ view, size, layers, dim }) {
   const scale = fitScale(size) * view.k
   const originX = size.width / 2 - view.x * scale
   const originY = size.height / 2 - view.y * scale
+  // The world map's painted edge is a 55px feathered fade to nothing; it is
+  // cut off (CSS clip-path on .gw-rmap__world-art) and the map gets a crisp
+  // rim here instead, so it sits on the surround with a clean, hard edge.
+  const world = layers.find((layer) => layer.mapId === AZEROTH_MAP_ID && layer.opacity > 0.005)
+  const edge = world ? {
+    left: originX + (world.rect.x + (WORLD_ART_EDGE / WORLD_ART.width) * world.rect.width) * scale,
+    top: originY + (world.rect.y + (WORLD_ART_EDGE / WORLD_ART.height) * world.rect.height) * scale,
+    width: world.rect.width * (1 - (2 * WORLD_ART_EDGE) / WORLD_ART.width) * scale,
+    height: world.rect.height * (1 - (2 * WORLD_ART_EDGE) / WORLD_ART.height) * scale,
+  } : null
   return (
     <div className="gw-rmap__art" aria-hidden="true">
+      {edge ? <div className="gw-rmap__world-frame" style={{ ...edge, opacity: world.opacity }} /> : null}
       {layers.map(({ mapId, rect, opacity, className }) => (opacity > 0.005 ? (
         <img
           key={mapId}
