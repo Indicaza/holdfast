@@ -228,12 +228,12 @@ const CategoryList = memo(function CategoryList({ categories, picked, onPick }) 
     const expanded = onPath && children.length > 0
     return (
       <li key={path} role="treeitem" aria-selected={exact} aria-expanded={children.length ? expanded : undefined}>
-        <button type="button" className={`ah-cat gw-tactile${onPath ? ' is-selected' : ''}`}
-          aria-expanded={children.length ? expanded : undefined} onClick={() => onPick(keys, !children.length)} aria-current={exact ? 'true' : undefined} style={{ '--ah-category-depth': depth }}>
+        <button type="button" className={`ah-cat gw-tactile${depth ? ' ah-cat--nested' : ' ah-cat--root'}${children.length ? '' : ' ah-cat--leaf'}${onPath ? ' is-selected' : ''}`}
+          aria-expanded={children.length ? expanded : undefined} onClick={() => onPick(keys, !children.length)} aria-current={exact ? 'true' : undefined}>
           {children.length ? <Icon className={expanded ? 'ah-cat-chevron is-open' : 'ah-cat-chevron'} name="chevron" size={14} /> : <span className="ah-cat-leaf" aria-hidden="true" />}
           <span className="ah-cat__label">{node.label}</span>
         </button>
-        {expanded ? <ul role="group">{render(children, keys, depth + 1)}</ul> : null}
+        {expanded ? <ul role="group" className="ah-cats__branch">{render(children, keys, depth + 1)}</ul> : null}
       </li>
     )
   })

@@ -1698,42 +1698,126 @@
   }
 }
 
-/* The open sea under the game's maps: the world map's olive parchment, with
-   grain and mottling. Painted once on the stage, so it costs nothing while
-   the map moves; the maps' feathered edges melt into it. */
+/* Around the game's world map: neutral smoked graphite, so the parchment
+   reads as a map laid on a dark glass table, not a muddy blur. Faint grain
+   and a soft vignette; painted once on the stage, so it costs nothing while
+   the map moves, and the maps' feathered edges fade into it. */
 .gw-rmap.has-art .gw-rmap__stage {
-  background-color: #857a54;
+  background-color: #15171b;
   background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='g' x='0' y='0' width='1' height='1'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .22 0 0 0 0 .18 0 0 0 0 .1 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E"),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='640'%3E%3Cfilter id='m' x='0' y='0' width='1' height='1'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.006' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .36 0 0 0 0 .46 0 0 0 0 .44 0 0 0 .8 -.3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23m)'/%3E%3C/svg%3E"),
-    radial-gradient(140% 120% at 50% 45%, transparent 45%, rgba(38, 28, 12, 0.55));
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='g' x='0' y='0' width='1' height='1'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E"),
+    radial-gradient(120% 95% at 50% 42%, rgba(52, 57, 66, 0.55), transparent 62%),
+    radial-gradient(150% 130% at 50% 50%, transparent 55%, rgba(0, 0, 0, 0.55));
 }
 
 /* ------------------------------------------------- Dungeon entrance pins */
-.gw-rmap__pin {
+.gw-rmap .gw-rmap__pin {
+  /* An instance portal: a glowing swirl in a dark stone ring. Blue for a
+     dungeon, green for a raid (as the game's portals are). */
+  --portal-core: #d9f4ff;
+  --portal-mid: #3a9bf0;
+  --portal-edge: #0d2f6e;
+  --portal-glow: rgba(70, 160, 255, 0.55);
   position: absolute;
-  /* Placed with left/top: .gw-rmap button forces transform: none. */
+  /* Placed with left/top: .gw-rmap button forces transform: none. The
+     marker stays centred on the entrance. */
   top: var(--y);
   left: var(--x);
-  margin: -13px 0 0 -13px;
+  margin: -14px 0 0 -14px;
   display: grid;
   place-items: center;
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   padding: 0;
-  border: 2px solid var(--gw-loot);
-  border-radius: 7px;
-  background: rgba(6, 8, 12, 0.9);
-  color: var(--gw-loot);
+  --interactive-radius: 50%;
+  border: 2px solid #23262c;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 50%, var(--portal-core) 0 12%, var(--portal-mid) 45%, var(--portal-edge) 100%);
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.55),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.12),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.45),
+    0 0 10px 1px var(--portal-glow),
+    0 2px 5px rgba(0, 0, 0, 0.6);
+  color: var(--portal-core);
   cursor: pointer;
   pointer-events: auto;
+  transition: box-shadow 140ms ease-out, border-color 140ms ease-out;
 }
 
-.gw-rmap__pin--raid { border-color: var(--gw-bad); color: var(--gw-bad); }
+.gw-rmap .gw-rmap__pin--raid {
+  --portal-core: #e6ffd2;
+  --portal-mid: #4fc24a;
+  --portal-edge: #0f4419;
+  --portal-glow: rgba(96, 220, 90, 0.5);
+}
+
+.gw-rmap__portal {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.45));
+}
+
+.gw-rmap__portal-swirl {
+  transform-origin: 16px 16px;
+  transition: transform 600ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.gw-rmap__pin:hover .gw-rmap__portal-swirl,
+.gw-rmap__pin:focus-visible .gw-rmap__portal-swirl {
+  transform: rotate(-120deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gw-rmap__portal-swirl { transition: none; }
+}
+
 /* A spot linked from elsewhere (a quest giver, a turn-in): ?mark= on the map. */
-.gw-rmap__pin--waypoint { border-color: var(--gw-accent); background: var(--gw-accent); color: #111; box-shadow: 0 0 0 4px color-mix(in srgb, var(--gw-accent) 30%, transparent); }
-.gw-rmap__pin:hover,
-.gw-rmap__pin:focus-visible { background: var(--gw-raise); outline: 2px solid var(--gw-accent); outline-offset: 2px; }
+.gw-rmap .gw-rmap__pin--waypoint {
+  --interactive-radius: 7px;
+  --portal-glow: color-mix(in srgb, var(--gw-accent) 45%, transparent);
+  border-color: var(--gw-accent);
+  border-radius: 7px;
+  background: var(--gw-accent);
+  color: #111;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--gw-accent) 30%, transparent);
+}
+
+.gw-rmap .gw-rmap__pin:hover,
+.gw-rmap .gw-rmap__pin:focus-visible {
+  border-color: #e9edf3;
+  outline: 2px solid var(--gw-accent);
+  outline-offset: 2px;
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.55),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.35),
+    0 0 16px 3px var(--portal-glow),
+    0 2px 5px rgba(0, 0, 0, 0.6);
+}
+
+.gw-rmap .gw-rmap__pin--waypoint:hover,
+.gw-rmap .gw-rmap__pin--waypoint:focus-visible {
+  border-color: var(--gw-accent);
+  background: var(--gw-raise);
+  color: var(--gw-accent);
+}
+
+/* The Entrances toggle wears a small dungeon portal. */
+.gw-rmap__entrances-mark {
+  display: grid;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #d9f4ff 0 12%, #3a9bf0 45%, #0d2f6e 100%);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5);
+  color: #d9f4ff;
+}
+
+.gw-rmap__entrances[aria-pressed="false"] .gw-rmap__entrances-mark {
+  filter: saturate(0.25) brightness(0.8);
+}
 
 .gw-mapview__layers {
   display: flex;
