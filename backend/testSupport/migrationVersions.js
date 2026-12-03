@@ -8,7 +8,7 @@ import { archiveMigrations } from "../src/Archive/migrations/index.js";
 
 export const BASE_MIGRATION_VERSIONS = Object.freeze(Array.from({ length: 26 }, (_, index) => index + 1));
 
-export const POST_ARCHIVE_MIGRATION_VERSIONS = Object.freeze([31]);
+export const POST_ARCHIVE_MIGRATION_VERSIONS = Object.freeze([31, 32]);
 
 export function expectedMigrationVersions() {
   return [

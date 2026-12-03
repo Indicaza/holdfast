@@ -561,7 +561,11 @@ export function bossLoot(boss = {}, detail = {}) {
       continue
     }
     const elsewhere = byKey.get(ref.itemKey)
-    mine.push({ item: elsewhere ? mergeItem(elsewhere.item, ref) : ref, source: boss.name, sourceKey: `boss:${name}`, boss: true, observed: ref.observed === true, reference: true })
+    // The server's `observed` on a reference item means "seen in this
+    // dungeon", not "seen from this boss": only the boss's own catalog rows
+    // (above) are.
+    mine.push({ item: elsewhere ? mergeItem(elsewhere.item, ref) : ref, source: boss.name, sourceKey: `boss:${name}`, boss: true, observed: false,
+      seenInDungeon: ref.observed === true, reference: true })
     have.add(ref.itemKey)
   }
   // The boss's own drops only ForeverDB lists (a WoW Forever source, not Classic reference).
@@ -573,6 +577,13 @@ export function bossLoot(boss = {}, detail = {}) {
   }
   const observed = observedLootOf(boss)
   return mine.map((row) => ({ ...row, bossKey: bossKey(boss), sourceKind: 'boss', observedRate: observed ? observedRateOf(observed, row.item.itemId) : null }))
+}
+
+// Whether a row is loot Guildweaver players saw drop from its source: an
+// observed catalog row, except one the journal only lists.
+const UNSEEN_CONFIDENCE = new Set(['advertised', 'delisted', 'candidate'])
+export function seenByGuildweaver(row = {}) {
+  return Boolean(row.observed) && !UNSEEN_CONFIDENCE.has(row.item?.confidence)
 }
 
 // ------------------------------------------------------------ Source names
@@ -661,7 +672,8 @@ export function lootBySource(detailInput = {}, atlasInput = null) {
     if (at !== undefined) {
       const prior = source.rows[at]
       source.rows[at] = { ...prior, item: prior.observed ? mergeItem(prior.item, row.item) : mergeItem(row.item, prior.item),
-        observed: prior.observed || row.observed, reference: prior.reference || row.reference, observedRate: prior.observedRate ?? row.observedRate ?? null }
+        observed: prior.observed || row.observed, seenInDungeon: Boolean(prior.seenInDungeon || row.seenInDungeon), reference: prior.reference || row.reference,
+        observedRate: prior.observedRate ?? row.observedRate ?? null }
       return
     }
     positions.get(source.key).set(row.item.itemKey, source.rows.length)
@@ -686,7 +698,7 @@ export function lootBySource(detailInput = {}, atlasInput = null) {
     const observed = observedLootOf(rare)
     for (const raw of Array.isArray(rare.referenceLoot) ? rare.referenceLoot : []) {
       const ref = referenceItem(raw)
-      if (ref) add(source, { item: withFacts(ref), observed: ref.observed === true, reference: true, observedRate: observed ? observedRateOf(observed, ref.itemId) : null })
+      if (ref) add(source, { item: withFacts(ref), observed: false, seenInDungeon: ref.observed === true, reference: true, observedRate: observed ? observedRateOf(observed, ref.itemId) : null })
     }
   }
   const creatureSource = (npcId, name) => {
@@ -728,7 +740,7 @@ export function lootBySource(detailInput = {}, atlasInput = null) {
     const source = open(`quest:${quest.questId ?? normalizedName(quest.name)}`, { kind: 'quest', name: quest.name || 'Unnamed quest', questId: quest.questId ?? null })
     for (const raw of rewards) {
       const ref = referenceItem(raw)
-      if (ref) add(source, { item: withFacts(ref), observed: ref.observed === true, reference: true, choice: raw?.choice === true })
+      if (ref) add(source, { item: withFacts(ref), observed: false, seenInDungeon: ref.observed === true, reference: true, choice: raw?.choice === true })
     }
   }
 

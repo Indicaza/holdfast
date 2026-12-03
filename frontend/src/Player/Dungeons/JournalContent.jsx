@@ -13,6 +13,7 @@ import {
   provenanceCopy,
   quickGuide,
   revealSource,
+  seenByGuildweaver,
   withAtlasOpen,
 } from './atlasModel.js'
 import { LootList, SourceGroups, UnverifiedBadge } from './AtlasLoot.jsx'
@@ -433,7 +434,7 @@ export function LootSection({ groups, items, character, atlas, lootProps, select
   const usableKeys = useMemo(() => new Set(gearTargets(items, character, atlas).map((row) => row.item.itemKey)), [items, character, atlas])
   const all = groups.flatMap((group) => group.sources.flatMap((source) => source.rows))
   const hasReference = all.some((row) => row.reference && !row.observed)
-  const filter = (row) => (kind === 'observed' ? row.observed : kind === 'reference' ? !row.observed : true) && (!usable || usableKeys.has(row.item.itemKey)) && (!wantedOnly || (lootProps.wishes?.has(row.item.itemKey) && lootProps.wishes.get(row.item.itemKey).state !== 'acquired'))
+  const filter = (row) => (kind === 'observed' ? seenByGuildweaver(row) : kind === 'reference' ? !row.observed : true) && (!usable || usableKeys.has(row.item.itemKey)) && (!wantedOnly || (lootProps.wishes?.has(row.item.itemKey) && lootProps.wishes.get(row.item.itemKey).state !== 'acquired'))
   const matching = all.filter(filter).length
   const silent = atlas.bosses.filter((boss) => !groups.some((group) => group.sources.some((source) => source.key === `boss:${bossKey(boss)}`)))
   useEffect(() => {

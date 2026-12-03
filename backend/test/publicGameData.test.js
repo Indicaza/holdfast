@@ -36,8 +36,14 @@ test('validates exact corpse attribution, ignores empty windows, and bounds iden
   for (const change of [{ schemaVersion: 2 }, { activity: 'skinning' }, { outputs: [] }, { outputs: Array(201).fill(mob.payload.outputs[0]) },
     { outputs: [{ itemId: -1, quantity: 1 }] }, { outputs: [{ itemId: 2589, quantity: 0 }] },
     { outputs: [{ itemId: 2589, quantity: 100001 }] }, { outputs: [{ itemId: 2589, quantity: 1.5 }] },
-    { source: { npcId: 638 } }, { capture: { attribution: 'target_guess', visibility: 'visible_to_observer', yieldBasis: 'loot_window' } },
+    { source: { npcId: 638 } }, { capture: { visibility: 'visible_to_observer', yieldBasis: 'loot_window' } },
+    { capture: { attribution: 'Not A Word!', visibility: 'visible_to_observer', yieldBasis: 'loot_window' } },
+    { outputs: [{ itemId: 2589, quantity: 1, attribution: { confidence: 7 } }] },
   ]) assert.equal(validMobLoot({ kind: 'event', envelope: changedMob(change) }), false, JSON.stringify(change));
+  // An attribution word this server does not know is accepted, and worth
+  // "uncertain" (Loot/lootAttribution.js): it never ties an item to the corpse.
+  assert.equal(validMobLoot({ kind: 'event', envelope: changedMob({ capture: { attribution: 'target_guess', visibility: 'visible_to_observer', yieldBasis: 'loot_window' } }) }), true);
+  assert.equal(validMobLoot({ kind: 'event', envelope: changedMob({ outputs: [{ itemId: 2589, quantity: 1, attribution: 'uncertain' }] }) }), true);
   for (const guid of ['Player-1-abc', 'Creature-0-1-36-3-639-xyz', 'GameObject-0-1-36-3-639-000001']) {
     assert.equal(validMobLoot({ kind: 'event', envelope: changedMob({}, guid) }), false);
   }

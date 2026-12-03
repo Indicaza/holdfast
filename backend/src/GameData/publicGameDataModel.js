@@ -1,5 +1,6 @@
 import { withoutAddonRows } from "../Items/tooltipRows.js";
 import { gameBuildKey } from "./gameDataCatalog.js";
+import { validAttribution } from "../Loot/lootAttribution.js";
 
 // Resources found at their own fixed spots. Where one is says nothing about
 // who found it, so one report is enough to publish its location. Creatures and
@@ -133,12 +134,17 @@ export function validMobLoot({ kind, envelope, payloadSchemaVersion }) {
     && typeof source.guid === "string" && source.guid.length <= 128 && /^(Creature|Vehicle)-[0-9]+-[0-9]+-[0-9]+-[0-9]+-[0-9]+-[0-9a-fA-F]+$/.test(source.guid)
     && gameInteger(source.npcId, 1) !== null && Number(parts[5]) === source.npcId
     && Boolean(gameContext(envelope).gameBuild && gameText(envelope.realm, 96) && gameText(envelope.region, 16))
-    && payload?.capture?.attribution === "loot_source_pairs" && payload.capture.visibility === "visible_to_observer"
+    // Any attribution word is accepted (Loot/lootAttribution.js decides what
+    // it is worth); only "loot_source_pairs" or "confirmed" ties an item to
+    // this corpse.
+    && typeof payload?.capture?.attribution === "string" && validAttribution(payload.capture.attribution)
+    && validAttribution(payload.attribution) && payload.capture.visibility === "visible_to_observer"
     && payload.capture.yieldBasis === "loot_window" && validInspection(payload.capture)
     // No items is a window too, but only when the add-on says it saw the whole of it.
     && Array.isArray(payload.outputs) && (payload.outputs.length > 0 || payload.capture.inspection === "complete") && payload.outputs.length <= 200
     && new Set(payload.outputs.map((entry) => gameInteger(entry?.itemId, 1))).size === payload.outputs.length
-    && payload.outputs.every((output) => gameInteger(output?.itemId, 1) !== null && gameInteger(output.quantity, 1, 100000) !== null);
+    && payload.outputs.every((output) => gameInteger(output?.itemId, 1) !== null && gameInteger(output.quantity, 1, 100000) !== null
+      && validAttribution(output.attribution));
 }
 
 export function validGameItem({ kind, envelope, payloadSchemaVersion }) {

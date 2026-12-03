@@ -162,3 +162,21 @@ export const dungeonLootMigration = {
     }
   },
 };
+
+// One row per thing the dungeon loot catalog has counted once: an item on
+// one corpse (its GUID on its realm and build, never the observer's locale
+// or account), under the source it was counted for. Several players looting
+// one corpse, in any client language, or the same window sent again, add
+// one sighting (docs/observed-dungeon-loot.md, "Counting"). Holds no player.
+export const dungeonLootSightingsMigration = {
+  version: 32,
+  name: "dungeon_loot_sightings",
+  up(db) {
+    db.exec(`
+      CREATE TABLE dungeon_loot_sightings (
+        sighting_key TEXT PRIMARY KEY,
+        first_seen_at TEXT NOT NULL
+      ) WITHOUT ROWID;
+    `);
+  },
+};

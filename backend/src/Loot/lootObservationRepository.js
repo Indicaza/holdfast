@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 
 import { loadAtlas, loadReferenceData } from "../Atlas/atlasData.js";
 import { gameContext } from "../GameData/publicGameDataModel.js";
+import { outputsByAttribution } from "./lootAttribution.js";
 
 // Guildweaver's own observed drop rates (docs/loot-sources.md, "Observed
 // drop rates"). The evidence is one row per physical corpse of an atlas boss
@@ -97,7 +98,11 @@ export function recordLootOpportunityInDatabase(db, { envelope, memberId }) {
   if (!Number.isSafeInteger(npcId) || !atlasCreatureIds().has(npcId)) return null;
   const build = buildOf(envelope);
   if (!build) return null;
-  const inspection = INSPECTIONS.has(payload?.capture?.inspection) ? payload.capture.inspection : "legacy";
+  // An item the window did not tie to this corpse is not this corpse's drop,
+  // and a window with such an item did not show the corpse's whole loot.
+  const { confirmed, unconfirmed } = outputsByAttribution(payload);
+  const said = INSPECTIONS.has(payload?.capture?.inspection) ? payload.capture.inspection : "legacy";
+  const inspection = said === "complete" && unconfirmed.length ? "partial" : said;
   const key = hash(["corpse", build, envelope.region, envelope.realm, payload.source.guid]);
   const at = new Date(Number(envelope.capturedAt) > 1e11 ? Number(envelope.capturedAt) : Number(envelope.capturedAt) * 1000);
   const observedAt = Number.isNaN(at.getTime()) ? new Date(0).toISOString() : at.toISOString();
@@ -120,7 +125,7 @@ export function recordLootOpportunityInDatabase(db, { envelope, memberId }) {
     db.prepare("UPDATE loot_opportunities SET observers = observers + 1 WHERE id = ?").run(id);
   }
   const insert = db.prepare("INSERT OR IGNORE INTO loot_opportunity_items (opportunity_id, item_id) VALUES (?, ?)");
-  for (const output of payload.outputs || []) {
+  for (const output of confirmed) {
     const itemId = Number(output?.itemId);
     if (Number.isSafeInteger(itemId) && itemId > 0) insert.run(id, itemId);
   }

@@ -101,7 +101,7 @@ export function filterOptions(sources = [], { all = false } = {}) {
 export const CONFIDENCE = Object.freeze({
   confirmed: { label: 'Seen dropping', tone: 'ok', help: 'Players saw it in this source\'s loot window.' },
   advertised: { label: 'Listed by the game', tone: 'info', help: 'The game\'s own journal lists it here. No player has reported seeing it drop yet.' },
-  reported: { label: 'Seen in a roll', tone: 'quiet', help: 'It was rolled for in this dungeon. Which creature dropped it is not known.' },
+  reported: { label: 'Seen in dungeon', tone: 'quiet', help: 'Players saw it drop in this dungeon (a roll, or a loot window that did not tie it to a corpse). Which creature dropped it is not confirmed.' },
   candidate: { label: 'Unconfirmed', tone: 'quiet', help: 'Only an outside loot table says so. Nothing in the game has confirmed it.' },
   delisted: { label: 'No longer listed', tone: 'warn', help: 'The game\'s journal stopped listing it, and nobody has seen it drop since. It may have been removed.' },
 })

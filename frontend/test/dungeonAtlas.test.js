@@ -17,6 +17,7 @@ import {
   bossLoot,
   fitText,
   lootBySource,
+  seenByGuildweaver,
   sourceDisplayName,
   withCanonicalSources,
   defaultRole,
@@ -520,6 +521,23 @@ test('a reference boss drop the catalog saw from another source is not "seen" fr
   // Its facts (name, icon) still come from the catalog.
   assert.equal(row.item.name, 'Corsair\'s Overshirt')
   assert.equal(row.item.iconFileDataId, 42)
+})
+
+test('a reference item the server says was observed in the dungeon is not the boss\'s sighting', () => {
+  // The catalog saw the Overshirt only from a trash mob; the server's reference item says observed (in this dungeon).
+  const detail = { sources: [{ key: 'creature:657', kind: 'creature', name: 'Defias Pirate', npcIds: [657], items: [{ itemKey: 'i:5202', itemId: 5202, name: "Corsair's Overshirt", confidence: 'confirmed' }] }] }
+  const boss = { npcId: 639, name: 'Edwin VanCleef', referenceLoot: [{ itemId: 5202, observed: true }] }
+  const [row] = bossLoot(boss, detail)
+  assert.equal(row.observed, false)
+  assert.equal(row.seenInDungeon, true)
+  assert.equal(seenByGuildweaver(row), false)
+  const groups = lootBySource({ ...detail, atlas: { bosses: [boss], rares: [{ npcId: 3586, name: 'Miner Johnson', referenceLoot: [{ itemId: 5443, observed: true }] }] } })
+  const rare = groups.flatMap((group) => group.sources).find((source) => source.kind === 'rare')
+  assert.equal(rare.rows[0].observed, false)
+  assert.equal(rare.rows[0].seenInDungeon, true)
+  // The boss's own catalog rows are its sightings; a journal-only listing is not one.
+  assert.equal(seenByGuildweaver({ observed: true, item: { confidence: 'confirmed' } }), true)
+  assert.equal(seenByGuildweaver({ observed: true, item: { confidence: 'advertised' } }), false)
 })
 
 test('card art: published art wins, a wing uses its dungeon art, a Forever dungeon without art falls back', () => {

@@ -16,7 +16,7 @@ import { publicGameDataMigration, worldAtlasIndexMigration } from "../GameData/p
 import { guildweaverTablesMigration } from "./guildweaverTablesMigration.js";
 import { guildDirectoryMigration } from "../Guild/Directory/guildDirectoryMigration.js";
 import { guildScopedOperationsMigration } from "./guildScopedOperationsMigration.js";
-import { dungeonLootMigration } from "../Loot/lootMigration.js";
+import { dungeonLootMigration, dungeonLootSightingsMigration } from "../Loot/lootMigration.js";
 import { lootObservationMigration } from "../Loot/lootObservationRepository.js";
 import { atlasEditorialMigration } from "../Atlas/Editorial/editorialMigration.js";
 import { archiveMigrations } from "../Archive/migrations/index.js";
@@ -843,6 +843,7 @@ const migrations = [
   // Versions 27-30, reserved for the archive lifecycle (src/Archive/migrations).
   ...archiveMigrations,
   worldAtlasIndexMigration,
+  dungeonLootSightingsMigration,
 ];
 
 function configureDatabase(db) {

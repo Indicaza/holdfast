@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { array } from "../Character/Telemetry/luaList.js";
+import { outputsByAttribution } from "../Loot/lootAttribution.js";
 import { gameContext, gameInteger, gameText, publicItemDefinition, validGameItem } from "./publicGameDataModel.js";
 
 function hash(values) {
@@ -79,15 +80,22 @@ function insertLoot(db, observation, outputs) {
   return { status: "recorded", observationId: row.id, newItemIds };
 }
 
+// A corpse's loot window. Only items the window tied to this corpse
+// (confirmed attribution, Loot/lootAttribution.js) become the creature's
+// loot here; the others are still learned as items, and the dungeon loot
+// catalog keeps them without a source.
 export function recordMobLootInDatabase(db, { envelope, memberId }) {
   const payload = envelope.payload;
   const context = gameContext(envelope);
+  const { confirmed, unconfirmed } = outputsByAttribution(payload);
+  const capturedAt = timestamp(envelope.capturedAt);
+  for (const output of unconfirmed) learnPublicItemInDatabase(db, output, context, { capturedAt });
   return insertLoot(db, { ...context,
     key: hash(["corpse", context.gameBuild, context.locale, envelope.region, envelope.realm, payload.source.guid]),
     contributor: hash([memberId]), activity: "corpse_loot", discipline: "loot",
     source: { kind: "creature", id: payload.source.npcId, name: payload.source.name },
-    location: payload.context?.location, instance: payload.context?.instance, capturedAt: timestamp(envelope.capturedAt),
-  }, payload.outputs);
+    location: payload.context?.location, instance: payload.context?.instance, capturedAt,
+  }, confirmed);
 }
 
 export function recordGatheringFactsInDatabase(db, observationId, locale = "und") {

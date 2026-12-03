@@ -20,7 +20,8 @@ import { observedItemDefinitionsInDatabase } from "../GameData/publicGameDataRep
 import { itemsInDatabase } from "../Market/marketRepository.js";
 import { inventoryTypeIndex } from "../Market/marketCategories.js";
 import { referenceItemFacts, referenceSourcesOf } from "../Atlas/referenceLoot.js";
-import { bestConfidence, compareBuilds, CONFIDENCE_ORDER, dungeonInstance, isObject, listOf, normalizedName, slotLabel, sourceConfidence,
+import { outputsByAttribution } from "./lootAttribution.js";
+import { bestConfidence, compareBuilds, CONFIDENCE_ORDER, dungeonInstance, isObject, listOf, normalizedName, pinnedRollSource, slotLabel, sourceConfidence,
   wishlistItemKey } from "./lootModel.js";
 
 const REVISION_KEY = "dungeon_loot_revision";
@@ -126,24 +127,111 @@ function touchEntry(db, batch, entry) {
   return "created";
 }
 
-// A corpse's loot window inside a dungeon: each item the observation had
-// not reported before is one sighting from that creature.
-export function recordLootWindowInDatabase(db, { envelope, newItemIds = [] }) {
+// The catalog counts a sighting once: an item on one corpse (its GUID on
+// its realm and game build; never the observer's locale or account), under
+// the source it is counted for. True the first time (dungeon_loot_sightings).
+function firstSighting(db, parts, at) {
+  return db.prepare("INSERT OR IGNORE INTO dungeon_loot_sightings (sighting_key, first_seen_at) VALUES (?, ?)").run(hash(parts), at).changes > 0;
+}
+
+// A corpse's loot window inside a dungeon. `itemIds` are the confirmed items
+// to count (live ingestion passes the ones the observation had not reported
+// before); each becomes one sighting from that creature. Items the window
+// did not tie to the corpse (Loot/lootAttribution.js) are sightings in the
+// dungeon with no source: never the creature's, never a boss's.
+export function projectLootWindowInDatabase(db, { envelope, itemIds = [], includeUnconfirmed = true }) {
   const payload = envelope?.payload;
   const instance = dungeonInstance(payload?.context?.instance);
   const npcId = gameInteger(payload?.source?.npcId, 1);
-  if (!instance || !npcId || !newItemIds.length) return { status: "skipped" };
+  const unconfirmed = includeUnconfirmed ? outputsByAttribution(payload).unconfirmed : [];
+  if (!instance || !npcId || (!itemIds.length && !unconfirmed.length)) return { status: "skipped", counted: 0 };
   const at = isoTime(envelope.capturedAt);
+  const build = gameBuildKey(envelope.gameBuild);
+  const corpse = ["corpse", build, String(envelope.region || ""), String(envelope.realm || ""), String(payload.source.guid || "")];
   const batch = changeBatch(db, at);
   noteInstance(db, instance, at);
-  const quest = new Set((listOf(payload.outputs) || []).filter((output) => output?.isQuestItem === true).map((output) => output.itemId));
-  for (const itemId of newItemIds) {
-    // Quest drops depend on who is on the quest; they are not gear.
-    if (quest.has(itemId)) continue;
-    touchEntry(db, batch, { instanceId: instance.instanceId, difficultyId: instance.difficultyId, sourceKind: "creature", sourceId: npcId,
-      sourceName: gameText(payload.source.name, 120), itemId, provenance: "loot_window", at, build: gameBuildKey(envelope.gameBuild) });
+  // Quest drops depend on who is on the quest; they are not gear.
+  const quest = new Set((listOf(payload.outputs) || []).filter((output) => output?.isQuestItem === true).map((output) => gameInteger(output.itemId, 1)));
+  const scope = { instanceId: instance.instanceId, difficultyId: instance.difficultyId, provenance: "loot_window", at, build };
+  let counted = 0;
+  for (const itemId of itemIds) {
+    if (quest.has(itemId) || !firstSighting(db, [...corpse, itemId, "creature"], at)) continue;
+    touchEntry(db, batch, { ...scope, sourceKind: "creature", sourceId: npcId, sourceName: gameText(payload.source.name, 120), itemId });
+    counted += 1;
   }
-  return { status: "recorded", revision: batch.changed ? batch.revision() : null };
+  for (const output of unconfirmed) {
+    const itemId = gameInteger(output?.itemId, 1);
+    if (!itemId || quest.has(itemId) || !firstSighting(db, [...corpse, itemId, "instance"], at)) continue;
+    touchEntry(db, batch, { ...scope, sourceKind: "instance", sourceId: 0, sourceName: "", itemId });
+    counted += 1;
+  }
+  return { status: "recorded", counted, revision: batch.changed ? batch.revision() : null };
+}
+
+// Live ingestion of a mob_loot event: the items the observation had not
+// reported before (GameData/publicGameDataProjection.js), counted once per
+// corpse whoever reported them.
+export function recordLootWindowInDatabase(db, { envelope, newItemIds = [] }) {
+  return projectLootWindowInDatabase(db, { envelope, itemIds: newItemIds });
+}
+
+// Two guildmates looking at the same corpse, or reading the same loot
+// message, report it within seconds of each other. Without a corpse GUID
+// the match is the dungeon, build, realm and what was seen, in the same or
+// the neighbouring DUNGEON_LOOT_BUCKET_SECONDS window; merging two real,
+// identical sightings that close together only undercounts.
+const DUNGEON_LOOT_BUCKET_SECONDS = 120;
+
+function seenNearby(db, parts, seconds, at) {
+  const bucket = Math.floor(seconds / DUNGEON_LOOT_BUCKET_SECONDS);
+  const keys = [bucket - 1, bucket, bucket + 1].map((value) => hash([...parts, value]));
+  const known = db.prepare("SELECT 1 FROM dungeon_loot_sightings WHERE sighting_key = ?");
+  if (keys.some((key) => known.get(key))) return true;
+  db.prepare("INSERT OR IGNORE INTO dungeon_loot_sightings (sighting_key, first_seen_at) VALUES (?, ?)").run(keys[1], at);
+  return false;
+}
+
+// dungeon_loot: items seen in a dungeon with no readable source (Forever's
+// hidden creature GUIDs, or a loot message). Each item is one sighting in
+// the dungeon under no source: never a creature's or a boss's, never in a
+// drop rate. A resend of the same observation counts nothing; so does the
+// same window or message reported by another guildmate.
+export function recordDungeonLootInDatabase(db, { envelope, memberId, rawCharacterId }) {
+  const payload = envelope?.payload;
+  const instance = dungeonInstance(payload?.context?.instance);
+  if (!instance) return { status: "skipped", counted: 0 };
+  const build = gameBuildKey(envelope.gameBuild);
+  const observedSeconds = gameInteger(payload.capture?.observedAt, 1) ?? gameInteger(envelope.capturedAt, 1) ?? 0;
+  const at = isoTime(observedSeconds || envelope.capturedAt);
+  const outputs = (listOf(payload.outputs) || []).filter((output) => gameInteger(output?.itemId, 1) && output.isQuestItem !== true);
+  const context = gameContext(envelope);
+  for (const output of outputs) learnPublicItemInDatabase(db, output, context, { capturedAt: at });
+  if (!outputs.length) return { status: "skipped", counted: 0 };
+  const observer = ["dungeon_loot", String(memberId), String(rawCharacterId || envelope.characterId || ""), payload.observationId];
+  if (!firstSighting(db, observer, at)) return { status: "duplicate", counted: 0 };
+  const place = [payload.evidence, build, String(envelope.region || ""), String(envelope.realm || ""), instance.instanceId, instance.difficultyId];
+  const contents = outputs.map((output) => `${gameInteger(output.itemId, 1)}x${gameInteger(output.quantity ?? 1, 1) ?? 1}`).sort();
+  if (seenNearby(db, [...place, contents.join(",")], observedSeconds, at)) return { status: "seen_by_another", counted: 0 };
+  const batch = changeBatch(db, at);
+  noteInstance(db, instance, at);
+  let counted = 0;
+  for (const itemId of new Set(outputs.map((output) => gameInteger(output.itemId, 1)))) {
+    touchEntry(db, batch, { instanceId: instance.instanceId, difficultyId: instance.difficultyId, sourceKind: "instance", sourceId: 0, sourceName: "",
+      itemId, provenance: "loot_window", at, build });
+    counted += 1;
+  }
+  return { status: "recorded", counted, revision: batch.changed ? batch.revision() : null };
+}
+
+// Two clients in one group start the same roll within a second or two of
+// each other; two different rolls of one item in one dungeon this close
+// together are rare, and merging them only undercounts.
+const ROLL_MATCH_SECONDS = 120;
+
+function sameRollSeenByAnother(db, { rowId, memberId, rawCharacterId, itemId, instance, build, pinned, startedAt }) {
+  return Boolean(db.prepare(`SELECT 1 FROM loot_roll_events WHERE id <> ? AND item_id = ? AND instance_id = ? AND COALESCE(difficulty_id, -1) = ?
+    AND game_build = ? AND source_npc_id IS ? AND ABS(started_at - ?) <= ? AND NOT (member_id = ? AND raw_character_id = ?) LIMIT 1`)
+    .get(rowId, itemId, instance.instanceId, instance.difficultyId ?? -1, build, pinned, startedAt, ROLL_MATCH_SECONDS, String(memberId), rawCharacterId));
 }
 
 // A Need/Greed roll one player saw. Private (it names the account); the
@@ -156,7 +244,8 @@ export function recordLootRollInDatabase(db, { envelope, memberId, rawCharacterI
   const rollKey = hash(["roll", String(memberId), String(envelope.installationId || ""), payload.rollKey]);
   const now = Math.floor(Date.now() / 1000);
   const instance = dungeonInstance(payload.context?.instance);
-  const pinned = payload.context?.source?.basis === "loot_window_single_source" ? gameInteger(payload.context.source.npcId, 1) : null;
+  const pinnedSource = pinnedRollSource(payload);
+  const pinned = pinnedSource?.npcId ?? null;
   const acquiredBasis = payload.outcome === "won" ? String(payload.acquired?.basis || "") : "";
   const existing = db.prepare("SELECT id, outcome FROM loot_roll_events WHERE roll_key = ?").get(rollKey);
   if (existing) {
@@ -176,9 +265,16 @@ export function recordLootRollInDatabase(db, { envelope, memberId, rawCharacterI
     const batch = changeBatch(db, at);
     noteInstance(db, instance, at);
     learnPublicItemInDatabase(db, payload.item, gameContext(envelope), { capturedAt: at });
-    touchEntry(db, batch, { instanceId: instance.instanceId, difficultyId: instance.difficultyId, sourceKind: pinned ? "creature" : "instance",
-      sourceId: pinned || 0, sourceName: pinned ? gameText(payload.context.source.name, 120) : "", itemId, provenance: "group_roll", at,
-      build: gameBuildKey(envelope.gameBuild) });
+    // The same roll seen by another character in the group is one roll:
+    // each client has its own roll key, so it is matched by item, place,
+    // build, source and start time instead (ROLL_MATCH_SECONDS).
+    const character = String(rawCharacterId || envelope.characterId || "");
+    if (!sameRollSeenByAnother(db, { rowId: Number(inserted.lastInsertRowid), memberId, rawCharacterId: character, itemId, instance,
+      build: gameBuildKey(envelope.gameBuild), pinned, startedAt: gameInteger(payload.startedAt, 1) })) {
+      touchEntry(db, batch, { instanceId: instance.instanceId, difficultyId: instance.difficultyId, sourceKind: pinned ? "creature" : "instance",
+        sourceId: pinned || 0, sourceName: pinned ? pinnedSource.name : "", itemId, provenance: "group_roll", at,
+        build: gameBuildKey(envelope.gameBuild) });
+    }
   }
   return { status: "created", rollId: Number(inserted.lastInsertRowid) };
 }
@@ -284,7 +380,13 @@ export function lootItemFactsInDatabase(db, itemIds, { publicOnly = false } = {}
     const client = observedDefinitions.get(itemId);
     if (!client && (publicOnly || !known.nameKnown)) {
       const reference = referenceItemFacts(itemId);
-      if (reference) return reference;
+      // The curated facts stay; a field they lack (Forever's own items no
+      // source grades yet) takes what a player's client reported.
+      if (reference) {
+        return { ...reference,
+          qualityId: reference.qualityId ?? known.qualityId ?? null,
+          iconFileDataId: reference.iconFileDataId ?? known.iconFileDataId ?? null };
+      }
     }
     const clientName = client?.name && !/^Item [0-9]+$/.test(client.name) ? client.name : null;
     const itemClass = client?.itemClass?.name || known.itemClass || null;
@@ -329,11 +431,11 @@ function evidenceLine(rows) {
     removedAt: active.length ? null : rows.map((row) => row.removedAt).filter(Boolean).sort().at(-1) || null, revision: Math.max(...rows.map((row) => row.revision)) };
 }
 
-function itemEvidence(rows) {
+function itemEvidence(rows, { sourceKind = null } = {}) {
   const byProvenance = new Map();
   for (const row of rows) byProvenance.set(row.provenance, [...(byProvenance.get(row.provenance) || []), row]);
   const evidence = [...byProvenance.values()].map(evidenceLine);
-  return { evidence, confidence: sourceConfidence(evidence), difficultyIds: [...new Set(rows.filter((row) => row.status === "active").map((row) => row.difficultyId))].sort((a, b) => a - b) };
+  return { evidence, confidence: sourceConfidence(evidence, { sourceKind }), difficultyIds: [...new Set(rows.filter((row) => row.status === "active").map((row) => row.difficultyId))].sort((a, b) => a - b) };
 }
 
 // Bosses the client itself named for this dungeon: kills it reported in
@@ -416,7 +518,8 @@ export function readLootDungeonInDatabase(db, instanceId, { wishlisted = new Set
     key: group.key, kind: group.kind, boss: group.kind === "boss",
     name: group.kind === "unknown" ? null : group.name || (group.npcIds.size ? `Creature ${[...group.npcIds][0]}` : "Unknown source"),
     npcIds: [...group.npcIds], encounterIds: [...group.encounterIds],
-    items: [...group.items.entries()].map(([itemId, entries]) => ({ ...item(itemId), ...itemEvidence(entries), wishlisted: wishlisted.has(`i:${itemId}`) }))
+    items: [...group.items.entries()].map(([itemId, entries]) => ({ ...item(itemId),
+      ...itemEvidence(entries, { sourceKind: group.kind === "unknown" ? "instance" : null }), wishlisted: wishlisted.has(`i:${itemId}`) }))
       .sort((a, b) => (b.qualityId ?? 0) - (a.qualityId ?? 0) || (b.itemLevel ?? 0) - (a.itemLevel ?? 0) || a.name.localeCompare(b.name)),
   })).sort((a, b) => rank[a.kind] - rank[b.kind] || b.items.length - a.items.length || String(a.name).localeCompare(String(b.name)));
 
@@ -451,7 +554,7 @@ export function lootSourcesForItemsInDatabase(db, itemIds) {
       grouped.set(key, group);
     }
     for (const group of grouped.values()) {
-      const { confidence, difficultyIds, evidence } = itemEvidence(group.entries);
+      const { confidence, difficultyIds, evidence } = itemEvidence(group.entries, { sourceKind: group.sourceKind });
       const list = out.get(group.itemId) || [];
       list.push({ instanceId: group.instanceId, dungeon: group.dungeon, source: group.source, sourceKind: group.sourceKind, confidence, difficultyIds,
         sightings: evidence.find((line) => line.provenance === "loot_window")?.evidenceCount || 0 });
