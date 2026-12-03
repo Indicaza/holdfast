@@ -120,7 +120,7 @@
   font: inherit;
 }
 
-.quests-page__search-field input {
+.quests-page__search-field:has(> button) input {
   padding-right: 5rem;
 }
 
@@ -172,6 +172,7 @@
 }
 
 .quests-page__card {
+  --interactive-radius: var(--radius-lg);
   position: relative;
   display: flex;
   min-height: 15rem;

@@ -378,6 +378,7 @@
 
 .ranks-page__rank-card--editable,
 .ranks-page__billet-card--editable {
+  --interactive-radius: var(--radius-lg);
   position: relative;
   cursor: pointer;
   outline: none;
