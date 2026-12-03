@@ -222,7 +222,12 @@ function Result({ item, href }) {
   return (
     <li>
       <GameTooltipHover item={item}>
-        <a className="catalog-result" href={href}>
+        <a className="catalog-result" href={href} onClick={(event) => {
+          if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+          // The item opens over the catalog, which stays where it was.
+          event.preventDefault()
+          navigate(href, { preserveScroll: true, state: { catalogItem: true } })
+        }}>
           <span className="catalog-result__face gw-glass">
             <CatalogIcon item={item} size={44} />
             <span className="catalog-result__text">

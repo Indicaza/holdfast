@@ -139,3 +139,17 @@
   .catalog-results--list .catalog-result__text { grid-template-columns: minmax(0, 1fr); gap: 0.1rem; }
   .catalog-results--list .catalog-result__face > small { display: none; }
 }
+
+/* An item over the catalog: the Journal's smoked glass, wide enough for
+   its sources and recipes. */
+.modal__panel--catalog {
+  width: min(100%, 64rem);
+  max-height: min(90svh, 60rem);
+  border: 1px solid rgb(255 255 255 / 0.12);
+  border-radius: 0.75rem;
+  background: linear-gradient(160deg, rgb(24 27 33 / 0.97), rgb(10 11 14 / 0.98));
+  box-shadow: 0 2.5rem 6rem rgb(0 0 0 / 0.6), inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+.modal__panel--catalog .modal__body { padding: clamp(0.75rem, 2vw, 1.25rem); }
+.catalog-modal { color: var(--gw-text); }
+.catalog-modal > .catalog-panel:first-child, .catalog-modal > .catalog-item:first-child { margin-top: 0; padding-right: 3rem; }
