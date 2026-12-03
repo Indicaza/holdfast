@@ -4,6 +4,7 @@ import { useSession } from '../../Auth/sessionContext.js'
 import { hasGuildPageAccess } from '../../Features/guildFeatures.js'
 import { useQuestSignup } from '../../Quests/QuestSignupFlow.jsx'
 import FoundingMission from '../FoundingMission/FoundingMission.jsx'
+import '../../Guild/guildSurfaces.css'
 import './QuestBoard.css'
 import { useGuildHref } from '../../Guild/guildContext.js'
 
@@ -253,7 +254,7 @@ function QuestBoard({ onJoin }) {
 
   return (
     <>
-    <section className="quest-board" aria-labelledby="quest-board-title">
+    <section className="quest-board holdfast-surface holdfast-well" aria-labelledby="quest-board-title">
       <header className="quest-board__header">
         <div className="quest-board__heading">
           <div className="quest-board__quest-line">

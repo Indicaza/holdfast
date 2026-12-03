@@ -75,14 +75,15 @@ function SideTabs({ views, activeView, collapsed, onNavigate }) {
   )
 }
 
-// The player app's frame: a sidebar with the brand, the server and every
-// section, and a slim toolbar with the page title, search and the account.
+// The player app's frame: a sidebar with the brand, the server and the
+// active character, every section, and a slim toolbar with the page title, search and the account.
 // Pages scroll with the window; the sidebar and toolbar stay put.
 export default function PlayerShell({
   views,
   activeView,
   title,
-  serverPicker,
+  serverPicker = null,
+  characterPicker = null,
   syncStatus,
   account,
   returnLink,
@@ -124,7 +125,11 @@ export default function PlayerShell({
             <Icon name="close" />
           </button>
         </div>
-        {serverPicker ? <div className="gw-side__top">{serverPicker}</div> : null}
+        {/* The same block on every page, so the sidebar never shifts. */}
+        <div className="gw-side__top">
+          {serverPicker}
+          {characterPicker}
+        </div>
 
         {sidebar ? (
           <>

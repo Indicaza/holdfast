@@ -5,8 +5,8 @@ import { runAuthenticatedMutation } from '../Auth/authenticatedMutation.js'
 import { signInReturnTo } from '../Auth/returnTo.js'
 import { useSession } from '../Auth/sessionContext.js'
 import { useLiveResource } from '../Live/useLiveResource.js'
-import { navigate } from '../Navigation/navigation.js'
-import { MAX_NOTE, PRIORITIES, acquisitionCopy, lootHref, resolveCharacter, wishlistGroups } from './lootModel.js'
+import { resolveActive, useActiveCharacter } from './activeCharacter.js'
+import { MAX_NOTE, PRIORITIES, acquisitionCopy, lootHref, wishlistGroups } from './lootModel.js'
 import { onServerKey } from './playerModel.js'
 import { EmptyState, Icon, ItemLabel, Panel, SkeletonRows, Tip } from './ui.jsx'
 import WishlistImport from './WishlistImport.jsx'
@@ -208,7 +208,9 @@ function Wishlist({ character, resource, run, busy, error, guideHref, exploreUrl
 
 export default function DungeonLoot({ server, query, characters = [] }) {
   const mine = useMemo(() => characters.filter((entry) => onServerKey(entry, server)), [characters, server])
-  const character = resolveCharacter(mine, query.character)
+  // The sidebar's character, unless a link names another.
+  const { character: active, select } = useActiveCharacter()
+  const character = resolveActive(mine, query.character, active)
   const wishlist = useLiveResource(character ? '/api/player/wishlists/' + encodeURIComponent(character.id) : '', { topics: TOPICS, enabled: Boolean(character) })
   const mutate = useWishlistMutation()
   const [busy, setBusy] = useState(false)
@@ -220,7 +222,8 @@ export default function DungeonLoot({ server, query, characters = [] }) {
   const changeCharacter = (id) => {
     setImporting(false)
     setError('')
-    navigate(lootHref({ server, character: id }), { preserveScroll: true })
+    // The shell remembers it and drops a linked ?character= from the URL.
+    select(id)
   }
 
   async function run(path, method, body, { inline = false } = {}) {

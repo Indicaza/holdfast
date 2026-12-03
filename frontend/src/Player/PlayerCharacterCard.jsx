@@ -8,7 +8,28 @@ import { characterName, professionNames } from './characterRoster.js'
 import { relativeTime } from './playerModel.js'
 import { Icon } from './ui.jsx'
 
-export default function PlayerCharacterCard({ character, onOpen, showServer }) {
+// The star beside a card: designate this character as the player's main,
+// the one the dashboard opens with. A sibling of the card's link, not inside
+// it, so it is its own control.
+export function MainToggle({ character, main, onChange }) {
+  const name = characterName(character)
+  return (
+    <button
+      type="button"
+      className={`gw-char-main-toggle gw-tactile${main ? ' is-main' : ''}`}
+      aria-pressed={main}
+      aria-label={main ? `${name} is your main. Clear main` : `Set ${name} as main`}
+      title={main ? 'Your main character' : 'Set as main'}
+      onClick={() => onChange(main ? '' : character.id)}
+    >
+      <span aria-hidden="true">{main ? '★' : '☆'}</span>
+      <span className="gw-char-main-toggle__text">{main ? 'Main' : 'Set as main'}</span>
+    </button>
+  )
+}
+
+// main: the player's designated main; without one, Guildweaver's own mark.
+export default function PlayerCharacterCard({ character, onOpen, showServer, main = Boolean(character.isMain) }) {
   const titleId = useId()
   const mediaRef = useRef(null)
   const identity = classIdentity(character.className)
@@ -28,7 +49,7 @@ export default function PlayerCharacterCard({ character, onOpen, showServer }) {
 
   return (
     <a
-      className="gw-char gw-glass"
+      className={`gw-char gw-glass${main ? ' gw-char--main' : ''}`}
       aria-labelledby={titleId}
       href={withCharacter(window.location.href, character.id)}
       onClick={open}
@@ -36,7 +57,6 @@ export default function PlayerCharacterCard({ character, onOpen, showServer }) {
     >
       <span className="gw-char__media" ref={mediaRef}>
         {scene ? <img className="gw-char__scene" src={scene} alt="" loading="lazy" /> : null}
-        {character.isMain ? <span className="gw-char__main">Main</span> : null}
         <CharacterClassIcon className={character.className} iconFileId={identity.iconFileId} size={44} frameClass="gw-char__class-icon" />
       </span>
       <span className="gw-char__body">

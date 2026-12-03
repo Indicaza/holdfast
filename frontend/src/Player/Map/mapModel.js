@@ -5,8 +5,14 @@ import { disciplineLabel } from '../../Intelligence/Farming/farmingModel.js'
 import { WORLD, atlasZone, projectPoint } from './atlas.js'
 
 export const MIN_ZOOM = 1
-// Deep enough to read a small zone's map at about twice its native size.
+// The shallowest the deepest zoom ever is. The real limit depends on the
+// screen (maxZoom): deep enough to read the smallest zone's map at about
+// twice its native size, however small the viewport.
 export const MAX_ZOOM = 28
+// Screen pixels per world unit at the deepest zoom: the smallest zone
+// (≈49 units across) drawn at about 2.2× its 1002px map.
+const DEEPEST_SCALE = 45
+const MAX_ZOOM_CAP = 128
 // Zoom thresholds: the world shows zone totals, a region shows heat, a zone
 // shows individual spots. What each level draws fades across these, never
 // switching at once (see layerWeights).
@@ -40,16 +46,41 @@ export function fitScale(size) {
 
 export const HOME_VIEW = Object.freeze({ x: WORLD.width / 2, y: WORLD.height / 2, k: 1 })
 
+// The deepest useful zoom for a viewport. A phone fits the world in a few
+// hundred pixels, so it needs a larger k than a desktop to reach the same
+// detail; without a size it is MAX_ZOOM.
+export function maxZoom(size) {
+  if (!size?.width || !size?.height) return MAX_ZOOM
+  return Math.min(MAX_ZOOM_CAP, Math.max(MAX_ZOOM, DEEPEST_SCALE / fitScale(size)))
+}
+
+export function clampZoom(k, size) {
+  return Math.min(maxZoom(size), Math.max(MIN_ZOOM, k))
+}
+
+// The land of both continents (every zone's rectangle, with a little sea
+// around it). The world map's open ocean margins are not worth the room.
+export const LAND_BOUNDS = Object.freeze({ x: 58, y: 54, width: 824, height: 526 })
+
+// The opening view: the land filling the viewport, not the whole world map
+// letterboxed with sea. Capped below where zone maps and heat take over
+// (zoneArtOpacity, layerWeights), so it still reads as the world.
+export function homeView(size) {
+  if (!size?.width || !size?.height) return HOME_VIEW
+  const view = fitBounds(LAND_BOUNDS, size, 1)
+  return { ...view, k: Math.min(view.k, 1.42) }
+}
+
 // A tall, narrow map (a phone) shows the whole world as a thin strip. Start
 // it filled top to bottom instead, centred across on x (the busiest data).
 export function portraitHome(size, x = WORLD.width / 2) {
   if (!size?.width || !size?.height || size.height < size.width * 1.1) return null
   const cover = (size.height / WORLD.height) / (size.width / WORLD.width)
-  return clampView({ x, y: WORLD.height / 2, k: Math.min(cover * 0.95, 3) })
+  return clampView({ x, y: WORLD.height / 2, k: Math.min(cover * 0.95, 3) }, size)
 }
 
-export function clampView(view) {
-  const k = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, view.k))
+export function clampView(view, size) {
+  const k = clampZoom(view.k, size)
   return {
     x: Math.min(WORLD.width, Math.max(0, view.x)),
     y: Math.min(WORLD.height, Math.max(0, view.y)),
@@ -74,25 +105,25 @@ export function toWorld(view, size, point) {
 // Zoom by `factor` keeping the world point under `anchor` (screen) in place.
 export function zoomAt(view, size, factor, anchor = { x: size.width / 2, y: size.height / 2 }) {
   const target = toWorld(view, size, anchor)
-  const k = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, view.k * factor))
+  const k = clampZoom(view.k * factor, size)
   const scale = fitScale(size) * k
   return clampView({
     x: target.x - (anchor.x - size.width / 2) / scale,
     y: target.y - (anchor.y - size.height / 2) / scale,
     k,
-  })
+  }, size)
 }
 
 export function panBy(view, size, dx, dy) {
   const scale = screenScale(view, size)
-  return clampView({ ...view, x: view.x - dx / scale, y: view.y - dy / scale })
+  return clampView({ ...view, x: view.x - dx / scale, y: view.y - dy / scale }, size)
 }
 
 // The view that frames `bounds` (world units) with some room around it.
 export function fitBounds(bounds, size, padding = 0.82) {
   const base = fitScale(size)
   const k = Math.min(size.width / (bounds.width * base), size.height / (bounds.height * base)) * padding
-  return clampView({ x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2, k })
+  return clampView({ x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2, k }, size)
 }
 
 export function zoomLevel(k) {
@@ -119,13 +150,13 @@ export function interpolateView(from, to, t) {
 // The view with world point `world` under screen point `anchor` at zoom k:
 // how a zoom keeps the spot under the cursor still while it animates.
 export function viewAnchored(world, anchor, k, size) {
-  const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, k))
+  const zoom = clampZoom(k, size)
   const scale = fitScale(size) * zoom
   return clampView({
     x: world.x - (anchor.x - size.width / 2) / scale,
     y: world.y - (anchor.y - size.height / 2) / scale,
     k: zoom,
-  })
+  }, size)
 }
 
 // A camera flight that zooms out, travels and zooms back in, so a long trip

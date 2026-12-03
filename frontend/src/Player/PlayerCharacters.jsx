@@ -1,7 +1,8 @@
 import { useId, useMemo, useState } from 'react'
 
 import { useLiveResource } from '../Live/useLiveResource.js'
-import PlayerCharacterCard from './PlayerCharacterCard.jsx'
+import { useActiveCharacter } from './activeCharacter.js'
+import PlayerCharacterCard, { MainToggle } from './PlayerCharacterCard.jsx'
 import { characterName, professionNames } from './characterRoster.js'
 import { PLAYER_TOPICS, playerApiUrl } from './playerModel.js'
 import { EmptyState, ErrorState, Icon, SkeletonRows } from './ui.jsx'
@@ -41,6 +42,7 @@ export default function PlayerCharacters({ server, onOpenCharacter }) {
   const sortLabel = useId()
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState({ key: 'level', direction: 'desc' })
+  const { mainCharacterId, setMain } = useActiveCharacter()
   const { status, data } = useLiveResource(playerApiUrl('characters', server), { topics: PLAYER_TOPICS })
   const characters = useMemo(() => data?.characters || [], [data])
   const normalized = query.trim().toLowerCase()
@@ -108,7 +110,10 @@ export default function PlayerCharacters({ server, onOpenCharacter }) {
       {shown.length ? (
         <ul className="gw-char-grid" role="list" aria-label="Your characters">
           {shown.map((character) => (
-            <li key={character.id}><PlayerCharacterCard character={character} onOpen={onOpenCharacter} showServer={!server} /></li>
+            <li key={character.id} className="gw-char-slot">
+              <PlayerCharacterCard character={character} onOpen={onOpenCharacter} showServer={!server} main={character.id === mainCharacterId} />
+              <MainToggle character={character} main={character.id === mainCharacterId} onChange={setMain} />
+            </li>
           ))}
         </ul>
       ) : null}

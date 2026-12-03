@@ -127,8 +127,7 @@
   pointer-events: none;
 }
 
-.gw-char__class-icon,
-.gw-char__main {
+.gw-char__class-icon {
   border: 1px solid var(--gw-material-edge);
   background: var(--gw-bg-2);
 }
@@ -144,15 +143,50 @@
   color: var(--class-color);
 }
 
-.gw-char__main {
+.gw-char-grid > li.gw-char-slot {
+  position: relative;
+}
+
+.gw-char--main {
+  border-color: color-mix(in srgb, var(--gw-accent) 30%, var(--gw-material-edge));
+}
+
+/* The main star sits on the card's artwork, beside (not inside) its link. */
+.gw-char-main-toggle {
   position: absolute;
   top: .75rem;
   right: .75rem;
-  padding: .14rem .45rem;
-  border-radius: 5px;
-  color: var(--gw-text);
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  padding: .2rem .5rem;
+  border: 1px solid var(--gw-material-edge);
+  background: color-mix(in srgb, var(--gw-bg-2) 82%, transparent);
+  backdrop-filter: blur(8px);
+  color: var(--gw-dim);
+  font: inherit;
   font-size: .7rem;
   font-weight: 650;
+  cursor: pointer;
+}
+
+.gw-char-main-toggle.is-main {
+  border-color: color-mix(in srgb, var(--gw-accent) 45%, var(--gw-material-edge));
+  color: var(--gw-accent);
+}
+
+.gw-char-main-toggle:not(.is-main) .gw-char-main-toggle__text {
+  display: none;
+}
+
+.gw-char-slot:is(:hover, :focus-within) .gw-char-main-toggle:not(.is-main) .gw-char-main-toggle__text {
+  display: inline;
+}
+
+.gw-char-main-toggle:hover,
+.gw-char-main-toggle:focus-visible {
+  color: var(--gw-accent);
 }
 
 .gw-char__body {

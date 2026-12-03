@@ -15,6 +15,14 @@
   text-align: center;
 }
 
+.page-shell:has(.ranks-page) .page-shell__main {
+  padding-top: clamp(var(--space-10), 6vw, var(--space-16));
+}
+
+.page-shell:has(.ranks-page) .page-shell__body {
+  margin-top: clamp(var(--space-8), 5vw, var(--space-12));
+}
+
 .page-shell:has(.ranks-page) .page-shell__intro {
   max-width: 42rem;
   margin-inline: auto;
@@ -24,7 +32,7 @@
 
 .ranks-page {
   display: grid;
-  gap: clamp(var(--space-14), 7vw, var(--space-20));
+  gap: clamp(var(--space-10), 5vw, var(--space-16));
 }
 
 .ranks-page__label,
@@ -54,16 +62,12 @@
 
 .ranks-page__system-card {
   position: relative;
-  min-height: 8.75rem;
   padding: var(--space-5);
   overflow: hidden;
-  border: var(--border-subtle);
-  border-top: var(--border-accent);
-  background:
-    linear-gradient(145deg, rgba(16, 39, 66, 0.8), rgba(7, 17, 31, 0.92));
-  box-shadow: var(--shadow-soft);
-  transition:
-    border-color var(--duration-fast) var(--ease-standard);
+  border: 1px solid var(--holdfast-edge);
+  border-radius: var(--radius-lg);
+  background: var(--holdfast-glass);
+  box-shadow: var(--holdfast-depth);
 }
 
 .ranks-page__system-card p {
@@ -74,17 +78,14 @@
   text-wrap: pretty;
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .ranks-page__system-card:hover {
-    border-color: rgba(196, 166, 103, 0.4);
-  }
-}
-
 .ranks-page__promotion-line {
   margin: 0;
   padding: var(--space-4) var(--space-5);
-  border-left: 2px solid var(--color-accent-bright);
-  background: linear-gradient(90deg, rgba(196, 166, 103, 0.09), transparent 74%);
+  border: var(--border-subtle);
+  border-left: 2px solid var(--color-accent);
+  border-radius: var(--radius-md);
+  background: var(--holdfast-well-color);
+  box-shadow: var(--holdfast-well-shadow);
   color: var(--color-text);
   font-size: var(--font-size-body);
   line-height: 1.55;
@@ -130,54 +131,111 @@
    RANK LADDER
    ============================================================ */
 
-.ranks-page__rank-grid {
+.ranks-page__rank-ladder {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(var(--space-5), 3vw, var(--space-8));
+}
+
+.ranks-page__rank-band {
+  --rank-metal: #a8bfd8;
+  display: grid;
   gap: var(--space-4);
 }
 
-.ranks-page__rank-card {
+.ranks-page__rank-band--leadership { --rank-metal: #d7b875; }
+.ranks-page__rank-band--officers { --rank-metal: #efcf8c; }
+
+.ranks-page__rank-band > h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin: 0;
+  color: var(--rank-metal);
+}
+
+.ranks-page__rank-band > h3::after {
+  height: 1px;
+  flex: 1;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--rank-metal) 32%, transparent), transparent);
+  content: '';
+}
+
+.ranks-page__rank-grid {
   display: grid;
-  grid-template-columns: 6.25rem minmax(0, 1fr);
-  align-items: start;
-  gap: var(--space-5);
-  min-height: 11.5rem;
-  padding: var(--space-5);
-  border: var(--border-subtle);
-  background:
-    linear-gradient(135deg, rgba(29, 69, 111, 0.2), rgba(7, 17, 31, 0.86));
-  box-shadow: var(--shadow-soft);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.ranks-page__rank-band--officers .ranks-page__rank-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.ranks-page__rank-card {
+  --holdfast-tint: var(--rank-metal);
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+  padding: clamp(var(--space-4), 2vw, var(--space-6));
+  border: 1px solid var(--holdfast-edge);
+  border-radius: var(--radius-lg);
+  background: var(--holdfast-light), var(--holdfast-glass);
+  box-shadow: var(--holdfast-depth);
 }
 
 .ranks-page__rank-insignia {
   display: grid;
-  width: 6.25rem;
-  height: 6.25rem;
+  width: 100%;
+  height: 5.75rem;
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
-  align-self: start;
-  padding: var(--space-3);
-  border: 1px solid rgba(196, 166, 103, 0.24);
-  background:
-    linear-gradient(145deg, rgba(3, 8, 15, 0.56), rgba(16, 39, 66, 0.16));
-  color: var(--color-accent-bright);
+  padding: var(--space-2);
+  border: 1px solid var(--holdfast-edge);
+  border-radius: var(--radius-md);
+  background: radial-gradient(ellipse at 50% 42%, color-mix(in srgb, var(--rank-metal) 13%, transparent), transparent 72%),
+    var(--holdfast-well-color);
+  box-shadow: var(--holdfast-well-shadow);
+  color: var(--rank-metal);
+}
+
+.ranks-page__rank-insignia > .rank-insignia {
+  width: 5rem;
+  max-width: 100%;
+}
+
+.ranks-page__rank-insignia .rank-insignia--entry {
+  align-content: center;
+  gap: 0.2rem;
+  color: inherit;
+}
+
+.ranks-page__rank-insignia .rank-insignia__entry-label {
+  position: static;
 }
 
 .ranks-page__rank-copy {
   display: grid;
   align-content: start;
+  justify-items: start;
   min-width: 0;
 }
 
-.ranks-page__rank-copy h3 {
-  margin-top: var(--space-2);
+.ranks-page__rank-copy h4 {
+  margin: var(--space-1) 0 0;
   color: var(--color-text-strong);
-  font-size: clamp(1.3rem, 2vw, 1.7rem);
+  font-family: var(--font-display);
+  font-size: clamp(1.3rem, 2.2vw, 1.75rem);
+  font-weight: var(--font-weight-display);
+  line-height: 1.12;
 }
 
 .ranks-page__rank-marker {
-  display: inline-block;
-  margin-top: var(--space-2);
-  color: var(--color-text-muted);
+  margin-top: var(--space-3);
+  padding: 0.18rem var(--space-2);
+  border: 1px solid var(--holdfast-edge);
+  border-radius: var(--radius-sm);
+  background: var(--holdfast-well-color);
+  box-shadow: var(--holdfast-well-shadow);
+  color: var(--rank-metal);
   font-size: 0.68rem;
   letter-spacing: var(--letter-spacing-wide);
 }
@@ -188,6 +246,11 @@
   font-size: var(--font-size-body);
   line-height: 1.5;
   text-wrap: pretty;
+}
+
+.ranks-page__rank-band--officers .ranks-page__rank-card:last-child {
+  --holdfast-glass: linear-gradient(150deg, rgb(52 49 45 / 0.9), rgb(12 21 35 / 0.95) 78%);
+  border-color: color-mix(in srgb, var(--rank-metal) 46%, transparent);
 }
 
 /* ============================================================
@@ -205,14 +268,14 @@
   min-height: 9rem;
   flex-direction: column;
   padding: var(--space-5);
-  border: var(--border-subtle);
-  border-top: var(--border-accent);
-  background:
-    linear-gradient(145deg, rgba(16, 39, 66, 0.72), rgba(7, 17, 31, 0.9));
-  box-shadow: var(--shadow-soft);
+  border: 1px solid var(--holdfast-edge);
+  border-radius: var(--radius-lg);
+  background: var(--holdfast-glass);
+  box-shadow: var(--holdfast-depth);
 }
 
 .ranks-page__billet-card h3 {
+  margin-top: var(--space-2);
   color: var(--color-text-strong);
   font-size: var(--font-size-fib-21);
 }
@@ -226,60 +289,45 @@
 }
 
 @media (max-width: 64rem) {
+  .ranks-page__rank-band--officers .ranks-page__rank-grid,
   .ranks-page__billet-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 48rem) {
-  .ranks-page__rank-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .ranks-page__rank-card {
-    min-height: 0;
-    grid-template-columns: 5.5rem minmax(0, 1fr);
-    gap: var(--space-4);
-  }
-
-  .ranks-page__rank-insignia {
-    width: 5.5rem;
-    height: 5.5rem;
-  }
-
-  .ranks-page__promotion-line {
-    text-align: left;
-  }
+  .ranks-page__promotion-line { text-align: left; }
 }
 
-@media (max-width: 36rem) {
+@media (max-width: 40rem) {
   .ranks-page__system-grid,
+  .ranks-page__rank-grid,
+  .ranks-page__rank-band--officers .ranks-page__rank-grid,
   .ranks-page__billet-grid {
     grid-template-columns: 1fr;
   }
 
-  .ranks-page__system-card,
   .ranks-page__billet-card {
     min-height: 0;
   }
 
   .ranks-page__rank-card {
-    justify-items: center;
-    grid-template-columns: 1fr;
-    text-align: center;
+    grid-template-columns: 4.5rem minmax(0, 1fr);
   }
 
-  .ranks-page__rank-copy {
-    justify-items: center;
+  .ranks-page__rank-insignia {
+    height: 4.5rem;
+  }
+
+  .ranks-page__rank-insignia .rank-insignia__entry-mark {
+    width: 1.8rem;
+    height: 1.8rem;
+  }
+
+  .ranks-page__rank-insignia .rank-insignia__entry-mark::after {
+    margin-top: 0.6rem;
   }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .ranks-page__system-card {
-    transition: none;
-  }
-}
-
 
 /* ============================================================
    AUTHORITY EDITING
@@ -305,8 +353,8 @@
 .ranks-page__card-kicker {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 
 .ranks-page__edit-affordance,
@@ -316,6 +364,7 @@
   align-items: center;
   padding-inline: var(--space-2);
   border: 1px solid rgba(196, 166, 103, 0.34);
+  border-radius: var(--radius-sm);
   color: var(--color-accent-bright);
   font-size: 0.62rem;
   font-weight: var(--font-weight-semibold);
@@ -349,6 +398,7 @@
 
 .ranks-page__rank-card--editable,
 .ranks-page__billet-card--editable {
+  --interactive-radius: var(--radius-lg);
   position: relative;
   cursor: pointer;
   outline: none;
@@ -358,26 +408,11 @@
     background var(--duration-fast) var(--ease-standard);
 }
 
-.ranks-page__rank-card--editable::after,
-.ranks-page__billet-card--editable::after {
-  position: absolute;
-  inset: 0;
-  border: 1px solid transparent;
-  pointer-events: none;
-  content: '';
-  transition: border-color var(--duration-fast) var(--ease-standard);
-}
-
 @media (hover: hover) and (pointer: fine) {
   .ranks-page__rank-card--editable:hover,
   .ranks-page__billet-card--editable:hover {
     border-color: rgba(196, 166, 103, 0.52);
-    background:
-      linear-gradient(135deg, rgba(196, 166, 103, 0.055), transparent 44%),
-      linear-gradient(145deg, rgba(16, 39, 66, 0.82), rgba(7, 17, 31, 0.94));
-    box-shadow:
-      0 1rem 2.5rem rgba(0, 0, 0, 0.22),
-      inset 0 1px 0 rgba(255, 255, 255, 0.035);
+
   }
 
   .ranks-page__rank-card--editable:hover .ranks-page__edit-affordance,
@@ -389,23 +424,13 @@
 
 .ranks-page__rank-card--editable:focus-visible,
 .ranks-page__billet-card--editable:focus-visible {
-  border-color: var(--color-accent-bright);
-  box-shadow:
-    0 0 0 2px rgba(196, 166, 103, 0.18),
-    var(--shadow-soft);
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
 }
 
-.ranks-page__rank-card--editable:focus-visible::after,
-.ranks-page__billet-card--editable:focus-visible::after {
-  border-color: rgba(196, 166, 103, 0.34);
-}
-
-@media (max-width: 48rem) {
-  .ranks-page__card-kicker {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: var(--space-2);
-  }
+.ranks-page__rank-card--editable:active,
+.ranks-page__billet-card--editable:active {
+  box-shadow: var(--holdfast-pressed);
 }
 
 @media (prefers-reduced-motion: reduce) {

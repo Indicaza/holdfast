@@ -4,7 +4,10 @@ import assert from 'node:assert/strict'
 import { WORLD, atlasZone, getAtlas, locateWorldPoint, pointInPolygon, projectPoint } from '../src/Player/Map/atlas.js'
 import {
   HOME_VIEW,
+  LAND_BOUNDS,
   MAX_ZOOM,
+  homeView,
+  maxZoom,
   busiestSpots,
   portraitHome,
   fitBounds,
@@ -72,7 +75,7 @@ test('the camera zooms about the cursor, pans, clamps and frames bounds', () => 
   const after = toWorld(zoomed, size, anchor)
   assert.ok(Math.abs(before.x - after.x) < 1e-6 && Math.abs(before.y - after.y) < 1e-6, 'the point under the cursor stays put')
   assert.equal(zoomAt(HOME_VIEW, size, 0.1).k, 1, 'never zooms out past the world')
-  assert.equal(zoomAt(HOME_VIEW, size, 1e6).k, MAX_ZOOM)
+  assert.equal(zoomAt(HOME_VIEW, size, 1e6).k, maxZoom(size))
   const panned = panBy(zoomed, size, 100, 0)
   assert.ok(panned.x < zoomed.x, 'dragging right moves the camera left')
   const screen = toScreen(zoomed, size, before)
@@ -180,6 +183,34 @@ test('flights land exactly where they aim, and long ones rise above the map on t
   for (let t = 0; t <= 1; t += 0.1) assert.ok(Number.isFinite(near.at(t).k), 'a straight zoom has no gaps')
 })
 
+test('the deepest zoom reaches the same detail on any screen, within bounds', () => {
+  assert.equal(maxZoom(null), MAX_ZOOM, 'without a size it is the fixed limit')
+  const phone = { width: 390, height: 700 }
+  const desktop = { width: 1920, height: 900 }
+  const deepest = (screen) => maxZoom(screen) * Math.min(screen.width / WORLD.width, screen.height / WORLD.height) * 0.96
+  assert.ok(maxZoom(phone) > maxZoom(desktop), 'a small screen may zoom further')
+  assert.ok(maxZoom(desktop) >= MAX_ZOOM && maxZoom(phone) <= 128)
+  assert.ok(Math.abs(deepest(phone) - deepest(desktop)) < 1, 'both reach about the same pixels per world unit')
+  const smallest = Math.min(...getAtlas().zones.filter((zone) => !zone.city).map((zone) => zone.rect.width))
+  const upscale = (deepest(desktop) * smallest) / WORLD.width
+  assert.ok(upscale > 1.8 && upscale < 2.6, 'the smallest zone map shows at about twice its native size')
+})
+
+test('the opening view fills the screen with land, still at world level', () => {
+  for (const screen of [size, { width: 1920, height: 900 }, { width: 2560, height: 1080 }]) {
+    const view = homeView(screen)
+    assert.ok(view.k > 1 && view.k <= 1.42, 'closer than the whole world map, short of zone maps')
+    const topLeft = toScreen(view, screen, { x: LAND_BOUNDS.x + 20, y: LAND_BOUNDS.y + 20 })
+    const bottomRight = toScreen(view, screen, { x: LAND_BOUNDS.x + LAND_BOUNDS.width - 20, y: LAND_BOUNDS.y + LAND_BOUNDS.height - 20 })
+    assert.ok(topLeft.x >= 0 && topLeft.y >= 0 && bottomRight.x <= screen.width && bottomRight.y <= screen.height, 'all the land is in view')
+  }
+  for (const zone of getAtlas().zones) {
+    assert.ok(zone.rect.x >= LAND_BOUNDS.x && zone.rect.y >= LAND_BOUNDS.y, zone.name)
+    assert.ok(zone.rect.x + zone.rect.width <= LAND_BOUNDS.x + LAND_BOUNDS.width && zone.rect.y + zone.rect.height <= LAND_BOUNDS.y + LAND_BOUNDS.height, zone.name)
+  }
+  assert.equal(homeView(null), HOME_VIEW)
+})
+
 test('an animated zoom keeps the point under the cursor still at every step', () => {
   const anchor = { x: 720, y: 180 }
   const world = toWorld(HOME_VIEW, size, anchor)
@@ -187,7 +218,7 @@ test('an animated zoom keeps the point under the cursor still at every step', ()
     const screen = toScreen(viewAnchored(world, anchor, k, size), size, world)
     assert.ok(Math.abs(screen.x - anchor.x) < 1e-6 && Math.abs(screen.y - anchor.y) < 1e-6)
   }
-  assert.equal(viewAnchored(world, anchor, 1e6, size).k, MAX_ZOOM)
+  assert.equal(viewAnchored(world, anchor, 1e6, size).k, maxZoom(size))
 })
 
 test('what the map draws fades with zoom instead of switching', () => {
