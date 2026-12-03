@@ -71,7 +71,7 @@ try {
     await page.getByRole('heading', { name: 'Install Guildweaver' }).waitFor()
     await page.getByRole('link', { name: 'About Guildweaver' }).click()
     await expect(page).toHaveTitle(/About Guildweaver/)
-    await page.getByRole('link', { name: 'Explore the architecture' }).waitFor()
+    await page.getByRole('link', { name: /^(How it works|Explore the architecture)$/ }).waitFor()
     await page.goto('/holdfast', { waitUntil: 'domcontentloaded', timeout: 30_000 })
     assert.equal(new URL(page.url()).pathname, '/', 'Holdfast home lives at the front page')
     if (site.mode === 'holdfast') {
