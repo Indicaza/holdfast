@@ -10,7 +10,7 @@ import { MAX_NOTE, PRIORITIES, acquisitionCopy, lootHref, resolveCharacter, wish
 import { onServerKey } from './playerModel.js'
 import { EmptyState, Icon, ItemLabel, Panel, SkeletonRows, Tip } from './ui.jsx'
 import WishlistImport from './WishlistImport.jsx'
-import { exploreHref, withAtlasOpen } from './Dungeons/atlasModel.js'
+import { exploreHref, recordReferenceTooltip, withAtlasOpen } from './Dungeons/atlasModel.js'
 import './DungeonLoot.css'
 
 const TOPICS = ['player']
@@ -97,7 +97,7 @@ function Wishlist({ character, resource, run, busy, error, guideHref, exploreUrl
       <li key={entry.itemKey} className={'gw-wish-row' + (acquired ? ' is-acquired' : '')}>
         <div className="gw-wish-row__head">
           <div className="gw-wish-row__identity">
-            <ItemLabel item={{ ...entry.item, itemId: entry.itemId }} size={40} muted={acquired} />
+            <ItemLabel item={{ ...entry.item, itemId: entry.itemId }} size={40} muted={acquired} reference={recordReferenceTooltip(entry.item)} />
             <p className="gw-wish-row__sources gw-muted">
               {[entry.item.slot, entry.itemKey !== 'i:' + entry.itemId ? 'Variant' : null].filter(Boolean).join(' · ')}
               {sources.length ? <> · {sources[0].instanceId

@@ -1,7 +1,8 @@
 import { withGuildDatabase } from "../Data/database.js";
-import { referenceItemFacts, referenceSourcesOf } from "../Atlas/referenceLoot.js";
+import { referenceItem as referenceRecord, referenceItemFacts, referenceSourcesOf } from "../Atlas/referenceLoot.js";
 import { pick } from "../PublicApi/publicApi.js";
 import { CATALOG_FROM, catalogOrder, catalogWhere, categoryLabels, readCatalogFacets } from "./publicCatalog.js";
+import { richerLines, tooltipRichness } from "../Items/tooltipRows.js";
 import { gameInteger, gameText, publicItemDefinition, publishableSql } from "./publicGameDataModel.js";
 
 function itemFromRow(row) {
@@ -22,12 +23,16 @@ export function observedItemDefinitionsInDatabase(db, itemIds) {
     const chunk = ids.slice(start, start + 200);
     const sql = "SELECT item_id, game_build, locale, definition_json FROM public_game_items WHERE item_id IN (" +
       chunk.map(() => "?").join(",") + ") AND definition_json <> '{}' ORDER BY (locale = 'en_US') DESC, captured_at DESC";
+    // The newest capture in the best locale, unless an older one of that
+    // locale describes more: a render cut short or still waiting for the
+    // item's data never hides a complete one.
     for (const row of db.prepare(sql).all(...chunk)) {
-      if (definitions.has(row.item_id)) continue;
+      const known = definitions.get(row.item_id);
+      if (known && known.locale !== row.locale) continue;
       let parsed;
       try { parsed = JSON.parse(row.definition_json); } catch { continue; }
       const item = publicItemDefinition(parsed, { base: true });
-      if (!item) continue;
+      if (!item || (known && richerLines(known.tooltipLines, item.tooltipLines) === known.tooltipLines)) continue;
       definitions.set(row.item_id, { ...item, gameBuild: row.game_build, locale: row.locale });
     }
   }
@@ -98,6 +103,8 @@ function locationsForItem(db, itemId, gameBuild, locale) {
     .map(({ cellX, cellY, ...row }) => ({ ...row, x: (cellX + 0.5) / 50, y: (cellY + 0.5) / 50, cellSize: 0.02, coordinateSystem: "ui_map_normalized" }));
 }
 
+const REFERENCE_FACTS = ["slot", "itemLevel", "requiredLevel", "itemSubclass", "bindType", "classes", "armor", "weapon", "stats", "setName", "kind", "factSources"];
+
 export function readPublicItem(itemId, { gameBuild, locale }) {
   return withGuildDatabase((db) => {
     const row = db.prepare("SELECT * FROM public_game_items WHERE item_id = ? AND game_build = ? AND locale = ?").get(itemId, gameBuild, locale);
@@ -107,6 +114,10 @@ export function readPublicItem(itemId, { gameBuild, locale }) {
       itemId, gameBuild, locale, referenceOnly: true,
       ...pick(referenceItem, ["name", "qualityId", "iconFileDataId"]),
     };
+    // No render of this item says anything yet: the reference record's facts,
+    // marked as such, as the Dungeon Atlas shows them (never as the game's).
+    const record = tooltipRichness(item.tooltipLines) > 1 ? null : referenceRecord(itemId);
+    if (record) item.reference = pick(record, REFERENCE_FACTS);
     const createdBy = db.prepare("SELECT * FROM public_game_recipes WHERE crafted_item_id = ? AND game_build = ? AND locale = ? ORDER BY recipe_id LIMIT 51").all(itemId, gameBuild, locale);
     const usedBy = db.prepare(`SELECT DISTINCT r.* FROM public_game_recipes r JOIN public_game_recipe_reagents reagent
       ON reagent.recipe_id = r.recipe_id AND reagent.game_build = r.game_build AND reagent.locale = r.locale

@@ -1019,6 +1019,20 @@ export function referenceTooltip(item = {}, { reference = false } = {}) {
   return { lines: shown, label }
 }
 
+// The reference facts an item record carries beside its own (`reference`:
+// the wishlist's loot catalog record, the item catalog's), as the tooltip
+// lines the Dungeon Atlas shows for the same item. Labelled by where they
+// come from when the record says, else only as reference data. Null when
+// there are none.
+export function recordReferenceTooltip(item) {
+  const facts = item?.reference
+  if (!facts || typeof facts !== 'object' || Array.isArray(facts)) return null
+  const flat = { ...item, ...facts }
+  const tooltip = referenceTooltip(flat, { reference: true })
+  if (!tooltip) return null
+  return Array.isArray(flat.factSources) && flat.factSources.length ? tooltip : { ...tooltip, label: 'Reference data' }
+}
+
 // The player's wishlist matched to dungeons: the item's known sources,
 // plus the dungeon's reference item ids (list field, sprint 2). Acquired
 // items are left out. instanceId → itemKey[].

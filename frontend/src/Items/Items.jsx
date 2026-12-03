@@ -3,6 +3,7 @@ import { PublicDataContext } from '../Api/publicData.js'
 import { Button } from '../DesignSystem/index.js'
 import PageShell from '../PageShell/PageShell.jsx'
 import { GameTooltipCard } from '../Intelligence/GameTooltip.jsx'
+import { recordReferenceTooltip } from '../Player/Dungeons/atlasModel.js'
 import { navigate } from '../Navigation/navigation.js'
 import CatalogBrowse, { CatalogIcon, CatalogSearch, Field } from './CatalogBrowse.jsx'
 import { catalogLink, catalogRequest, catalogState } from './catalogLinks.js'
@@ -58,6 +59,8 @@ function ItemMarket({ itemId }) {
 
 function ItemFacts({ data, scope }) {
   const { item, sources, referenceSources = [], locations, evidence } = data
+  // No render of the item says anything yet: its reference facts, marked as such.
+  const reference = recordReferenceTooltip(item)
   return <>
     <section className="catalog-panel catalog-item">
       <CatalogIcon item={item} size={64} />
@@ -65,9 +68,12 @@ function ItemFacts({ data, scope }) {
         {[item.itemClass?.name, item.itemSubclass?.name].filter(Boolean).join(' · ')}
         {item.requiredLevel > 0 ? <p>Requires level {item.requiredLevel}</p> : null}
       </div>
-      <div className="catalog-description">{item.tooltipLines?.length ? <>
+      <div className="catalog-description">{item.tooltipLines?.length > 1 ? <>
         <p className="catalog-caption">Base item description</p>
         <GameTooltipCard item={item} />
+      </> : reference ? <>
+        <p className="catalog-caption">Reference facts</p>
+        <GameTooltipCard item={{ ...item, tooltipLines: [] }} reference={reference} />
       </> : <p>{item.referenceOnly ? 'No item definition has been observed for the selected game version.' : 'A full base item description has not been observed yet.'}</p>}</div>
     </section>
     <ItemMarket itemId={item.itemId} />

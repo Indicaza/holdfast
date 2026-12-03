@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { array } from "../Character/Telemetry/luaList.js";
 import { outputsByAttribution } from "../Loot/lootAttribution.js";
+import { awaitsItemData } from "../Items/tooltipRows.js";
 import { gameContext, gameInteger, gameText, publicItemDefinition, validGameItem } from "./publicGameDataModel.js";
 
 function hash(values) {
@@ -13,6 +14,10 @@ function timestamp(value) {
 }
 
 export function learnPublicItemInDatabase(db, raw, context, { base = false, capturedAt = "" } = {}) {
+  // A render made while the client still waited for the item's data
+  // describes nothing: it never replaces a definition already learned.
+  const rawLines = Array.isArray(raw?.tooltip?.lines) ? raw.tooltip.lines : raw?.tooltipLines;
+  if (base && awaitsItemData(Array.isArray(rawLines) ? rawLines.slice(0, 40) : [])) base = false;
   const item = publicItemDefinition(raw, { base });
   if (!item || !context.gameBuild) return;
   db.prepare(`INSERT INTO public_game_items
