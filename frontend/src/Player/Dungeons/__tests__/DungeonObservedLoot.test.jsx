@@ -25,7 +25,7 @@ test('a guest sees dungeon-level observations in their own section, and confirme
   const calls = mockApi([{ path: '/api/game-data/v1/dungeons/36', reply: () => OBSERVED }])
   renderWithSession(
     <PublicDataContext.Provider value>
-      <DungeonDetailModal instanceId={36} dungeons={[]} character={null} characters={[]} onCharacter={() => {}} onNavigate={() => {}} onClose={() => {}} section="loot" />
+      <DungeonDetailModal instanceId={36} dungeons={[]} character={null} characters={[]} onNavigate={() => {}} onClose={() => {}} section="loot" />
     </PublicDataContext.Provider>,
   )
   const boss = await screen.findByRole('region', { name: 'Edwin VanCleef loot' })

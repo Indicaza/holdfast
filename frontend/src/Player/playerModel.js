@@ -2,7 +2,7 @@
 // what to say about sync health. Components live beside this file.
 
 export const DASHBOARD_VIEWS = Object.freeze([
-  { id: 'dungeons', group: 'explore', label: 'Dungeon Atlas', description: 'Explore dungeons, bosses, quests and gear.', icon: 'dungeon', path: '/dashboard/dungeons' },
+  { id: 'dungeons', group: 'explore', label: 'Dungeon Journal', description: 'Explore dungeons, bosses, quests and gear.', icon: 'dungeon', path: '/dashboard/dungeons' },
   { id: 'map', group: 'explore', label: 'World Atlas', description: 'Explore gathering, maps and observed loot across Azeroth.', icon: 'map', path: '/map' },
   { id: 'items', group: 'explore', label: 'Item Catalog', description: 'Community-observed item sources, dungeon loot, and crafting uses.', icon: 'loot', path: '/items' },
   { id: 'auctions', group: 'explore', label: 'Auction House', description: 'Browse observed listings and price history by realm.', icon: 'auction', path: '/dashboard/auctions' },

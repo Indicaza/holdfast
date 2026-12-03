@@ -191,7 +191,6 @@
   .gw-jw-head .gw-jw-tabs.gw-seg { order: 3; flex: 1 1 100%; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; margin: 0; }
   .gw-jw-head .gw-jw-tabs.gw-seg button { justify-content: center; min-height: 36px; padding: 0.2rem 0.3rem; text-align: center; }
   .gw-jw-head__actions .gw-atlas-maplink { font-size: 0; gap: 0; }
-  .gw-jw-head__actions .gw-atlas-modal__character select { max-width: 8rem; }
   .gw-jw, .gw-jw--journal, .gw-jw--journal.gw-jw--nomap, .gw-jw--journal.gw-jw--norail, .gw-jw--journal.gw-jw--nomap.gw-jw--norail, .gw-jw--quests, .gw-jw--quests.gw-jw--nomap {
     display: flex; flex-direction: column; gap: 0.35rem; padding: 0.35rem;
   }

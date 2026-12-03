@@ -5,6 +5,7 @@ import { QUALITY_NAMES } from '../Intelligence/inventoryModel.js'
 import { pickCategory } from '../Market/marketBrowse.js'
 import { navigate } from '../Navigation/navigation.js'
 import { Icon } from '../Player/ui.jsx'
+import { useCardPointer } from '../Player/Dungeons/cardPointer.js'
 import { ItemIcon } from '../WowAssets/WowIcon.jsx'
 import { catalogLink, isFiltered, withCategory } from './catalogLinks.js'
 
@@ -206,17 +207,6 @@ function categoryTitle(category, facets) {
   return labels.join(' › ') || 'Items'
 }
 
-// Where the pointer is over a card, from -1 to 1 each way, for the card's
-// light and tilt (Items.css). Touch leaves cards still.
-function followPointer(event) {
-  if (event.pointerType !== 'mouse') return
-  const card = event.target.closest?.('.catalog-result')
-  if (!card) return
-  const box = card.getBoundingClientRect()
-  card.style.setProperty('--px', (((event.clientX - box.left) / box.width) * 2 - 1).toFixed(3))
-  card.style.setProperty('--py', (((event.clientY - box.top) / box.height) * 2 - 1).toFixed(3))
-}
-
 // The end of the category path says the most: "Mail · Chest", not "Armor".
 function itemKind(labels = []) {
   const named = labels.filter((label) => label !== 'Miscellaneous')
@@ -253,6 +243,7 @@ function Result({ item, href }) {
 
 export default function CatalogBrowse({ state, scope, facets, data, loading }) {
   const [view, setView] = useState(storedView)
+  const pointer = useCardPointer('.catalog-result')
   const choose = (next) => {
     setView(next)
     try { globalThis.localStorage?.setItem(VIEW_KEY, next) } catch { /* optional preference */ }
@@ -274,7 +265,7 @@ export default function CatalogBrowse({ state, scope, facets, data, loading }) {
           </div>
         </div>
         {data?.items.length ? (
-          <ul className={`catalog-results catalog-results--${view}`} aria-busy={loading} onPointerMove={view === 'grid' ? followPointer : undefined}>
+          <ul className={`catalog-results catalog-results--${view}`} aria-busy={loading} {...(view === 'grid' ? pointer : {})}>
             {data.items.map((item) => <Result key={item.itemId} item={item} href={catalogLink(item.itemId, scope, state)} />)}
           </ul>
         ) : data && !loading ? (

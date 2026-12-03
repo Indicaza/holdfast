@@ -303,7 +303,7 @@ export default function DungeonStudio({ instanceId = null, extensions = {} }) {
   const session = useSession()
   if (!(session.authenticated && session.hasPermission('site.admin'))) return <Gate session={session} />
   return (
-    <PageShell eyebrow="Dungeon Content Studio" title={instanceId ? 'Edit dungeon' : 'Dungeon content'} intro="Editorial content for the Dungeon Atlas and the add-on journal, layered over the imported data." className="admin-page studio-page">
+    <PageShell eyebrow="Dungeon Content Studio" title={instanceId ? 'Edit dungeon' : 'Dungeon content'} intro="Editorial content for the Dungeon Journal and the add-on journal, layered over the imported data." className="admin-page studio-page">
       <AdminNav />
       {instanceId ? <StudioEditor key={instanceId} instanceId={instanceId} extensions={extensions} /> : <StudioList />}
     </PageShell>

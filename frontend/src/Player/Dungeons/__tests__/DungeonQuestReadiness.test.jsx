@@ -62,7 +62,7 @@ function api(readiness) {
 function Modal(props) {
   return (
     <DungeonDetailModal instanceId={36} dungeons={FIXTURE_DUNGEON_LIST} character={ROOK} characters={[ROOK, BRICK]}
-      onCharacter={() => {}} onNavigate={() => {}} onClose={() => {}} {...props} />
+      onNavigate={() => {}} onClose={() => {}} {...props} />
   )
 }
 
@@ -160,16 +160,16 @@ describe('the modal', () => {
     expect(screen.getByText('3 of 5 required done · 2 in the quest log')).toBeTruthy()
   })
 
-  test('switching character asks for the new character readiness', async () => {
+  test('switching the active character asks for the new character readiness', async () => {
     const calls = api((request) => (request.query.get('character') === 'char-2' ? NOT_SYNCED : MISSING))
     function Switcher() {
       const [character, setCharacter] = useState(ROOK)
-      return <Modal section="overview" character={character} onCharacter={(id) => setCharacter(id === 'char-2' ? BRICK : ROOK)} />
+      return <><button type="button" onClick={() => setCharacter(BRICK)}>Switch to Brick</button><Modal section="overview" character={character} /></>
     }
     renderWithSession(<Switcher />)
     fireEvent.click(await screen.findByRole('button', { name: 'Dungeon overview' }))
     await screen.findByText(/2 to pick up/)
-    fireEvent.change(screen.getByRole('combobox', { name: 'Character' }), { target: { value: 'char-2' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Switch to Brick' }))
     expect(await screen.findByText(/No quest data synced for Brick yet/)).toBeTruthy()
     expect(calls.filter((call) => call.path.endsWith('/readiness')).map((call) => call.query.get('character'))).toEqual(['char-1', 'char-2'])
   })

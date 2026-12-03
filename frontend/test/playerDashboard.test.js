@@ -67,7 +67,7 @@ test('guild features are off unless the server says otherwise', () => {
 })
 
 test('every dashboard view has a real route and keeps the chosen server', () => {
-  assert.deepEqual(DASHBOARD_VIEWS.map((view) => view.label), ['Dungeon Atlas', 'World Atlas', 'Item Catalog', 'Auction House', 'Characters', 'Settings & Sync', 'About Guildweaver'])
+  assert.deepEqual(DASHBOARD_VIEWS.map((view) => view.label), ['Dungeon Journal', 'World Atlas', 'Item Catalog', 'Auction House', 'Characters', 'Settings & Sync', 'About Guildweaver'])
   assert.deepEqual(DASHBOARD_VIEWS.map((view) => view.group), ['explore', 'explore', 'explore', 'explore', 'personal', 'personal', 'about'])
   for (const view of DASHBOARD_VIEWS) {
     assert.equal(matchRoute(dashboardHref(view.id))?.section, view.id)
