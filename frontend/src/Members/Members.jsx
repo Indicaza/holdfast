@@ -16,6 +16,8 @@ import RepBar from './RepBar.jsx'
 import { syncedCharacterIndex } from './syncedCharacters.js'
 import { navigate } from '../Navigation/navigation.js'
 import PageLoading from '../PageLoading/PageLoading.jsx'
+import '../Guild/guildSurfaces.css'
+import { followGuildCardPointer, resetGuildCardPointer } from '../Guild/guildCardPointer.js'
 import './Members.css'
 import { useGuildHref } from '../Guild/guildContext.js'
 
@@ -90,7 +92,11 @@ function MemberCard({ member, isSelf, synced, charactersReady, onOpenCharacter }
   const [lead, ...rest] = characters
 
   return (
-    <article className={`member-card member-card--${memberTier(member)}${isSelf ? ' member-card--self' : ''}`}>
+    <article
+      className={`member-card holdfast-surface holdfast-well member-card--${memberTier(member)}${isSelf ? ' member-card--self' : ''}`}
+      onPointerMove={followGuildCardPointer}
+      onPointerLeave={resetGuildCardPointer}
+    >
       <header className="member-card__head">
         <span className="member-card__avatar">
           <MemberAvatar member={member} mainCharacter={lead?.synced} />
@@ -315,14 +321,14 @@ function Members() {
       {status === 'ready' ? <DirectorySummary members={directory.members} syncedCount={synced.size} /> : null}
 
       {status === 'error' ? (
-        <p className="members-page__state members-page__state--error">
+        <p className="holdfast-surface members-page__state members-page__state--error">
           The member directory could not be loaded.
         </p>
       ) : status === 'loading' ? (
-        <p className="members-page__state">Opening the member directory…</p>
+        <p className="holdfast-surface members-page__state">Opening the member directory…</p>
       ) : (
         <>
-          <section className="members-page__tools" aria-label="Member directory tools">
+          <section className="members-page__tools holdfast-surface holdfast-well" aria-label="Member directory tools">
             <div className="members-page__search">
               <label htmlFor="member-search">Find a member</label>
               <div>
@@ -416,7 +422,7 @@ function Members() {
               </section>
             )
           ) : (
-            <section className="members-page__empty">
+            <section className="members-page__empty holdfast-surface">
               <h2>No members found.</h2>
               <p>Try another name or clear the current filter.</p>
               <button

@@ -12,10 +12,9 @@
   background: none;
   color: var(--color-accent-bright);
   -webkit-text-fill-color: currentColor;
-  font-size: clamp(4.6rem, 9vw, 8.5rem);
-  line-height: 0.88;
-  letter-spacing: -0.05em;
-  text-shadow: 0 0.18em 0.75em rgba(196, 166, 103, 0.11);
+  font-size: clamp(var(--font-size-fib-34), 6vw, 4rem);
+  line-height: 1;
+  letter-spacing: var(--letter-spacing-tight);
   animation: none;
 }
 
@@ -35,12 +34,11 @@
   gap: var(--space-5);
   margin: 0 auto var(--space-5);
   padding: var(--space-5);
-  border: var(--border-subtle);
-  border-left: 3px solid var(--color-accent-bright);
-  background:
-    linear-gradient(135deg, rgba(196, 166, 103, 0.06), transparent 28rem),
-    rgba(3, 8, 15, 0.34);
-  box-shadow: var(--shadow-soft);
+  border: 1px solid var(--holdfast-edge);
+  border-left: 2px solid var(--color-accent);
+  border-radius: var(--radius-lg);
+  background: var(--holdfast-glass);
+  box-shadow: var(--holdfast-depth);
 }
 
 .quests-page__command > div:first-child {
@@ -81,12 +79,10 @@
   width: min(100%, 72rem);
   margin: 0 auto clamp(var(--space-8), 5vw, var(--space-10));
   padding: var(--space-5);
-  border: var(--border-subtle);
-  border-top: var(--border-accent);
-  background:
-    linear-gradient(135deg, rgba(29, 69, 111, 0.08), transparent 30rem),
-    rgba(3, 8, 15, 0.32);
-  box-shadow: var(--shadow-soft);
+  border: 1px solid var(--holdfast-edge);
+  border-radius: var(--radius-lg);
+  background: var(--holdfast-glass);
+  box-shadow: var(--holdfast-depth);
 }
 
 .quests-page__search,
@@ -116,9 +112,10 @@
   min-height: 3rem;
   padding-inline: var(--space-4);
   border: var(--border-subtle);
-  border-radius: 0;
+  border-radius: var(--radius-md);
   outline: none;
-  background: rgba(3, 8, 15, 0.62);
+  background: var(--holdfast-well-color);
+  box-shadow: var(--holdfast-well-shadow);
   color: var(--color-text-strong);
   font: inherit;
 }
@@ -177,38 +174,39 @@
 .quests-page__card {
   position: relative;
   display: flex;
-  min-height: 18rem;
+  min-height: 15rem;
   flex-direction: column;
   gap: var(--space-5);
   padding: var(--space-6);
-  border: var(--border-subtle);
-  border-top: var(--border-accent);
-  background:
-    linear-gradient(150deg, rgba(29, 69, 111, 0.1), transparent 45%),
-    rgba(7, 17, 31, 0.54);
-  box-shadow: var(--shadow-panel);
+  border: 1px solid var(--holdfast-edge);
+  border-radius: var(--radius-lg);
+  background: var(--holdfast-light), var(--holdfast-glass);
+  box-shadow: var(--holdfast-depth);
   color: inherit;
   font: inherit;
   text-align: left;
   cursor: pointer;
   transition:
-    transform var(--duration-fast) var(--ease-standard),
     border-color var(--duration-fast) var(--ease-standard),
-    background var(--duration-fast) var(--ease-standard);
+    box-shadow var(--duration-fast) var(--ease-standard);
 }
 
 .quests-page__card:hover,
 .quests-page__card:focus-visible {
   border-color: rgba(196, 166, 103, 0.5);
-  background:
-    linear-gradient(150deg, rgba(196, 166, 103, 0.07), transparent 45%),
-    rgba(7, 17, 31, 0.68);
-  outline: none;
+}
+
+.quests-page__card:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.quests-page__card:active {
+  box-shadow: var(--holdfast-pressed);
 }
 
 .quests-page__card--featured {
-  border-color: rgba(196, 166, 103, 0.32);
-  border-top-color: var(--color-accent-bright);
+  --holdfast-tint: var(--color-accent-bright);
 }
 
 .quests-page__card-topline {
@@ -230,6 +228,7 @@
   align-items: center;
   padding-inline: var(--space-2);
   border: var(--border-subtle);
+  border-radius: var(--radius-sm);
   color: var(--color-text-muted);
   font-family: var(--font-mono);
   font-size: 0.61rem;
@@ -281,7 +280,7 @@
   display: -webkit-box;
   margin: 0;
   overflow: hidden;
-  color: var(--color-text);
+  color: var(--color-text-muted);
   line-height: 1.55;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
@@ -300,7 +299,9 @@
   gap: var(--space-1);
   padding: var(--space-1) var(--space-2);
   border: var(--border-subtle);
-  background: rgba(3, 8, 15, 0.4);
+  border-radius: var(--radius-sm);
+  background: var(--holdfast-well-color);
+  box-shadow: var(--holdfast-well-shadow);
   color: var(--color-text-muted);
   font-family: var(--font-mono);
   font-size: var(--font-size-xs);
@@ -327,10 +328,10 @@
   width: min(100%, 48rem);
   margin-inline: auto;
   padding: clamp(var(--space-6), 4vw, var(--space-10));
-  border: var(--border-subtle);
-  border-top: var(--border-accent);
-  background: rgba(7, 17, 31, 0.42);
-  box-shadow: var(--shadow-panel);
+  border: 1px solid var(--holdfast-edge);
+  border-radius: var(--radius-lg);
+  background: var(--holdfast-glass);
+  box-shadow: var(--holdfast-depth);
   color: var(--color-text-muted);
   text-align: center;
 }

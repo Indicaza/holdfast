@@ -20,6 +20,8 @@ import {
 } from './questAuthority.js'
 import { navigate } from '../Navigation/navigation.js'
 import PageLoading from '../PageLoading/PageLoading.jsx'
+import '../Guild/guildSurfaces.css'
+import { followGuildCardPointer, resetGuildCardPointer } from '../Guild/guildCardPointer.js'
 import './Quests.css'
 import { useGuildHref } from '../Guild/guildContext.js'
 
@@ -90,11 +92,13 @@ function QuestCard({ quest, featured, creatorName, onOpen }) {
 
   return (
     <button
-      className={`quests-page__card${
+      className={`quests-page__card holdfast-surface holdfast-well${
         featured ? ' quests-page__card--featured' : ''
       }`}
       type="button"
       onClick={onOpen}
+      onPointerMove={followGuildCardPointer}
+      onPointerLeave={resetGuildCardPointer}
     >
       <div className="quests-page__card-topline">
         <div className="quests-page__card-badges">
@@ -607,7 +611,7 @@ function Quests() {
   return (
     <>
       <PageShell title="Quests" centered className="quests-page">
-        <section className="quests-page__command">
+        <section className="quests-page__command holdfast-surface">
           <div>
             <span>Holdfast work board</span>
             <strong>
@@ -655,7 +659,7 @@ function Quests() {
           </div>
         </section>
 
-        <section className="quests-page__tools" aria-label="Quest board tools">
+        <section className="quests-page__tools holdfast-surface holdfast-well" aria-label="Quest board tools">
           <div className="quests-page__search">
             <label htmlFor="quest-search">Search</label>
             <div className="quests-page__search-field">
@@ -718,9 +722,9 @@ function Quests() {
         </section>
 
         {status === 'loading' ? (
-          <p className="quests-page__state">Opening the quest board…</p>
+          <p className="holdfast-surface quests-page__state">Opening the quest board…</p>
         ) : status === 'error' ? (
-          <p className="quests-page__state quests-page__state--error">
+          <p className="holdfast-surface quests-page__state quests-page__state--error">
             The quest board could not be loaded.
           </p>
         ) : questResults.length ? (
@@ -736,7 +740,7 @@ function Quests() {
             ))}
           </section>
         ) : (
-          <section className="quests-page__empty-state">
+          <section className="quests-page__empty-state holdfast-surface">
             <h2>{allQuests.length ? 'No quests match.' : 'The board is clear.'}</h2>
             <p>
               {allQuests.length

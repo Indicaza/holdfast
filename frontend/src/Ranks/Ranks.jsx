@@ -7,6 +7,8 @@ import RankInsignia from '../Members/RankInsignia.jsx'
 import PublicJoinCallout from '../PublicJoinCallout/PublicJoinCallout.jsx'
 import AuthorityScopeEditor from './AuthorityScopeEditor.jsx'
 import BilletCreateModal from './BilletCreateModal.jsx'
+import '../Guild/guildSurfaces.css'
+import { followGuildCardPointer, resetGuildCardPointer } from '../Guild/guildCardPointer.js'
 import './Ranks.css'
 
 const RANK_ORDER = [
@@ -95,6 +97,12 @@ const rankDefinitions = [
     description:
       'The guildmaster, responsible for direction and continuity while delegating day-to-day work.',
   },
+]
+
+const rankBands = [
+  { id: 'membership', title: 'Membership', groups: ['Joining', 'Member'] },
+  { id: 'leadership', title: 'Enlisted leadership', groups: ['Leadership', 'Senior leadership'] },
+  { id: 'officers', title: 'Officers', groups: ['Officer', 'Guildmaster'] },
 ]
 
 const billetDefinitions = [
@@ -396,14 +404,14 @@ function Ranks() {
         <section className="ranks-page__system" aria-label="How Holdfast works">
           <div className="ranks-page__system-grid">
             {systemDefinitions.map((item) => (
-              <article className="ranks-page__system-card" key={item.label}>
+              <article className="ranks-page__system-card holdfast-surface" key={item.label}>
                 <span className="ranks-page__label">{item.label}</span>
                 <p>{item.description}</p>
               </article>
             ))}
           </div>
 
-          <p className="ranks-page__promotion-line">
+          <p className="ranks-page__promotion-line holdfast-well">
             <strong>Rep creates eligibility.</strong> Trust, leadership,
             recommendation, and guild need decide promotion. Officers are
             appointed separately.
@@ -421,56 +429,67 @@ function Ranks() {
             ) : null}
           </header>
 
-          <div className="ranks-page__rank-grid">
-            {rankDefinitions.map((rank) => {
-              const scope = rankScopes.get(rank.name)
-              const editable = canEditScope('rank', scope, session)
-              const protectedScope =
-                canManageAuthority &&
-                catalogStatus === 'ready' &&
-                scope &&
-                !editable
+          <div className="ranks-page__rank-ladder">
+            {rankBands.map((band) => (
+              <section
+                className={`ranks-page__rank-band ranks-page__rank-band--${band.id}`}
+                key={band.id}
+                aria-labelledby={`rank-band-${band.id}`}
+              >
+                <h3 id={`rank-band-${band.id}`}>{band.title}</h3>
+                <div className="ranks-page__rank-grid">
+                  {rankDefinitions.filter((rank) => band.groups.includes(rank.group)).map((rank) => {
+                    const scope = rankScopes.get(rank.name)
+                    const editable = canEditScope('rank', scope, session)
+                    const protectedScope =
+                      canManageAuthority &&
+                      catalogStatus === 'ready' &&
+                      scope &&
+                      !editable
 
-              return (
-                <article
-                  className={
-                    editable
-                      ? 'ranks-page__rank-card ranks-page__rank-card--editable'
-                      : 'ranks-page__rank-card'
-                  }
-                  key={rank.name}
-                  {...interactiveCardProps(
-                    editable,
-                    () => openScope('rank', scope),
-                    rank.name,
-                  )}
-                >
-                  <div className="ranks-page__rank-insignia">
-                    <RankInsignia rank={rank.name} />
-                  </div>
-                  <div className="ranks-page__rank-copy">
-                    <div className="ranks-page__card-kicker">
-                      <span className="ranks-page__rank-group">{rank.group}</span>
-                      {editable ? (
-                        <span className="ranks-page__edit-affordance">
-                          Edit authority
-                        </span>
-                      ) : protectedScope ? (
-                        <span className="ranks-page__protected">Protected</span>
-                      ) : null}
-                    </div>
-                    <h3>{rank.name}</h3>
-                    <span className="ranks-page__rank-marker">{rank.marker}</span>
-                    <p>{rank.description}</p>
-                    {canManageAuthority && scope ? (
-                      <small className="ranks-page__authority-summary">
-                        {authoritySummary(scope)}
-                      </small>
-                    ) : null}
-                  </div>
-                </article>
-              )
-            })}
+                    return (
+                      <article
+                        className={`ranks-page__rank-card holdfast-surface holdfast-well${
+                          editable ? ' ranks-page__rank-card--editable' : ''
+                        }`}
+                        key={rank.name}
+                        onPointerMove={editable ? followGuildCardPointer : undefined}
+                        onPointerLeave={editable ? resetGuildCardPointer : undefined}
+                        {...interactiveCardProps(
+                          editable,
+                          () => openScope('rank', scope),
+                          rank.name,
+                        )}
+                      >
+                        <div className="ranks-page__rank-insignia">
+                          <RankInsignia rank={rank.name} />
+                        </div>
+                        <div className="ranks-page__rank-copy">
+                          <div className="ranks-page__card-kicker">
+                            <span className="ranks-page__rank-group">{rank.group}</span>
+                            {editable ? (
+                              <span className="ranks-page__edit-affordance">
+                                Edit authority
+                              </span>
+                            ) : protectedScope ? (
+                              <span className="ranks-page__protected">Protected</span>
+                            ) : null}
+                          </div>
+                          <h4>{rank.name}</h4>
+                          <span className="ranks-page__rank-marker">{rank.marker}</span>
+                          <p>{rank.description}</p>
+                          {canManageAuthority && scope ? (
+                            <small className="ranks-page__authority-summary">
+                              {authoritySummary(scope)}
+                            </small>
+                          ) : null}
+                        </div>
+                      </article>
+                    )
+                  })}
+                </div>
+              </section>
+            ))}
           </div>
         </section>
 
@@ -525,11 +544,9 @@ function Ranks() {
 
               return (
                 <article
-                  className={
-                    editable
-                      ? 'ranks-page__billet-card ranks-page__billet-card--editable'
-                      : 'ranks-page__billet-card'
-                  }
+                  className={`ranks-page__billet-card holdfast-surface${
+                    editable ? ' ranks-page__billet-card--editable' : ''
+                  }`}
                   key={billet.name}
                   {...interactiveCardProps(
                     editable,
