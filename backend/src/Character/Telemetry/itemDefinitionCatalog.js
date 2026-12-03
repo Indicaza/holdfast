@@ -1,5 +1,5 @@
 import { withGuildDatabase } from "../../Data/database.js";
-import { withoutAddonTooltipRows } from "../../Items/tooltipRows.js";
+import { awaitsItemData, withoutAddonTooltipRows } from "../../Items/tooltipRows.js";
 import { parseTelemetryJson } from "./telemetryJson.js";
 
 function object(value) {
@@ -19,7 +19,8 @@ function tooltipLines(value) {
 export function isFullBlizzardTooltip(value) {
   const tooltip = object(value?.tooltip ?? value);
   const lines = Array.isArray(tooltip.lines) ? tooltip.lines : [];
-  if (!lines.length) return false;
+  // A render still waiting for the item's data describes nothing.
+  if (!lines.length || awaitsItemData(lines)) return false;
   if (tooltip.source !== "GameTooltip") return false;
   // Older Guildweaver snapshots predate the explicit flags but GameTooltip
   // still means the hidden client-rendered scanner, so keep them compatible.
@@ -49,6 +50,8 @@ function richerTooltip(current, definition) {
   // Do not let an old provisional C_TooltipInfo catalog entry replace an
   // equipment tooltip. The frontend will show a syncing state until a real
   // GameTooltip capture arrives rather than manufacturing missing lines.
+  // A capture still waiting for the item's data is no tooltip at all.
+  if (awaitsItemData(tooltipLines(current)) && tooltipLines(definition).length && !awaitsItemData(tooltipLines(definition))) return definition.tooltip;
   return current?.tooltip || null;
 }
 

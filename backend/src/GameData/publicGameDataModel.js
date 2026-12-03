@@ -1,4 +1,4 @@
-import { withoutAddonRows } from "../Items/tooltipRows.js";
+import { awaitsItemData, withoutAddonRows } from "../Items/tooltipRows.js";
 import { gameBuildKey } from "./gameDataCatalog.js";
 
 // Resources found at their own fixed spots. Where one is says nothing about
@@ -15,10 +15,13 @@ export function publishableSql(rows) {
   return `(MAX(${rows}.source_kind) IN (${fixedKinds}) OR COUNT(DISTINCT ${rows}.contributor_key) >= ${MIN_CONTRIBUTORS})`;
 }
 
+// "||" is the game's escaped pipe, a "|" in the text: never the start of a
+// color, reset or link, so each pattern below steps over it whole.
 export function gameText(value, limit = 160) {
   if (typeof value !== "string") return "";
-  if (/\|H(?!item:|spell:)/.test(value) || /(?:Player|Creature|GameObject)-\d|\b(?:crafted|created|made) by\b/i.test(value)) return "";
-  return value.replace(/\|c[0-9a-f]{8}|\|r/gi, "").replace(/\|H(?:item|spell):[^|]*\|h([^|]*)\|h/g, "$1")
+  if (/(?:^|[^|])(?:\|\|)*\|H(?!item:|spell:)/.test(value) || /(?:Player|Creature|GameObject)-\d|\b(?:crafted|created|made) by\b/i.test(value)) return "";
+  return value.replace(/\|\||\|c[0-9a-f]{8}|\|r/gi, (match) => (match === "||" ? match : ""))
+    .replace(/\|\||\|H(?:item|spell):[^|]*\|h([^|]*)\|h/g, (match, name) => (match === "||" ? match : name))
     .replace(/[\x00-\x1f\x7f]/g, "").trim().slice(0, limit);
 }
 
@@ -58,6 +61,8 @@ function tooltipText(value, limit) {
 
 function publicTooltipLines(raw) {
   const source = Array.isArray(raw?.tooltip?.lines) ? raw.tooltip.lines : Array.isArray(raw?.tooltipLines) ? raw.tooltipLines : [];
+  // A render still waiting for the item's data says nothing about it.
+  if (awaitsItemData(source.slice(0, 40))) return [];
   const lines = [];
   let skipTransmogName = false;
   for (const line of withoutAddonRows(source.slice(0, 40))) {

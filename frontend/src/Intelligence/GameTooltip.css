@@ -62,6 +62,17 @@
   font-weight: 600;
 }
 
+/* The client's item quality colours (ITEM_QUALITY_COLORS), the same on
+   every page, so one item's name looks the same wherever it is hovered. */
+.game-tooltip .item-quality-0 { color: #9d9d9d; }
+.game-tooltip .item-quality-1 { color: #fff; }
+.game-tooltip .item-quality-2 { color: #1eff00; }
+.game-tooltip .item-quality-3 { color: #0070dd; }
+.game-tooltip .item-quality-4 { color: #a335ee; }
+.game-tooltip .item-quality-5 { color: #ff8000; }
+.game-tooltip .item-quality-6 { color: #e6cc80; }
+.game-tooltip .item-quality-7 { color: #00ccff; }
+
 .game-tooltip__right {
   flex: 0 1 auto;
   min-width: 0;

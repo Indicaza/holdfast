@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { referenceTooltip } from '../src/Player/Dungeons/atlasModel.js'
+import { recordReferenceTooltip, referenceTooltip } from '../src/Player/Dungeons/atlasModel.js'
 import { placeFloating } from '../src/WowAssets/floatingPlacement.js'
 
 test('reference facts read like a tooltip, in the game\'s order, and say where they come from', () => {
@@ -42,4 +42,22 @@ test('floating boxes stay in the window and off their anchor', () => {
   assert.equal(below.top, 256)
   const above = placeFloating(anchor(170, 700), 300, 260, 'right', phone)
   assert.equal(above.top, 700 - 260 - 10)
+})
+
+test("an item record's own reference facts read as the Atlas shows them", () => {
+  // A wishlist row's record (lootItemFacts): numeric binding at the top, the
+  // reference record's facts under `reference`.
+  const record = { itemId: 872, name: 'Rockslicer', slot: 'Two-Hand', itemSubclass: 'Two-Handed Axes', itemLevel: 23, requiredLevel: 18, bindType: 1,
+    reference: { kind: 'gear', armor: null, weapon: { minDamage: 36, maxDamage: 55, speed: 3.6, dps: 12.6 }, stats: [{ stat: 'Strength', value: 6 }], setName: null, bindType: 'BoP' } }
+  const facts = recordReferenceTooltip(record)
+  assert.deepEqual(facts.lines.map((line) => [line.left, line.right || '']), [
+    ['Item Level 23', ''], ['Binds when picked up', ''], ['Two-Hand', 'Axe'], ['36 - 55 Damage', 'Speed 3.60'], ['(12.6 damage per second)', ''],
+    ['+6 Strength', ''], ['Requires Level 18', ''],
+  ])
+  assert.equal(facts.label, 'Reference data', 'not said to be Classic or Forever when the record does not say')
+  // The item catalog's record says where its facts come from.
+  assert.equal(recordReferenceTooltip({ name: 'Aetherwisp Bracers', reference: { slot: 'Wrist', armor: 45, factSources: ['wago-forever'] } }).label, 'WoW Forever reference')
+  assert.equal(recordReferenceTooltip({ name: 'Plain' }), null)
+  assert.equal(recordReferenceTooltip({ name: 'Nothing', reference: { kind: 'other' } }), null)
+  assert.equal(recordReferenceTooltip(null), null)
 })

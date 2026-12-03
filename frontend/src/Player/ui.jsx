@@ -75,7 +75,9 @@ export function DisciplineTag({ discipline, compact = false }) {
 // An item as the game shows it: icon, name in its quality colour, and the
 // game's tooltip on hover. An item the website knows only by name still
 // hovers, saying its full tooltip is yet to arrive (GameTooltipBody).
-export function ItemLabel({ item, size = 22, tooltip = true, muted = false }) {
+// reference: facts to show, marked as such, while the game's own lines are
+// not captured (GameTooltipHover).
+export function ItemLabel({ item, size = 22, tooltip = true, muted = false, reference = null }) {
   if (!item) return null
   const quality = item.qualityId ?? null
   const body = (
@@ -85,7 +87,7 @@ export function ItemLabel({ item, size = 22, tooltip = true, muted = false }) {
     </span>
   )
   const detail = item.item || item
-  return tooltip && gameTooltipItem(detail) ? <GameTooltipHover item={detail}>{body}</GameTooltipHover> : body
+  return tooltip && gameTooltipItem(detail) ? <GameTooltipHover item={detail} reference={reference}>{body}</GameTooltipHover> : body
 }
 
 const CONFIDENCE_HELP = {

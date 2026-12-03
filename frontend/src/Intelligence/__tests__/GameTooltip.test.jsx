@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, test } from 'vitest'
 
-import { plainWowText, wowSegments } from '../../WowAssets/wowText.js'
+import { plainWowText, wowSegments, wowTooltipLines } from '../../WowAssets/wowText.js'
 import { GameTooltipBody } from '../GameTooltip.jsx'
 
 const axe = {
@@ -105,6 +105,11 @@ describe('wowSegments', () => {
     ['Armor |Hitem:12', 'Armor'],
     ['|Tbroken |cff00ff00+5 Armor|r', '+5 Armor'],
     ['|r|t|h+5 Armor|', '+5 Armor'],
+    ['Use: Rest.\\nRequires a Campfire.', 'Use: Rest.\nRequires a Campfire.'],
+    ['|TInterface\\Icons\\INV_Misc_Note_01:0|t Note', 'Note'],
+    ['||cffff0000not red||r', '|cffff0000not red|r'],
+    ['|Hitem:12::::|h[Cut short', '[Cut short'],
+    ['|cnUNKNOWN_FONT_COLOR:Odd|r name', 'Odd name'],
   ])('%s', (text, shown) => {
     expect(plainWowText(text)).toBe(shown)
   })
@@ -113,6 +118,12 @@ describe('wowSegments', () => {
     expect(wowSegments('|cffff0000a|cff00ff00b|rc|rd')).toEqual([
       { text: 'a', color: '#ff0000' }, { text: 'b', color: '#00ff00' }, { text: 'c', color: '#ff0000' }, { text: 'd' },
     ])
+  })
+
+  test("a render still waiting for the item's data has no lines", () => {
+    expect(wowTooltipLines([{ left: 'Retrieving item information' }, { left: 'Item ID: 5' }])).toEqual([])
+    expect(wowTooltipLines(['|cffff2020Retrieving item information|r'])).toEqual([])
+    expect(wowTooltipLines([{ left: 'Sword' }, { left: 'One-Hand' }])).toHaveLength(2)
   })
 
   test('endless text is cut', () => {

@@ -43,3 +43,28 @@ export function withoutAddonRows(lines) {
 export function withoutAddonTooltipRows(tooltip) {
   return Array.isArray(tooltip?.lines) ? { ...tooltip, lines: withoutAddonRows(tooltip.lines) } : tooltip;
 }
+
+// What the client draws while it still waits for the server to send an
+// item's data ("Retrieving item information", RETRIEVING_ITEM_INFO). A
+// tooltip showing it describes nothing yet: it is never kept or shown as the
+// item's text, and better data takes its place. The add-on refuses such a
+// render (Data/ItemTelemetry.lua); older add-ons sent them.
+const RETRIEVING = /retrieving item information/i;
+
+export function awaitsItemData(lines) {
+  return Array.isArray(lines) && lines.some((line) => RETRIEVING.test(`${leftText(line)}\n${rightText(line)}`));
+}
+
+// How much of the item a tooltip's lines describe: its rows with text, the
+// add-ons' rows left out. Nothing for a render that was still waiting.
+export function tooltipRichness(lines) {
+  if (!Array.isArray(lines) || awaitsItemData(lines)) return 0;
+  return withoutAddonRows(lines).filter((line) => line && (leftText(line) || rightText(line) || line.sellPrice)).length;
+}
+
+// Of two tooltips' lines, the one that says more: `candidate` only when it
+// is strictly richer, so the caller's order (its preferred source, the
+// newest capture) breaks a tie.
+export function richerLines(current, candidate) {
+  return tooltipRichness(candidate) > tooltipRichness(current) ? candidate : current;
+}
