@@ -88,7 +88,7 @@ function heroStyle(atlas) {
 // another page, such as the world map) or 'embedded' (the Dungeon Content
 // Studio's preview, drawn in place from previewDetail without fetching).
 export default function DungeonDetailModal({
-  instanceId, entry = null, dungeons = [], character = null, characters = [], onCharacter = null,
+  instanceId, entry = null, dungeons = [], character = null, characters = [],
   server = '', section: sectionProp = 'journal', boss = '', allLoot: allLootProp = false, onNavigate, onClose, showMapLink = true,
   previewDetail = null, embedded = false, layout: layoutProp = 'dialog', backHref = '', backLabel = 'All dungeons',
 }) {
@@ -210,14 +210,7 @@ export default function DungeonDetailModal({
           ))}
         </nav>
         <div className="gw-jw-head__actions">
-          {characters.length > 1 && onCharacter ? (
-            <label className="gw-filter gw-recessed gw-atlas-modal__character">
-              <span className="gw-sr-only">Character</span>
-              <select value={character?.id || ''} onChange={(event) => onCharacter(event.target.value)} aria-label="Character">
-                {characters.map((option) => <option key={option.id} value={option.id}>{option.name}{option.level ? ` · ${option.level}` : ''}</option>)}
-              </select>
-            </label>
-          ) : character ? <span className="gw-atlas-modal__who">For {character.name}{character.level ? ` · ${character.level}` : ''}</span> : null}
+          {character ? <span className="gw-atlas-modal__who">For {character.name}{character.level ? ` · ${character.level}` : ''}</span> : null}
           {showMapLink && atlas.entrance ? <a className="gw-atlas-maplink" href={worldMapHref({ ...merged, instanceId: gameInstanceId, atlas })}><Icon name="map" size={14} /> World map</a> : null}
           {layout === 'dialog' ? <button type="button" className="gw-icon-btn gw-tactile" aria-label="Close" data-autofocus onClick={onClose}><Icon name="close" /></button> : null}
         </div>
@@ -236,7 +229,7 @@ export default function DungeonDetailModal({
             <LootSection groups={groups} items={items} character={character} atlas={atlas} lootProps={lootProps} selectedBossKey={boss} focus={focusSource} onFocused={() => setFocusSource('')}
               wishCount={wishCount} planning={planning} onPlan={character ? () => setPlanning((open) => !open) : null}
               planner={planning && character ? (
-                <PlanMyGear character={character} characters={characters} onCharacter={onCharacter} dungeon={{ instanceId: gameInstanceId, name }} dungeons={dungeons}
+                <PlanMyGear character={character} dungeon={{ instanceId: gameInstanceId, name }} dungeons={dungeons}
                   onClose={() => setPlanning(false)} onImported={(next) => { if (next) wishlist.mutate(next) }} />
               ) : null} />
           )}

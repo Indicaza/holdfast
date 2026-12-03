@@ -55,7 +55,7 @@ function api({ detail = FIXTURE_DEADMINES_DETAIL, wishlist = FIXTURE_WISHLIST, r
 function Modal(props) {
   return (
     <DungeonDetailModal instanceId={36} dungeons={FIXTURE_DUNGEON_LIST} character={ROOK} characters={[ROOK, BRICK]}
-      onCharacter={() => {}} onNavigate={() => {}} onClose={() => {}} {...props} />
+      onNavigate={() => {}} onClose={() => {}} {...props} />
   )
 }
 
@@ -284,12 +284,11 @@ describe('wishlist on boss loot', () => {
     expect(slot('Corsair\'s Overshirt')).toBeTruthy()
   })
 
-  test('switching character from the modal asks the host', async () => {
+  test('the modal names its character and keeps no selector of its own', async () => {
     api()
-    const onCharacter = vi.fn()
-    renderWithSession(<Modal onCharacter={onCharacter} />)
-    fireEvent.change(await screen.findByRole('combobox', { name: 'Character' }), { target: { value: 'char-2' } })
-    expect(onCharacter).toHaveBeenCalledWith('char-2')
+    renderWithSession(<Modal />)
+    expect(await screen.findByText(/^For Rook/)).toBeTruthy()
+    expect(screen.queryByRole('combobox', { name: 'Character' })).toBeNull()
   })
 
   test('without a character, toggles are disabled and say why', async () => {

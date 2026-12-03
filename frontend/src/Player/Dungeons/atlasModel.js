@@ -1,4 +1,4 @@
-// The Dungeon Atlas's pure logic: URL state, the explore filters, what a
+// The Dungeon Journal's pure logic: URL state, the explore filters, what a
 // card says, boss abilities, loot rows, entrance markers and the modal's
 // focus trap. Every `atlas` field is optional: a dungeon the catalog knows
 // only from loot still gets a card, a modal and a loot list.
@@ -383,12 +383,43 @@ export function filterDungeons(dungeons = [], filters = {}, { character = null, 
       const rb = recommendations.get(entryKey(b))?.score || 0
       if (ra !== rb) return rb - ra
     }
-    const fa = levelFit(a.atlas, character) === 'fit' ? 0 : 1
-    const fb = levelFit(b.atlas, character) === 'fit' ? 0 : 1
-    const la = normalizeAtlas(a.atlas).levelMin ?? 999
-    const lb = normalizeAtlas(b.atlas).levelMin ?? 999
-    return fa - fb || la - lb || String(a.name).localeCompare(String(b.name))
+    return byRecommendedLevel(a, b)
   })
+}
+
+// The level a dungeon is meant for: the atlas's recommended level, else
+// the middle of its range, else whichever end is known. Null when unknown.
+export function recommendedLevel(atlasInput) {
+  const { recommendedLevel: level, levelMin, levelMax } = normalizeAtlas(atlasInput)
+  if (level !== null) return level
+  if (levelMin !== null && levelMax !== null) return Math.round((levelMin + levelMax) / 2)
+  return levelMin ?? levelMax ?? null
+}
+
+// The Journal's default order: recommended level, lowest first; unknown
+// levels last, then by name.
+export function byRecommendedLevel(a, b) {
+  const la = recommendedLevel(a?.atlas) ?? Infinity
+  const lb = recommendedLevel(b?.atlas) ?? Infinity
+  if (la !== lb) return la < lb ? -1 : 1
+  return String(a?.name ?? '').localeCompare(String(b?.name ?? ''))
+}
+
+// Dungeons first, then raids, each keeping the order given. An entry of
+// unknown kind counts as a dungeon.
+export function groupByKind(dungeons = []) {
+  const groups = { dungeons: [], raids: [] }
+  for (const dungeon of dungeons) groups[dungeonKind(dungeon) === 'raid' ? 'raids' : 'dungeons'].push(dungeon)
+  return groups
+}
+
+// The explore filters behind the Filters popover (search and the
+// Dungeons/Raids switch stay in view), and how many of them are on. A
+// level range counts once.
+export const ADVANCED_FILTER_KEYS = Object.freeze(['zone', 'lootSlot', 'rec', 'wish', 'fit', 'lmin', 'lmax'])
+export function advancedFilterCount(filters = {}) {
+  const keys = ADVANCED_FILTER_KEYS.filter((key) => key !== 'lmax' && filters[key])
+  return keys.length + (filters.lmax && !filters.lmin ? 1 : 0)
 }
 
 // The choices each explore filter offers, from the dungeons listed. A
@@ -1021,7 +1052,7 @@ export function referenceTooltip(item = {}, { reference = false } = {}) {
 
 // The reference facts an item record carries beside its own (`reference`:
 // the wishlist's loot catalog record, the item catalog's), as the tooltip
-// lines the Dungeon Atlas shows for the same item. Labelled by where they
+// lines the Dungeon Journal shows for the same item. Labelled by where they
 // come from when the record says, else only as reference data. Null when
 // there are none.
 export function recordReferenceTooltip(item) {

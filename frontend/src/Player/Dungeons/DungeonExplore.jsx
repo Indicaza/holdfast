@@ -1,12 +1,11 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import { navigate } from '../../Navigation/navigation.js'
-import { resolveCharacter } from '../lootModel.js'
-import { onServerKey } from '../playerModel.js'
 import { formatRunDuration } from '../dungeonRunModel.js'
 import { relativeTime } from '../playerModel.js'
 import { EmptyState, ErrorState, Icon, SkeletonRows } from '../ui.jsx'
 import {
+  advancedFilterCount,
   cardModel,
   countsOf,
   dungeonItems,
@@ -17,6 +16,7 @@ import {
   FIT_COPY,
   fitText,
   gearTargets,
+  groupByKind,
   levelFit,
   loadFailureDetail,
   readAtlasQuery,
@@ -26,6 +26,8 @@ import {
 } from './atlasModel.js'
 import PlanMyGear from './PlanMyGear.jsx'
 import { usePublicData } from '../../Api/publicData.js'
+import { useCardPointer } from './cardPointer.js'
+import { useJournalCharacter } from './useJournalCharacter.js'
 import { useDungeonDetails, useDungeonList, useDungeonRuns, useWishlist } from './useAtlasData.js'
 
 // How many dungeons' details the cards load to count usable gear.
@@ -49,21 +51,6 @@ function levelBadge(text) {
 // lands on it again: the scroll position and the card to focus.
 let returnTo = null
 
-function followCardPointer(event) {
-  if (event.pointerType !== 'mouse' || !window.matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)').matches) return
-  const link = event.currentTarget
-  const bounds = link.getBoundingClientRect()
-  const x = (event.clientX - bounds.left) / bounds.width
-  const y = (event.clientY - bounds.top) / bounds.height
-  link.style.setProperty('--card-light', `${x * 100}% ${y * 100}%`)
-  link.style.setProperty('--card-tilt-x', `${(0.5 - y) * 2}deg`)
-  link.style.setProperty('--card-tilt-y', `${(x - 0.5) * 2}deg`)
-}
-
-function resetCardPointer(event) {
-  for (const property of ['--card-light', '--card-tilt-x', '--card-tilt-y']) event.currentTarget.style.removeProperty(property)
-}
-
 function DungeonCard({ card, character, href, gear = null, history, historyKnown = false, recommendation = null }) {
   const fit = card.fit && character ? card.fit : null
   const wanted = character ? card.wishlistDrops : 0
@@ -77,7 +64,7 @@ function DungeonCard({ card, character, href, gear = null, history, historyKnown
       <a className="gw-atlas-card__link" href={href} onClick={(event) => {
         if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
         returnTo = { id: String(card.id), scrollY: window.scrollY }
-      }} onPointerMove={followCardPointer} onPointerLeave={resetCardPointer} aria-description={reasons}
+      }} aria-description={reasons}
         aria-label={`${card.name}${card.levels ? `, ${card.levels}` : ''}${card.zone ? `, ${card.zone}` : ''}${recommended ? ', recommended' : ''}`}>
         <span className="gw-atlas-card__surface gw-glass">
           <span className={`gw-atlas-card__art${art ? '' : ` gw-atlas-card__art--blank gw-atlas-card__art--${card.artFallback}`}`} style={art} aria-hidden="true">
@@ -113,8 +100,75 @@ function DungeonCard({ card, character, href, gear = null, history, historyKnown
   )
 }
 
-function Filters({ filters, options, characters, character, onChange, onCharacter, recommendedCount = 0 }) {
-  const guest = usePublicData()
+const KIND_CHOICES = Object.freeze([['', 'All'], ['dungeon', 'Dungeons'], ['raid', 'Raids']])
+
+// The secondary filters, behind one button with a count of those on.
+function MoreFilters({ filters, options, character, set, recommendedCount = 0 }) {
+  const [open, setOpen] = useState(false)
+  const root = useRef(null)
+  const count = advancedFilterCount(filters)
+  useEffect(() => {
+    if (!open) return undefined
+    const away = (event) => { if (root.current && !root.current.contains(event.target)) setOpen(false) }
+    const escape = (event) => {
+      if (event.key !== 'Escape') return
+      setOpen(false)
+      root.current?.querySelector('.gw-atlas-filters__toggle')?.focus()
+    }
+    document.addEventListener('pointerdown', away)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('pointerdown', away)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [open])
+  const hasAny = options.levels || options.zones.length || options.slots.length || character
+  if (!hasAny) return null
+  return (
+    <div className="gw-atlas-filters__more" ref={root}>
+      <button type="button" className={`gw-btn gw-btn--sm gw-tactile gw-atlas-filters__toggle${count ? ' is-active' : ''}`} aria-expanded={open} aria-controls="gw-atlas-more-filters" onClick={() => setOpen((value) => !value)}>
+        <Icon name="layers" size={14} /> Filters{count ? <span className="gw-atlas-filters__badge" aria-label={`${count} active`}>{count}</span> : null}
+      </button>
+      <div id="gw-atlas-more-filters" className="gw-atlas-filters__pop gw-glass" role="group" aria-label="More filters" hidden={!open}>
+        {options.levels ? (
+          <fieldset className={`gw-filter gw-recessed gw-atlas-filters__levels${filters.lmin || filters.lmax ? ' is-active' : ''}`}>
+            <legend>Levels</legend>
+            <input type="number" min="1" max="80" inputMode="numeric" value={filters.lmin} placeholder="min" aria-label="Lowest level" onChange={set('lmin')} />
+            <span aria-hidden="true">–</span>
+            <input type="number" min="1" max="80" inputMode="numeric" value={filters.lmax} placeholder="max" aria-label="Highest level" onChange={set('lmax')} />
+          </fieldset>
+        ) : null}
+        {options.zones.length ? (
+          <label className={`gw-filter gw-recessed${filters.zone ? ' is-active' : ''}`}>
+            <span>Zone</span>
+            <select value={filters.zone} onChange={set('zone')}>
+              <option value="">Any</option>
+              {options.zones.map((zone) => <option key={zone} value={zone}>{zone}</option>)}
+            </select>
+          </label>
+        ) : null}
+        {options.slots.length ? (
+          <label className={`gw-filter gw-recessed${filters.lootSlot ? ' is-active' : ''}`}>
+            <span>Loot slot</span>
+            <select value={filters.lootSlot} onChange={set('lootSlot')}>
+              <option value="">Any</option>
+              {options.slots.map((slot) => <option key={slot} value={slot}>{slot}</option>)}
+            </select>
+          </label>
+        ) : null}
+        {character ? (
+          <>
+            <label className="gw-loot__check gw-atlas-filters__rec"><input className="gw-checkbox" type="checkbox" checked={Boolean(filters.rec)} onChange={set('rec')} /> Recommended for {character.name} ({recommendedCount})</label>
+            <label className="gw-loot__check"><input className="gw-checkbox" type="checkbox" checked={Boolean(filters.wish)} onChange={set('wish')} /> Has {character.name}'s wishlist drops</label>
+            {options.levels ? <label className="gw-loot__check"><input className="gw-checkbox" type="checkbox" checked={Boolean(filters.fit)} onChange={set('fit')} /> Right level for {character.name}</label> : null}
+          </>
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
+function Filters({ filters, options, character, onChange, recommendedCount = 0, children }) {
   const set = (key) => (event) => onChange({ ...filters, [key]: event.target.type === 'checkbox' ? (event.target.checked ? '1' : '') : event.target.value })
   // The search box keeps its own text while typing; the URL follows.
   const [text, setText] = useState(filters.find)
@@ -130,63 +184,31 @@ function Filters({ filters, options, characters, character, onChange, onCharacte
   }, [text, filters, onChange])
   const active = Boolean(text.trim()) || Object.values(filters).some(Boolean)
   return (
-    <div className="gw-filterbar gw-atlas-filters gw-glass" role="group" aria-label="Filter dungeons">
+    <div className="gw-atlas-filters gw-glass" role="group" aria-label="Filter dungeons">
       <label className={`gw-filter gw-recessed gw-atlas-filters__search${filters.find ? ' is-active' : ''}`}>
-        <span>Search</span>
-        <input type="search" value={text} placeholder="Dungeon or zone" aria-label="Search dungeons" onChange={(event) => setText(event.target.value)} />
+        <Icon name="search" size={14} />
+        <span className="gw-sr-only">Search</span>
+        <input type="search" value={text} placeholder="Search dungeons or zones" aria-label="Search dungeons" onChange={(event) => setText(event.target.value)} />
       </label>
-      {!guest ? <label className="gw-filter gw-recessed">
-        <span>Character</span>
-        <select value={character?.id || ''} disabled={!characters.length} onChange={(event) => onCharacter(event.target.value)}>
-          {characters.length ? null : <option value="">No character synced</option>}
-          {characters.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}{entry.level ? ` · ${entry.level}` : ''}</option>)}
-        </select>
-      </label> : null}
-      {options.levels ? (
-        <fieldset className={`gw-filter gw-recessed gw-atlas-filters__levels${filters.lmin || filters.lmax ? ' is-active' : ''}`}>
-          <legend>Levels</legend>
-          <input type="number" min="1" max="80" inputMode="numeric" value={filters.lmin} placeholder="min" aria-label="Lowest level" onChange={set('lmin')} />
-          <span aria-hidden="true">–</span>
-          <input type="number" min="1" max="80" inputMode="numeric" value={filters.lmax} placeholder="max" aria-label="Highest level" onChange={set('lmax')} />
-        </fieldset>
-      ) : null}
-      {options.zones.length ? (
-        <label className={`gw-filter gw-recessed${filters.zone ? ' is-active' : ''}`}>
-          <span>Zone</span>
-          <select value={filters.zone} onChange={set('zone')}>
-            <option value="">Any</option>
-            {options.zones.map((zone) => <option key={zone} value={zone}>{zone}</option>)}
-          </select>
-        </label>
-      ) : null}
-      {options.kinds.length > 1 ? (
-        <label className={`gw-filter gw-recessed${filters.kind ? ' is-active' : ''}`}>
-          <span>Type</span>
-          <select value={filters.kind} onChange={set('kind')}>
-            <option value="">All types</option>
-            <option value="dungeon">Dungeons</option>
-            <option value="raid">Raids</option>
-          </select>
-        </label>
-      ) : null}
-      {options.slots.length ? (
-        <label className={`gw-filter gw-recessed${filters.lootSlot ? ' is-active' : ''}`}>
-          <span>Loot slot</span>
-          <select value={filters.lootSlot} onChange={set('lootSlot')}>
-            <option value="">Any</option>
-            {options.slots.map((slot) => <option key={slot} value={slot}>{slot}</option>)}
-          </select>
-        </label>
-      ) : null}
-      {character ? (
-        <>
-          <label className="gw-loot__check gw-atlas-filters__rec"><input className="gw-checkbox" type="checkbox" checked={Boolean(filters.rec)} onChange={set('rec')} /> Recommended for {character.name} ({recommendedCount})</label>
-          <label className="gw-loot__check"><input className="gw-checkbox" type="checkbox" checked={Boolean(filters.wish)} onChange={set('wish')} /> Has {character.name}'s wishlist drops</label>
-          {options.levels ? <label className="gw-loot__check"><input className="gw-checkbox" type="checkbox" checked={Boolean(filters.fit)} onChange={set('fit')} /> Right level for {character.name}</label> : null}
-        </>
-      ) : null}
-      {active ? <button type="button" className="gw-btn gw-btn--sm gw-tactile" onClick={() => { setText(''); onChange({}) }}>Clear</button> : null}
+      <div className="gw-seg gw-atlas-filters__kind" role="group" aria-label="Instance type">
+        {KIND_CHOICES.map(([value, label]) => (
+          <button key={value || 'all'} type="button" className="gw-tactile" aria-pressed={filters.kind === value} onClick={() => onChange({ ...filters, kind: value })}>{label}</button>
+        ))}
+      </div>
+      <MoreFilters filters={filters} options={options} character={character} set={set} recommendedCount={recommendedCount} />
+      {children}
+      {active ? <button type="button" className="gw-btn gw-btn--sm gw-btn--ghost gw-tactile gw-atlas-filters__clear" onClick={() => { setText(''); onChange({}) }}>Clear</button> : null}
     </div>
+  )
+}
+
+function CardSection({ title, count, children }) {
+  const id = `gw-atlas-section-${title.toLowerCase()}`
+  return (
+    <section className="gw-atlas-section" aria-labelledby={id}>
+      <h2 className="gw-atlas-section__title" id={id}>{title} <span className="gw-atlas-section__count">{count}</span></h2>
+      <ul className="gw-atlas-grid">{children}</ul>
+    </section>
   )
 }
 
@@ -194,8 +216,7 @@ function Filters({ filters, options, characters, character, onChange, onCharacte
 export default function DungeonExplore({ server, queryString = '', characters = [] }) {
   const guest = usePublicData()
   const query = useMemo(() => readAtlasQuery(queryString), [queryString])
-  const mine = useMemo(() => characters.filter((entry) => onServerKey(entry, server)), [characters, server])
-  const character = resolveCharacter(mine, query.character)
+  const { character } = useJournalCharacter(characters, server, query.character)
   const list = useDungeonList()
   useEffect(() => {
     if (list.status === 'error' || list.status === 'missing') console.error('The dungeon list could not be loaded', list.error)
@@ -227,6 +248,8 @@ export default function DungeonExplore({ server, queryString = '', characters = 
   const recommendedCount = useMemo(() => [...recommendations.values()].filter((entry) => entry.recommended).length, [recommendations])
   const options = useMemo(() => exploreOptions(list.dungeons), [list.dungeons])
   const shown = useMemo(() => filterDungeons(list.dungeons, query.filters, { character, wishCounts, recommendations }), [list.dungeons, query.filters, character, wishCounts, recommendations])
+  const groups = useMemo(() => groupByKind(shown), [shown])
+  const pointer = useCardPointer('.gw-atlas-card__link')
 
   // Back from a dungeon's page: the grid where it was, focus on its card.
   const listReady = list.status !== 'loading' && list.dungeons.length > 0
@@ -239,7 +262,9 @@ export default function DungeonExplore({ server, queryString = '', characters = 
     link?.focus({ preventScroll: true })
   }, [listReady, query.open])
 
-  const characterId = character?.id || ''
+  // Only a deep link's character is carried in the URL; otherwise the
+  // shell's active character is used, so the sidebar choice is never pinned.
+  const characterId = query.character
   const go = useCallback((next) => navigate(exploreHref({ server, character: characterId, filters: query.filters, open: query.open, section: query.section, boss: query.boss, ...next }),
     { preserveScroll: true, replace: true }), [server, characterId, query])
   const setFilters = useCallback((filters) => go({ filters }), [go])
@@ -252,17 +277,18 @@ export default function DungeonExplore({ server, queryString = '', characters = 
   return (
     <div className="gw-stack gw-atlas">
       {list.degraded.length ? (
-        <p className="gw-callout gw-callout--warning" role="note">Observed loot could not be loaded right now: showing the reference atlas only.</p>
+        <p className="gw-callout gw-callout--warning" role="note">Observed loot could not be loaded right now: showing reference data only.</p>
       ) : null}
       {list.fixtures ? <p className="gw-callout gw-callout--warning" role="note">Development fixture data is merged in (?atlasFixtures=1). Not real game data.</p> : null}
       <div className="gw-atlas__bar">
-        <Filters filters={query.filters} options={options} characters={mine} character={character} onChange={setFilters} onCharacter={(id) => go({ character: id })} recommendedCount={recommendedCount} />
-        {!guest ? <button type="button" className="gw-btn gw-btn--sm gw-tactile" disabled={!character} aria-expanded={planning} onClick={() => setPlanning((open) => !open)}>
-          <Icon name="sparkle" size={14} /> Plan my gear
-        </button> : null}
+        <Filters filters={query.filters} options={options} character={character} onChange={setFilters} recommendedCount={recommendedCount}>
+          {!guest ? <button type="button" className="gw-btn gw-btn--sm gw-tactile gw-atlas-filters__plan" disabled={!character} aria-expanded={planning} onClick={() => setPlanning((open) => !open)}>
+            <Icon name="sparkle" size={14} /> Plan my gear
+          </button> : null}
+        </Filters>
       </div>
       {planning && character ? (
-        <PlanMyGear character={character} characters={mine} onCharacter={(id) => go({ character: id })} dungeons={list.dungeons} onClose={() => setPlanning(false)} onImported={(next) => { if (next) wishlist.mutate(next) }} />
+        <PlanMyGear character={character} dungeons={list.dungeons} onClose={() => setPlanning(false)} onImported={(next) => { if (next) wishlist.mutate(next) }} />
       ) : null}
       {!list.dungeons.length ? (
         <EmptyState title="No dungeons in the catalog yet." icon="dungeon">
@@ -271,15 +297,17 @@ export default function DungeonExplore({ server, queryString = '', characters = 
       ) : !shown.length ? (
         <EmptyState title="No dungeons match these filters." icon="dungeon" action={<button type="button" className="gw-btn gw-btn--sm gw-tactile" onClick={() => setFilters({})}>Clear filters</button>} />
       ) : (
-        <>
+        <div className="gw-stack gw-atlas__results" {...pointer}>
           <p className="gw-muted gw-atlas__count" role="status">{shown.length} of {list.dungeons.length} dungeon{list.dungeons.length === 1 ? '' : 's'}</p>
-          <ul className="gw-atlas-grid">
-            {shown.map((dungeon) => <DungeonCard key={entryKey(dungeon)} card={cardModel(dungeon, { character, wishCounts })} character={character}
-              gear={gear.get(entryKey(dungeon)) || null} history={history.get(dungeon)} historyKnown={runs.status === 'ready'}
-              recommendation={recommendations.get(entryKey(dungeon))}
-              href={exploreHref({ server, character: characterId, filters: query.filters, open: entryKey(dungeon) })} />)}
-          </ul>
-        </>
+          {[['Dungeons', groups.dungeons], ['Raids', groups.raids]].filter(([, entries]) => entries.length).map(([title, entries]) => (
+            <CardSection key={title} title={title} count={entries.length}>
+              {entries.map((dungeon) => <DungeonCard key={entryKey(dungeon)} card={cardModel(dungeon, { character, wishCounts })} character={character}
+                gear={gear.get(entryKey(dungeon)) || null} history={history.get(dungeon)} historyKnown={runs.status === 'ready'}
+                recommendation={recommendations.get(entryKey(dungeon))}
+                href={exploreHref({ server, character: characterId, filters: query.filters, open: entryKey(dungeon) })} />)}
+            </CardSection>
+          ))}
+        </div>
       )}
     </div>
   )

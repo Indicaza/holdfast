@@ -15,6 +15,7 @@ import {
   rewardAuthorityAllows,
   rewardHasValue,
 } from './questAuthority.js'
+import '../Guild/guildSurfaces.css'
 import './QuestModal.css'
 
 function RewardSummary({ reward, objective }) {
@@ -419,7 +420,7 @@ function QuestEditForm({
   }
 
   return (
-    <div className="quest-modal__editor">
+    <div className="quest-modal__editor holdfast-surface holdfast-well">
       <div className="quest-modal__fields">
         <label className="quest-modal__field--wide">
           <span>Quest title</span>
@@ -661,7 +662,7 @@ function QuestModal({
       align="left"
       onClose={busy ? undefined : onClose}
     >
-      <div className="quest-modal">
+      <div className="quest-modal holdfast-surface holdfast-well">
         <div className="quest-modal__meta">
           <span>{quest.mode === 'permanent' ? 'Permanent' : 'Rotating'}</span>
           <span>{quest.publication}</span>

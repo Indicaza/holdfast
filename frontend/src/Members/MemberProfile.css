@@ -76,12 +76,10 @@
 .member-profile__section {
   overflow: hidden;
   margin-top: var(--space-6);
-  border: var(--border-subtle);
-  border-radius: var(--radius-xl);
-  background:
-    linear-gradient(180deg, rgba(29, 69, 111, 0.07), transparent 14rem),
-    rgba(7, 17, 31, 0.5);
-  box-shadow: var(--shadow-soft);
+  border: 1px solid var(--holdfast-edge);
+  border-radius: var(--radius-lg);
+  background: var(--holdfast-glass);
+  box-shadow: var(--holdfast-depth);
 }
 
 .member-profile__section-heading {
@@ -445,8 +443,8 @@
   background:
     radial-gradient(ellipse 55% 90% at 0% 0%, color-mix(in srgb, var(--member-tone) 13%, transparent), transparent),
     radial-gradient(circle at 92% 8%, rgba(196, 166, 103, 0.1), transparent 22rem),
-    linear-gradient(135deg, rgba(29, 69, 111, 0.24), rgba(7, 17, 31, 0.92));
-  box-shadow: var(--shadow-panel);
+    var(--holdfast-glass);
+  box-shadow: var(--holdfast-depth);
 }
 
 .member-profile__hero--nco {
@@ -743,9 +741,10 @@
   align-content: start;
   gap: var(--space-3);
   padding: var(--space-4);
-  border: 1px dashed rgba(223, 229, 236, 0.18);
-  border-radius: 0.7rem;
-  background: rgba(3, 8, 15, 0.35);
+  border: 1px solid rgba(223, 229, 236, 0.15);
+  border-radius: var(--radius-md);
+  background: var(--holdfast-well-color);
+  box-shadow: var(--holdfast-well-shadow);
 }
 
 .member-profile__listed--main {
@@ -1065,9 +1064,7 @@
 
 .member-profile__main .character-card {
   flex-wrap: nowrap;
-  box-shadow:
-    0 1rem 2.4rem rgba(0, 0, 0, 0.45),
-    0 0 2.2rem color-mix(in srgb, var(--class-color, #c4a667) 18%, transparent);
+  box-shadow: var(--holdfast-depth);
 }
 
 .member-profile__main .unit-frame--card {
@@ -1091,7 +1088,13 @@
   border-radius: var(--radius-lg);
   background:
     radial-gradient(ellipse 70% 60% at 0% 0%, color-mix(in srgb, var(--class-color, #c4a667) 10%, transparent), transparent),
-    rgba(3, 8, 15, 0.45);
+    var(--holdfast-glass);
+  box-shadow: var(--holdfast-depth);
+}
+
+.member-profile__character-tile:focus-within,
+.member-profile__character-tile:hover {
+  border-color: color-mix(in srgb, var(--class-color, #c4a667) 42%, transparent);
 }
 
 .member-profile__character-meta {

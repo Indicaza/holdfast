@@ -10,7 +10,7 @@ const rail = (page) => page.getByRole('navigation', { name: 'Dashboard workspace
 const heading = (page) => page.locator('.gw-top h1')
 const cards = (page) => page.getByRole('list', { name: 'Your characters' }).getByRole('link')
 
-test('signed out, the workspace opens on the Dungeon Atlas, requests no private data and offers sign-in', async ({ page, request }) => {
+test('signed out, the workspace opens on the Dungeon Journal, requests no private data and offers sign-in', async ({ page, request }) => {
   const requested = []
   page.on('request', (sent) => {
     const { pathname } = new URL(sent.url())
@@ -52,8 +52,8 @@ test('a new player follows the first-run checklist to their first sync, then see
   await authenticate(context, 'player')
   await page.goto('/dashboard')
   await expect(account(page)).toBeVisible()
-  await expect(heading(page)).toHaveText('Dungeon Atlas')
-  await expect(rail(page).getByRole('link')).toHaveText(['Dungeon Atlas', 'World Atlas', 'Item Catalog', 'Auction House', 'Characters', 'Settings & Sync', 'About Guildweaver'])
+  await expect(heading(page)).toHaveText('Dungeon Journal')
+  await expect(rail(page).getByRole('link')).toHaveText(['Dungeon Journal', 'World Atlas', 'Item Catalog', 'Auction House', 'Characters', 'Settings & Sync', 'About Guildweaver'])
   await expect(page.locator('.navbar')).toHaveCount(0)
   await rail(page).getByRole('link', { name: 'Settings & Sync' }).click()
   await expect(page.getByRole('heading', { name: 'Three steps to your first sync.' })).toBeVisible()
@@ -264,7 +264,7 @@ test('signed in, every page is in one app frame; signing out leaves nothing behi
   await expect(page.locator('.navbar')).toBeVisible()
   await page.goto('/')
   await expect(page).toHaveURL(/\/dashboard\/dungeons(\?server=[^&]+)?$/)
-  await expect(heading(page)).toHaveText('Dungeon Atlas')
+  await expect(heading(page)).toHaveText('Dungeon Journal')
   await expect(page.locator('.navbar')).toHaveCount(0)
 
   await account(page).click()

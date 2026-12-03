@@ -4,6 +4,8 @@ import { useGuildHref } from '../Guild/guildContext.js'
 import Modal from '../Modal/Modal.jsx'
 import PageShell from '../PageShell/PageShell.jsx'
 import PublicJoinCallout from '../PublicJoinCallout/PublicJoinCallout.jsx'
+import '../Guild/guildSurfaces.css'
+import { followGuildCardPointer, resetGuildCardPointer } from '../Guild/guildCardPointer.js'
 import './Charter.css'
 
 // A heraldic charge for each principle.
@@ -237,7 +239,11 @@ function PrincipleCard({ principle, onOpen }) {
   const summaryId = `charter-${id}-summary`
 
   return (
-    <li className="charter__card">
+    <li
+      className="charter__card holdfast-surface holdfast-well"
+      onPointerMove={followGuildCardPointer}
+      onPointerLeave={resetGuildCardPointer}
+    >
       <svg className="charter__icon" viewBox="8 8 32 38" aria-hidden="true">{CHARGES[id]}</svg>
       <h3>
         <button
@@ -319,7 +325,7 @@ function Charter() {
           </ul>
         </section>
 
-        <section className="charter__ask" aria-labelledby="charter-ask-title">
+        <section className="charter__ask holdfast-surface" aria-labelledby="charter-ask-title">
           <h2 id="charter-ask-title">What we ask of you</h2>
           <Expectations className="charter__expectations" />
           <p className="charter__parting">{PARTING}</p>

@@ -1,3 +1,5 @@
+import '../../Guild/guildSurfaces.css'
+import { followGuildCardPointer, resetGuildCardPointer } from '../../Guild/guildCardPointer.js'
 import './RecruitmentSnapshot.css'
 
 // content: { eyebrow, title, facts } from Guild/guildHomeContent.js.
@@ -17,19 +19,18 @@ function RecruitmentSnapshot({ content }) {
       </header>
 
       <div className="recruitment-snapshot__facts">
-        {content.facts.map((fact, index) => (
-          <article className="recruitment-snapshot__fact" key={fact.id}>
-            <div className="recruitment-snapshot__fact-topline">
+        {content.facts.map((fact) => (
+          <article
+            className="recruitment-snapshot__fact"
+            key={fact.id}
+            onPointerMove={followGuildCardPointer}
+            onPointerLeave={resetGuildCardPointer}
+          >
+            <div className="recruitment-snapshot__surface holdfast-surface">
               <span className="recruitment-snapshot__fact-label">{fact.label}</span>
-              <span className="recruitment-snapshot__fact-number" aria-hidden="true">
-                {String(index + 1).padStart(2, '0')}
-              </span>
+              <h3>{fact.value}</h3>
+              <p>{fact.detail}</p>
             </div>
-            <h3>{fact.value}</h3>
-            <p>{fact.detail}</p>
-            <span className="recruitment-snapshot__fact-mark" aria-hidden="true">
-              ♜
-            </span>
           </article>
         ))}
       </div>

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { FIXTURE_DUNGEON_LIST } from '../__fixtures__/atlas.js'
 import PlanMyGear from '../PlanMyGear.jsx'
-import { BRICK, ROOK, mockApi, renderWithSession, resetHarness } from './harness.jsx'
+import { ROOK, mockApi, renderWithSession, resetHarness } from './harness.jsx'
 
 const PREVIEW = {
   ok: true, status: 'preview',
@@ -39,7 +39,7 @@ afterEach(() => vi.restoreAllMocks())
 test('choose several dungeons, copy the prompt, preview the JSON, then import', async () => {
   const calls = api()
   const onImported = vi.fn()
-  renderWithSession(<PlanMyGear character={ROOK} characters={[ROOK, BRICK]} onCharacter={() => {}} dungeon={{ instanceId: 36, name: 'The Deadmines' }}
+  renderWithSession(<PlanMyGear character={ROOK} dungeon={{ instanceId: 36, name: 'The Deadmines' }}
     dungeons={FIXTURE_DUNGEON_LIST} onImported={onImported} onClose={() => {}} />)
   // Scope: pick dungeons. The open dungeon starts chosen; add Wailing Caverns.
   fireEvent.click(screen.getByRole('radio', { name: 'Choose dungeons' }))
@@ -74,12 +74,11 @@ test('choosing no dungeons cannot copy a prompt for everything by accident', () 
   expect(screen.getByRole('button', { name: 'Copy AI planning prompt' })).toHaveProperty('disabled', true)
 })
 
-test('the character can be switched from the planner', () => {
+test('the planner is for the active character, with no selector of its own', () => {
   api()
-  const onCharacter = vi.fn()
-  renderWithSession(<PlanMyGear character={ROOK} characters={[ROOK, BRICK]} onCharacter={onCharacter} dungeons={FIXTURE_DUNGEON_LIST} onImported={() => {}} onClose={() => {}} />)
-  fireEvent.change(screen.getByRole('combobox', { name: 'Plan for character' }), { target: { value: 'char-2' } })
-  expect(onCharacter).toHaveBeenCalledWith('char-2')
+  renderWithSession(<PlanMyGear character={ROOK} dungeons={FIXTURE_DUNGEON_LIST} onImported={() => {}} onClose={() => {}} />)
+  expect(screen.getByText('Rook')).toBeTruthy()
+  expect(screen.queryByRole('combobox', { name: 'Plan for character' })).toBeNull()
 })
 
 test('invalid JSON saves nothing and offers the repair prompt', async () => {

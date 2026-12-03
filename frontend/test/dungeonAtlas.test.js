@@ -12,6 +12,10 @@ import {
 } from '../src/Player/Dungeons/__fixtures__/atlas.js'
 import {
   FIT_COPY,
+  advancedFilterCount,
+  byRecommendedLevel,
+  groupByKind,
+  recommendedLevel,
   atlasSection,
   bindText,
   bossLoot,
@@ -142,16 +146,42 @@ test('explore filters: search, zone, kind, slot, wishlist, fit and level range',
   assert.deepEqual(names(filterDungeons(FIXTURE_DUNGEON_LIST, { fit: '1' }, ctx)), ['The Deadmines', 'Wailing Caverns'])
   assert.deepEqual(names(filterDungeons(FIXTURE_DUNGEON_LIST, { lmin: '55' }, ctx)), ['Molten Core'])
   assert.deepEqual(names(filterDungeons(FIXTURE_DUNGEON_LIST, { lmax: '16' }, ctx)), ['Ragefire Chasm'])
-  // No filter: everything, fitting dungeons first, atlas-less last.
+  // No filter: everything by recommended level, lowest first, unknown last.
   const all = names(filterDungeons(FIXTURE_DUNGEON_LIST, {}, ctx))
-  assert.equal(all.length, FIXTURE_DUNGEON_LIST.length)
-  assert.deepEqual(all.slice(0, 2), ['The Deadmines', 'Wailing Caverns'])
-  assert.equal(all.at(-1), 'Blackfathom Deeps')
+  assert.deepEqual(all, ['Ragefire Chasm', 'The Deadmines', 'Wailing Caverns', 'Molten Core', 'Blackfathom Deeps'])
   const options = exploreOptions(FIXTURE_DUNGEON_LIST)
   assert.ok(options.zones.includes('Westfall'))
   assert.deepEqual(options.kinds, ['dungeon', 'raid'])
   assert.equal(options.levels, true)
   assert.deepEqual(exploreOptions([{ instanceId: 1, name: 'x' }]), { zones: [], slots: [], kinds: [], levels: false })
+})
+
+test("recommended level: the atlas's, else the middle of the range, else either end", () => {
+  assert.equal(recommendedLevel({ recommendedLevel: 20, levelMin: 17, levelMax: 26 }), 20)
+  assert.equal(recommendedLevel({ levelMin: 30, levelMax: 40 }), 35)
+  assert.equal(recommendedLevel({ levelMin: 55 }), 55)
+  assert.equal(recommendedLevel({ levelMax: 18 }), 18)
+  assert.equal(recommendedLevel({}), null)
+  const entry = (name, atlas) => ({ name, atlas })
+  const sorted = [entry('Z', { recommendedLevel: 30 }), entry('B', {}), entry('A', { levelMin: 10, levelMax: 20 }), entry('C', { recommendedLevel: 30 })].sort(byRecommendedLevel)
+  assert.deepEqual(names(sorted), ['A', 'C', 'Z', 'B'])
+})
+
+test('dungeons and raids group apart, keeping their order; unknown kinds are dungeons', () => {
+  const groups = groupByKind([
+    { name: 'MC', type: 'raid' }, { name: 'RFC', atlas: { kind: 'dungeon' } }, { name: 'Odd' }, { name: 'Ony', atlas: { kind: 'raid' } },
+  ])
+  assert.deepEqual(names(groups.dungeons), ['RFC', 'Odd'])
+  assert.deepEqual(names(groups.raids), ['MC', 'Ony'])
+  assert.deepEqual(groupByKind([]), { dungeons: [], raids: [] })
+})
+
+test('the Filters badge counts the secondary filters on, a level range once', () => {
+  assert.equal(advancedFilterCount({}), 0)
+  assert.equal(advancedFilterCount({ find: 'dead', kind: 'raid' }), 0)
+  assert.equal(advancedFilterCount({ lmin: '10', lmax: '20' }), 1)
+  assert.equal(advancedFilterCount({ lmax: '20' }), 1)
+  assert.equal(advancedFilterCount({ zone: 'Westfall', wish: '1', rec: '1', fit: '1', lootSlot: 'Chest' }), 5)
 })
 
 test('abilities group by category with the important first; unverified ones say so', () => {
