@@ -229,8 +229,8 @@ export default function Items({ itemId = null, queryString = '' }) {
         const [build, lang] = event.target.value.split('/')
         navigate(catalogLink(itemId, { gameBuild: build, locale: lang }, { ...state, after: '' }))
       }}>
-        {scopes?.some((entry) => entry.gameBuild === gameBuild && entry.locale === locale) ? null : <option value={`${gameBuild}/${locale}`}>Build {gameBuild} · {locale}</option>}
-        {scopes?.map((entry) => <option key={`${entry.gameBuild}/${entry.locale}`} value={`${entry.gameBuild}/${entry.locale}`}>Build {entry.gameBuild} · {entry.locale === 'und' ? 'Language unknown' : entry.locale}</option>)}
+        {scopes?.some((entry) => entry.gameBuild === gameBuild && entry.locale === locale) ? null : <option value={`${gameBuild}/${locale}`}>v{gameBuild} · {locale}</option>}
+        {scopes?.map((entry) => <option key={`${entry.gameBuild}/${entry.locale}`} value={`${entry.gameBuild}/${entry.locale}`}>v{entry.gameBuild} · {entry.locale === 'und' ? 'Language unknown' : entry.locale}</option>)}
       </select></Field> : null}
     </div>
   const browsable = scope && !error && !empty
