@@ -335,7 +335,7 @@ test('favorites stay in the Auction House, with this house\'s prices, and privat
   await row(page, 'Wool Cloth').getByRole('button', { name: 'Add to favorites' }).click()
   await expect(row(page, 'Wool Cloth').getByRole('button', { name: 'Remove from favorites' })).toBeVisible()
   await page.getByRole('button', { name: 'Show favorites' }).click()
-  await expect(frame(page).getByText('Favorites', { exact: true })).toBeVisible()
+  await expect(frame(page).getByLabel('Results').getByText('Favorites', { exact: true })).toBeVisible()
   await expect(rows(page)).toHaveCount(2)
   await expect(row(page, 'Wool Cloth')).toHaveCount(1)
   await expect(row(page, 'Linen Cloth').locator('.gw-coins')).toBeVisible()

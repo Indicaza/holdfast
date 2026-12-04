@@ -41,6 +41,7 @@ import GuestPrompt from './GuestPrompt.jsx'
 import AtlasModalHost, { AtlasPageSwitch } from './Dungeons/AtlasModalHost.jsx'
 import { journalFillsPage, dungeonsView, exploreHref, withAtlasOpen } from './Dungeons/atlasModel.js'
 import DungeonExplore from './Dungeons/DungeonExplore.jsx'
+import { TopTabs } from './TopTabs.jsx'
 import { lootHref, readLootQuery } from './lootModel.js'
 import { playerApiUrl, relativeTime } from './playerModel.js'
 import { EmptyState, ErrorState, Icon, ItemLabel, Panel, SkeletonRows, Stat, Tip } from './ui.jsx'
@@ -556,11 +557,11 @@ export default function PlayerDungeons({ server, queryString = '', characters = 
   if (journalFillsPage(queryString)) return <AtlasPageSwitch server={server} queryString={queryString} characters={characters} />
   return (
     <div className="gw-stack">
-      {!signedOut ? <nav className="gw-seg gw-dcc-tabs" aria-label="Dungeon views">
+      {!signedOut ? <TopTabs label="Dungeon views">
         <a href={exploreHref({ server, character: query.character })} aria-current={view === 'explore' ? 'page' : undefined}><Icon name="search" size={14} /> Explore</a>
         <a href={dungeonHref({ server })} aria-current={view === 'runs' ? 'page' : undefined}><Icon name="dungeon" size={14} /> My runs</a>
         <a href={lootHref({ server, character: query.character })} aria-current={view === 'loot' ? 'page' : undefined}><Icon name="loot" size={14} /> Wishlist</a>
-      </nav> : null}
+      </TopTabs> : null}
       <AtlasPageSwitch server={server} queryString={queryString} characters={characters}>
         {view === 'explore' ? <DungeonExplore server={server} queryString={queryString} characters={characters} /> : null}
         {guest && view === 'loot' ? <GuestPrompt title="Wishlist" icon="loot">Sign in to keep a gear wishlist for each character.</GuestPrompt> : null}

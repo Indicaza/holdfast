@@ -627,9 +627,9 @@
 }
 
 .gw-top__title {
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
-  margin: 0;
+  margin: 0 0.4rem 0 0;
   overflow: hidden;
   color: var(--gw-text);
   font-family: var(--gw-font);
@@ -643,6 +643,7 @@
 
 .gw-top__actions {
   display: flex;
+  margin-left: auto;
   align-items: center;
   gap: 0.5rem;
 }
@@ -3375,31 +3376,56 @@
   margin-block: 0.25rem;
 }
 
-.gw-workspace-tabs {
+/* A page's views, as compact pills in the top bar after its title
+   (TopTabs portals them into .gw-top__tabs). */
+.gw-top__tabs {
   display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  align-items: center;
+}
+.gw-top__tabs:empty { display: none; }
+.gw-top-tabs {
+  display: flex;
+  min-width: 0;
+  gap: 0.15rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 0.2rem;
+  border: 1px solid var(--gw-line);
+  border-radius: 9px;
+  background: var(--gw-bg-2);
+}
+.gw-top-tabs::-webkit-scrollbar { display: none; }
+.gw-top-tabs a {
+  display: inline-flex;
   flex: none;
-  flex-wrap: wrap;
-  gap: 0.35rem 0.65rem;
-  margin-block-end: 1rem;
-  border-bottom: 1px solid var(--gw-line);
-}
-
-.gw-workspace-tabs a {
-  padding: 0.65rem 0.75rem;
-  border-bottom: 2px solid transparent;
+  align-items: center;
+  gap: 0.35rem;
+  height: 1.75rem;
+  padding: 0 0.7rem;
+  border-radius: 6px;
   color: var(--gw-dim);
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
+  font-weight: 550;
   text-decoration: none;
+  white-space: nowrap;
 }
-
-.gw-workspace-tabs a:hover,
-.gw-workspace-tabs a[aria-current="page"] {
-  border-color: var(--gw-accent);
-  color: var(--gw-accent-2);
+.gw-top-tabs a:hover { color: var(--gw-text); }
+.gw-top-tabs a[aria-current="page"] {
+  background: var(--gw-raise);
+  color: var(--gw-text);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 2px 6px rgba(0, 0, 0, 0.3);
 }
+.gw-top-tabs a:focus-visible { outline: 2px solid var(--gw-material-focus, var(--gw-accent)); outline-offset: -2px; }
+/* Outside a shell (tests, embeds) the tabs sit above the page. */
+.gw-content > .gw-top-tabs, .gw-stack > .gw-top-tabs { align-self: flex-start; margin-bottom: 0.75rem; }
 
-.gw-content--fill > .gw-workspace-tabs {
-  margin: 0;
-  padding-inline: clamp(0.5rem, 2.4vw, 2rem);
-  background: var(--gw-panel);
+/* Narrow screens: the tabs take a slim row of their own under the title. */
+@media (max-width: 860px) {
+  .gw-main:has(.gw-top__tabs:not(:empty)) { --gw-top-height: 5.6rem; }
+  .gw-top:has(.gw-top__tabs:not(:empty)) { flex-wrap: wrap; align-content: center; row-gap: 0.3rem; padding-block: 0.4rem; }
+  .gw-top__tabs { order: 5; flex-basis: 100%; }
+  .gw-top-tabs { width: 100%; }
+  .gw-top-tabs a { flex: 1 0 auto; justify-content: center; }
 }

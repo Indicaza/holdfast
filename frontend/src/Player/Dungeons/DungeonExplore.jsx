@@ -184,7 +184,7 @@ function Filters({ filters, options, character, onChange, recommendedCount = 0, 
   }, [text, filters, onChange])
   const active = Boolean(text.trim()) || Object.values(filters).some(Boolean)
   return (
-    <div className="gw-atlas-filters gw-glass" role="group" aria-label="Filter dungeons">
+    <div className="gw-atlas-filters" role="group" aria-label="Filter dungeons">
       <label className={`gw-filter gw-recessed gw-atlas-filters__search${filters.find ? ' is-active' : ''}`}>
         <Icon name="search" size={14} />
         <span className="gw-sr-only">Search</span>
@@ -282,8 +282,8 @@ export default function DungeonExplore({ server, queryString = '', characters = 
       {list.fixtures ? <p className="gw-callout gw-callout--warning" role="note">Development fixture data is merged in (?atlasFixtures=1). Not real game data.</p> : null}
       <div className="gw-atlas__bar">
         <Filters filters={query.filters} options={options} character={character} onChange={setFilters} recommendedCount={recommendedCount}>
-          {!guest ? <button type="button" className="gw-btn gw-btn--sm gw-tactile gw-atlas-filters__plan" disabled={!character} aria-expanded={planning} onClick={() => setPlanning((open) => !open)}>
-            <Icon name="sparkle" size={14} /> Plan my gear
+          {!guest ? <button type="button" className="gw-btn gw-btn--sm gw-tactile gw-atlas-filters__plan" aria-label="Plan my gear" title="Plan my gear" disabled={!character} aria-expanded={planning} onClick={() => setPlanning((open) => !open)}>
+            <Icon name="sparkle" size={14} /> <span className="gw-atlas-filters__label">Plan my gear</span>
           </button> : null}
         </Filters>
       </div>
@@ -298,7 +298,8 @@ export default function DungeonExplore({ server, queryString = '', characters = 
         <EmptyState title="No dungeons match these filters." icon="dungeon" action={<button type="button" className="gw-btn gw-btn--sm gw-tactile" onClick={() => setFilters({})}>Clear filters</button>} />
       ) : (
         <div className="gw-stack gw-atlas__results" {...pointer}>
-          <p className="gw-muted gw-atlas__count" role="status">{shown.length} of {list.dungeons.length} dungeon{list.dungeons.length === 1 ? '' : 's'}</p>
+          {/* The section headings count what shows; a match count only while narrowing. */}
+          {Object.values(query.filters).some(Boolean) ? <p className="gw-muted gw-atlas__count" role="status">{shown.length} of {list.dungeons.length} match</p> : null}
           {[['Dungeons', groups.dungeons], ['Raids', groups.raids]].filter(([, entries]) => entries.length).map(([title, entries]) => (
             <CardSection key={title} title={title} count={entries.length}>
               {entries.map((dungeon) => <DungeonCard key={entryKey(dungeon)} card={cardModel(dungeon, { character, wishCounts })} character={character}

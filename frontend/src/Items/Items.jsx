@@ -6,7 +6,7 @@ import PageShell from '../PageShell/PageShell.jsx'
 import { GameTooltipCard } from '../Intelligence/GameTooltip.jsx'
 import { recordReferenceTooltip } from '../Player/Dungeons/atlasModel.js'
 import { navigate } from '../Navigation/navigation.js'
-import CatalogBrowse, { CatalogIcon, CatalogSearch, Field } from './CatalogBrowse.jsx'
+import CatalogBrowse, { CatalogFilters, CatalogIcon, CatalogSearch, Field } from './CatalogBrowse.jsx'
 import { catalogLink, catalogRequest, catalogState } from './catalogLinks.js'
 import './Items.css'
 import { useSession } from '../Auth/sessionContext.js'
@@ -220,21 +220,25 @@ export default function Items({ itemId = null, queryString = '' }) {
 
   const empty = scopes?.length === 0 && !requestedBuild
   const error = result.error || (!scope ? scopeError : '')
-  return <PageShell className="catalog-page" embedded
-    intro="Browse items, and see where they were found and what they craft.">
-    <div className="catalog-toolbar">
+  // One toolbar row: search, the filters, and the game version. It sits at
+  // the top of the results column, level with the category rail.
+  const toolbar = <div className="catalog-toolbar">
       <CatalogSearch q={state.q} disabled={!scope} onSearch={search} />
-      {scope ? <Field id="catalog-version" label="Game version"><select id="catalog-version" className="gw-recessed" value={`${gameBuild}/${locale}`} onChange={(event) => {
+      {scope && !error && !empty ? <CatalogFilters state={state} scope={scope} facets={facets} /> : null}
+      {scope ? <Field id="catalog-version" label="Game version"><select id="catalog-version" className="gw-recessed catalog-version" value={`${gameBuild}/${locale}`} onChange={(event) => {
         const [build, lang] = event.target.value.split('/')
         navigate(catalogLink(itemId, { gameBuild: build, locale: lang }, { ...state, after: '' }))
       }}>
-        {scopes?.some((entry) => entry.gameBuild === gameBuild && entry.locale === locale) ? null : <option value={`${gameBuild}/${locale}`}>Build {gameBuild} · {locale}</option>}
-        {scopes?.map((entry) => <option key={`${entry.gameBuild}/${entry.locale}`} value={`${entry.gameBuild}/${entry.locale}`}>Build {entry.gameBuild} · {entry.locale === 'und' ? 'Language unknown' : entry.locale}</option>)}
+        {scopes?.some((entry) => entry.gameBuild === gameBuild && entry.locale === locale) ? null : <option value={`${gameBuild}/${locale}`}>v{gameBuild} · {locale}</option>}
+        {scopes?.map((entry) => <option key={`${entry.gameBuild}/${entry.locale}`} value={`${entry.gameBuild}/${entry.locale}`}>v{entry.gameBuild} · {entry.locale === 'und' ? 'Language unknown' : entry.locale}</option>)}
       </select></Field> : null}
     </div>
+  const browsable = scope && !error && !empty
+  return <PageShell className="catalog-page" embedded>
+    {browsable ? null : toolbar}
     {error ? <div className="catalog-panel catalog-error" role="alert"><p>{error}</p>{result.invalid ? <Button href={catalogLink(null, scope)} size="sm" variant="secondary">Clear filters</Button> : <Button size="sm" variant="secondary" onClick={() => setRetry((value) => value + 1)}>Retry</Button>}</div>
       : empty ? <p className="catalog-panel">No game facts have synced yet. Check back after Guildweaver has collected item data.</p>
-      : scope ? <CatalogBrowse state={state} scope={scope} facets={facets} data={browse} loading={Boolean(result.loading)} />
+      : scope ? <CatalogBrowse state={state} scope={scope} facets={facets} data={browse} loading={Boolean(result.loading)} toolbar={toolbar} />
       : <p className="catalog-panel" role="status">Loading game facts…</p>}
     {scope ? <p className="catalog-api"><a href={itemUrl || requestUrl}>Public game-data JSON</a> · Client-reported game facts · No player profiles</p> : null}
     {itemId && scope ? <ItemModal itemId={itemId} scope={scope} result={itemResult} onClose={close} onRetry={() => setRetry((value) => value + 1)} /> : null}

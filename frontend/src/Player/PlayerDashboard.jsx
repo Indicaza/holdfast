@@ -45,6 +45,7 @@ import {
   storedServer,
   withServer,
 } from './playerModel.js'
+import { TopTabs } from './TopTabs.jsx'
 import { Icon, SkeletonRows, Tip } from './ui.jsx'
 import './Player.css'
 import './PlayerApp.css'
@@ -63,11 +64,11 @@ const WORKSPACE_TABS = {
 
 function WorkspaceTabs({ tabs, active, server }) {
   return (
-    <nav className="gw-workspace-tabs" aria-label="Workspace views">
+    <TopTabs label="Workspace views">
       {tabs.map(([id, label, destination]) => (
         <a key={id} href={dashboardHref(destination, server)} aria-current={active === id ? 'page' : undefined}>{label}</a>
       ))}
-    </nav>
+    </TopTabs>
   )
 }
 

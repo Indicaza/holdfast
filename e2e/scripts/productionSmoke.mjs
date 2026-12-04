@@ -85,7 +85,8 @@ try {
       await api('/api/guild/members', 401)
     }
     await page.goto('/dashboard')
-    await page.getByText(/\d+ of \d+ dungeons/).waitFor()
+    // The count lives in the section heading now; the old line stays accepted until this deploys.
+    await page.getByText(/\d+ of \d+ dungeons/).or(page.getByRole('heading', { name: /^Dungeons \d+$/ })).first().waitFor()
     await page.locator('header').getByRole('button', { name: 'Sign in', exact: true }).waitFor()
     if (site.mode === 'holdfast') {
       await page.getByRole('navigation', { name: 'Dashboard workspaces' }).waitFor()
