@@ -156,7 +156,8 @@
   .catalog-browse > .catalog-categories:has(> ul.is-open) { flex-basis: 100%; }
   .catalog-categories > .catalog-disclosure { min-height: var(--control-height-sm); padding: 0 0.6rem; gap: 0.35rem; font-size: 0.85rem; }
   .catalog-heading { margin: 0.25rem 0 0; }
-  .catalog-heading > .catalog-options { flex-basis: 100%; flex-wrap: nowrap; }
+  .catalog-heading > .catalog-options { flex-basis: 100%; flex-wrap: wrap; min-width: 0; }
+  .catalog-heading > .catalog-options > :last-child { margin-left: auto; }
   .catalog-incomplete { padding: 0 0.55rem; }
   .catalog-browse select.catalog-version.gw-recessed { max-width: none; padding-inline: 0.55rem 1.45rem; font-size: 0.8125rem; }
   .catalog-filter-area > .catalog-disclosure { display: inline-flex; gap: 0.35rem; min-height: var(--control-height-sm); width: auto; padding: 0 0.6rem; }
