@@ -11,9 +11,9 @@ export function followGuildCardPointer(event) {
   }
 
   card.style.setProperty('--holdfast-pointer', `${x * 100}% ${y * 100}%`)
-  card.style.setProperty('--holdfast-light-opacity', '0.04')
-  card.style.setProperty('--holdfast-tilt-x', `${(0.5 - y) * 6}deg`)
-  card.style.setProperty('--holdfast-tilt-y', `${(x - 0.5) * 6}deg`)
+  card.style.setProperty('--holdfast-light-opacity', '0.025')
+  card.style.setProperty('--holdfast-tilt-x', `${(0.5 - y) * 2}deg`)
+  card.style.setProperty('--holdfast-tilt-y', `${(x - 0.5) * 2}deg`)
 }
 
 export function resetGuildCardPointer(event) {

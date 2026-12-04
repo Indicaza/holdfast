@@ -333,14 +333,6 @@
    AUTHORITY EDITING
    ============================================================ */
 
-.ranks-page__authority-hint {
-  max-width: 42rem;
-  margin: var(--space-3) auto 0;
-  color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
-  line-height: 1.45;
-}
-
 .ranks-page__authority-error {
   margin: 0;
   padding: var(--space-3) var(--space-4);
@@ -357,30 +349,19 @@
   gap: var(--space-2);
 }
 
-.ranks-page__edit-affordance,
 .ranks-page__protected {
   display: inline-flex;
   min-height: 1.55rem;
   align-items: center;
   padding-inline: var(--space-2);
-  border: 1px solid rgba(196, 166, 103, 0.34);
+  border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: var(--radius-sm);
-  color: var(--color-accent-bright);
+  color: var(--color-text-muted);
   font-size: 0.62rem;
   font-weight: var(--font-weight-semibold);
   letter-spacing: var(--letter-spacing-wide);
   text-transform: uppercase;
   white-space: nowrap;
-}
-
-.ranks-page__edit-affordance::after {
-  margin-left: 0.35rem;
-  content: '↗';
-}
-
-.ranks-page__protected {
-  border-color: rgba(255, 255, 255, 0.1);
-  color: var(--color-text-muted);
 }
 
 .ranks-page__authority-summary {
@@ -410,11 +391,6 @@
 @media (hover: hover) and (pointer: fine) {
   .ranks-page :is(.ranks-page__rank-card--editable, .ranks-page__billet-card--editable):hover {
     --holdfast-edge: rgb(196 166 103 / 0.45);
-  }
-
-  .ranks-page :is(.ranks-page__rank-card--editable, .ranks-page__billet-card--editable):hover .ranks-page__edit-affordance {
-    border-color: var(--color-accent-bright);
-    background: rgba(196, 166, 103, 0.08);
   }
 }
 
