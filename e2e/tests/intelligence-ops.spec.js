@@ -63,15 +63,49 @@ test('standalone Guildweaver admin route remains available for compatibility', a
   await expect(page.getByLabel('Guildweaver telemetry workspace')).toBeVisible()
 })
 
-test('console shows backup health and clearly distinguishes saved collection settings on mobile', async ({ page, context }) => {
+test('storage status distinguishes current pressure from old growth and backup verification', async ({ page, context }) => {
   await authenticate(context, 'commander')
-  await page.setViewportSize({ width: 390, height: 844 })
-
-  const offsite = { enabled: true, healthy: true, lastVerifiedAt: '2026-12-05T08:00:00Z' }
+  await page.route('**/api/admin/storage/archive', (route) => route.fulfill({
+    json: { controller: { gate: { state: 'normal' }, stale: false, metrics: { reusableBytes: 2 * 1024 ** 3 } } },
+  }))
+  let nearlyFull = false
+  await page.route('**/api/admin/storage/health', (route) => route.fulfill({ json: {
+    status: 'critical',
+    alerts: ['full_within_14_days', ...(nearlyFull ? ['disk_95'] : [])],
+    disk: { usedPct: nearlyFull ? 96 : 46, freeBytes: nearlyFull ? 512 * 1024 ** 2 : 8 * 1024 ** 3 },
+    daysUntilFull: 4,
+  } }))
   let backupsAvailable = false
   await page.route('**/api/admin/storage/backups', (route) => backupsAvailable
-    ? route.fulfill({ json: { offsite, startup: { count: 2 } } })
+    ? route.fulfill({ json: {
+      offsite: { enabled: true, healthy: true, lastVerifiedAt: '2026-12-05T08:00:00Z' },
+      startup: { count: 2 },
+    } })
     : route.fulfill({ status: 503, json: {} }))
+
+  await page.goto('/admin/guildweaver')
+  const backups = page.getByRole('region', { name: 'Backups', exact: true })
+  const storage = page.getByRole('region', { name: 'Production storage' })
+  await expect(backups.getByRole('alert')).toHaveText('Backup report unavailable. Refresh to try again.')
+  backupsAvailable = true
+  await backups.getByRole('button', { name: 'Refresh' }).click()
+  await expect(backups.getByText('Verified within 24 hours', { exact: true })).toBeVisible()
+  await expect(storage.getByText('Storage protection allows collection')).toBeVisible()
+  await expect(storage.getByText('An off-site backup was verified within 24 hours.')).toBeVisible()
+  await expect(storage.getByText('Reusable by the database')).toBeVisible()
+  await storage.getByText('Recent disk growth').click()
+  await expect(storage.getByText('About 4 days until full', { exact: false })).toBeVisible()
+
+  nearlyFull = true
+  await storage.getByRole('button', { name: 'Refresh' }).click()
+  await expect(storage.getByText('Filesystem nearly full')).toBeVisible()
+  await expect(backups.getByText('Verified within 24 hours', { exact: true })).toBeVisible()
+})
+
+test('collection actions apply immediately and a new scan appears without a page reload on mobile', async ({ page, context }) => {
+  await authenticate(context, 'commander')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.clock.install()
 
   const initial = {
     blizzard: false,
@@ -80,43 +114,50 @@ test('console shows backup health and clearly distinguishes saved collection set
     rollout: { blizzard: { markets: [], percent: 0 }, addon: { markets: ['game:us:live-realm:alliance'], percent: 0 } },
   }
   let saved = initial
+  let lastObservedAt = null
+  let statusAvailable = true
   await page.route('**/api/admin/guildweaver/ingestion', (route) => {
+    if (!statusAvailable) return route.fulfill({ status: 503, json: {} })
     if (route.request().method() === 'PUT') saved = { ...saved, ...route.request().postDataJSON() }
+    const addon = saved.killSwitch ? { state: 'paused_by_admin', reason: 'kill_switch' }
+      : !saved.addon ? { state: 'paused_by_admin', reason: 'source_disabled' }
+        : { state: lastObservedAt ? 'collecting' : 'stale' }
     return route.fulfill({
-      json: { controls: saved, blizzardConfigured: false, collection: { sources: {
-        addon_scan: saved.killSwitch ? { state: 'paused_by_admin', reason: 'kill_switch' } : { state: 'collecting' },
+      json: { controls: saved, collection: { now: 1796458000, sources: {
+        addon_scan: { ...addon, lastObservedAt },
       } } },
     })
   })
 
   await page.goto('/admin/guildweaver')
-  const backups = page.getByRole('region', { name: 'Backups', exact: true })
-  await expect(backups.getByRole('alert')).toHaveText('Report unavailable. Refresh to try again.')
-  backupsAvailable = true
-  await backups.getByRole('button', { name: 'Refresh' }).click()
-  await expect(backups.getByText('Verified within 24 hours')).toBeVisible()
-  await expect(page.getByRole('region', { name: 'Production storage' }).getByText('Disk used')).toBeVisible()
-
   await page.getByRole('navigation', { name: 'Console sections' }).getByRole('link', { name: 'Auction House collection' }).click()
   await expect(page).toHaveURL(/#auction-collection$/)
   const collection = page.getByRole('region', { name: 'Auction House collection' })
-  await expect(collection.getByText('Emergency stop is active.', { exact: false })).toBeVisible()
-  const save = collection.getByRole('button', { name: 'Save changes' })
-  const markets = collection.getByRole('textbox', { name: 'Market keys, one per line' }).last()
-  await expect(save).toBeDisabled()
-  await expect(markets).toBeHidden()
-  await collection.getByText('Market coverage', { exact: true }).last().click()
-  await expect(markets).toHaveValue(initial.rollout.addon.markets[0])
-  const scans = collection.getByRole('checkbox', { name: 'Player auction scans enabled' })
-  await scans.check()
-  await expect(scans).toHaveCSS('justify-items', 'end')
-  await collection.getByText('Emergency controls', { exact: true }).click()
-  await collection.getByRole('checkbox', { name: 'Emergency stop', exact: true }).uncheck()
-  await expect(collection.getByText('Unsaved changes')).toBeVisible()
-  await save.click()
-  await expect(collection.getByText('Collection settings saved.', { exact: false })).toBeVisible()
+  await expect(collection.getByText('Emergency pause is active for both sources.')).toBeVisible()
+  await collection.getByRole('button', { name: 'Clear emergency pause' }).click()
+  await collection.getByRole('button', { name: 'Resume Player auction scans' }).click()
+  await expect(collection.getByText('Enabled · waiting for first data')).toBeVisible()
   expect(saved).toEqual({ ...initial, addon: true, killSwitch: false })
-  await expect(collection.getByText('Enabled in saved settings · Collecting')).toBeVisible()
+  await expect(collection.getByText('Last scan received: None yet')).toBeVisible()
+
+  await collection.getByText('Market coverage · 1 listed market').click()
+  const markets = collection.getByRole('textbox', { name: 'Market keys, one per line' }).first()
+  await markets.fill('game:us:another-market:alliance')
+  lastObservedAt = 1796457900
+  await page.clock.fastForward(15_000)
+  await expect(collection.getByText('Recent data received')).toBeVisible()
+  await expect(collection.getByText('Last scan received: None yet')).toHaveCount(0)
+  await expect(markets).toHaveValue('game:us:another-market:alliance')
+
+  await collection.getByRole('button', { name: 'Pause Player auction scans' }).click()
+  await expect(collection.getByRole('button', { name: 'Resume Player auction scans' })).toBeVisible()
+  expect(saved.addon).toBe(false)
+  expect(saved.rollout).toEqual(initial.rollout)
+
+  statusAvailable = false
+  await collection.getByRole('button', { name: 'Refresh' }).click()
+  await expect(collection.getByRole('alert')).toContainText('Could not refresh collection status')
+  await expect(collection.getByRole('button', { name: 'Resume Player auction scans' })).toBeDisabled()
 
   const { width, viewport } = await page.evaluate(() => ({
     width: document.documentElement.scrollWidth,

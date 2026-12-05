@@ -124,11 +124,6 @@
   font: 600 0.85rem/1.2 var(--gw-font);
 }
 
-.ops-button--primary {
-  --key: var(--gw-raise);
-  --key-ink: var(--gw-text);
-}
-
 .ops-button--danger {
   --key-ink: var(--gw-bad);
 }
@@ -152,9 +147,9 @@
   font-variant-numeric: tabular-nums;
 }
 
-.ops-metrics [data-tone="ok"] { color: var(--gw-ok); }
-.ops-metrics [data-tone="warning"] { color: var(--gw-warn); }
-.ops-metrics [data-tone="critical"] { color: var(--gw-bad); }
+.guildweaver-ops [data-tone="ok"] { color: var(--gw-ok); }
+.guildweaver-ops [data-tone="warning"] { color: var(--gw-warn); }
+.guildweaver-ops [data-tone="critical"] { color: var(--gw-bad); }
 
 .guildweaver-ops .ops-alerts {
   margin: 0;
@@ -227,4 +222,21 @@
 
 .ops-details input[type="number"] {
   max-width: 7rem;
+}
+
+.ops-state {
+  justify-self: start;
+  font-size: 0.925rem;
+}
+
+.guildweaver-ops [data-tone="muted"] {
+  color: var(--gw-dim);
+}
+
+.ops-emergency {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
 }
