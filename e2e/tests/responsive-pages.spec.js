@@ -38,7 +38,10 @@ test('phone navigation, account, recruitment, and footer controls have usable to
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.setViewportSize({ width: 320, height: 568 })
   await page.goto('/holdfast')
+  const join = page.locator('.hero-content').getByRole('button', { name: 'Join Holdfast', exact: true })
+  await expect(join).toBeInViewport({ ratio: 1 })
   const controls = [
+    join,
     page.locator('.navbar').getByRole('button', { name: 'Sign in', exact: true }),
     page.getByRole('button', { name: 'Toggle navigation' }),
     page.locator('footer').getByRole('link', { name: 'Privacy' }),
@@ -48,7 +51,7 @@ test('phone navigation, account, recruitment, and footer controls have usable to
     const box = await control.boundingBox()
     expect(box.height).toBeGreaterThanOrEqual(44)
   }
-  await page.getByRole('button', { name: 'Join Holdfast', exact: true }).first().click()
+  await join.click()
   const close = page.getByRole('button', { name: 'Close', exact: true })
   const box = await close.boundingBox()
   expect(box.width).toBeGreaterThanOrEqual(44)

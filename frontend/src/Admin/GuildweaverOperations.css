@@ -1,0 +1,230 @@
+.guildweaver-ops {
+  background: var(--gw-bg);
+}
+
+.guildweaver-ops > .page-shell__background {
+  display: none;
+}
+
+.guildweaver-ops .page-shell__main {
+  padding-block: clamp(1.5rem, 4vw, 3rem);
+}
+
+.guildweaver-ops .page-shell__header h1 {
+  font-family: var(--gw-font);
+  font-size: clamp(1.75rem, 4vw, 2.6rem);
+  line-height: 1.15;
+  text-transform: none;
+}
+
+.guildweaver-ops .page-shell__intro {
+  margin-top: var(--space-2);
+  color: var(--gw-dim);
+}
+
+.guildweaver-ops .page-shell__body {
+  display: grid;
+  max-width: none;
+  gap: var(--space-5);
+  margin-top: var(--space-5);
+}
+
+.guildweaver-ops [id] {
+  scroll-margin-block-start: calc(var(--nav-height, 4rem) + 1rem);
+}
+
+.guildweaver-ops .page-shell__body > section > h2 {
+  margin: 0 0 var(--space-3);
+  font: 650 1.2rem/1.3 var(--gw-font);
+}
+
+.ops-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  border-block-end: 1px solid var(--gw-line-2);
+}
+
+.ops-nav a {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  color: var(--gw-dim);
+  font-size: 0.875rem;
+  text-decoration: underline;
+  text-decoration-color: var(--gw-line-2);
+  text-underline-offset: 0.2em;
+}
+
+.ops-nav a:hover {
+  color: var(--gw-text);
+  text-decoration-color: currentColor;
+}
+
+.ops-overview,
+.admin-ingestion__sources {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.ops-overview {
+  align-items: stretch;
+}
+
+.admin-ingestion {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: clamp(0.85rem, 2.2vw, 1.25rem);
+  text-align: left;
+}
+
+.guildweaver-ops .admin-ingestion :is(h2, h3, h4, p, dl, dd) {
+  margin: 0;
+}
+
+.guildweaver-ops .admin-ingestion :is(h2, h3, h4) {
+  font: 650 1.1rem/1.3 var(--gw-font);
+}
+
+.guildweaver-ops .admin-ingestion p,
+.admin-ingestion small,
+.admin-ingestion__actions span,
+.ops-metrics dt {
+  color: var(--gw-dim);
+  font-size: 0.875rem;
+}
+
+.admin-ingestion__header,
+.admin-ingestion__actions,
+.ops-toggle {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+}
+
+.admin-ingestion__header,
+.ops-toggle {
+  justify-content: space-between;
+}
+
+.admin-ingestion__header > div {
+  flex: 1 1 15rem;
+  display: grid;
+  gap: 0.25rem;
+}
+
+.ops-button {
+  min-height: 2.75rem;
+  padding: 0.4rem 0.85rem;
+  font: 600 0.85rem/1.2 var(--gw-font);
+}
+
+.ops-button--primary {
+  --key: var(--gw-raise);
+  --key-ink: var(--gw-text);
+}
+
+.ops-button--danger {
+  --key-ink: var(--gw-bad);
+}
+
+.ops-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: var(--space-2);
+}
+
+.ops-metrics > div,
+.admin-ingestion__source {
+  padding: var(--space-3);
+  border: 1px solid var(--gw-line);
+  border-radius: var(--gw-radius-sm);
+  background: var(--gw-bg-2);
+}
+
+.ops-metrics dd {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.ops-metrics [data-tone="ok"] { color: var(--gw-ok); }
+.ops-metrics [data-tone="warning"] { color: var(--gw-warn); }
+.ops-metrics [data-tone="critical"] { color: var(--gw-bad); }
+
+.guildweaver-ops .ops-alerts {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-inline-start: 2px solid var(--gw-warn);
+  color: var(--gw-warn);
+  background: color-mix(in srgb, var(--gw-warn) 8%, transparent);
+}
+
+.guildweaver-ops ul.ops-alerts {
+  padding-inline-start: var(--space-6);
+}
+
+.admin-ingestion__source,
+.ops-device > span,
+.ops-hold {
+  display: grid;
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.ops-device {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.ops-hold > button {
+  justify-self: start;
+}
+
+.ops-toggle,
+.ops-details summary {
+  min-height: 2.75rem;
+  cursor: pointer;
+}
+
+.ops-details {
+  min-width: 0;
+  border-top: 1px solid var(--gw-line);
+}
+
+.ops-details summary {
+  align-content: center;
+  color: var(--gw-dim);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.ops-details summary:hover {
+  color: var(--gw-text);
+}
+
+.ops-details label:not(.ops-toggle) {
+  display: grid;
+  gap: 0.25rem;
+  margin-block: var(--space-2);
+  color: var(--gw-dim);
+  font-size: 0.875rem;
+}
+
+.ops-details :is(textarea, input[type="number"]) {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: var(--space-2);
+}
+
+.ops-details textarea {
+  resize: vertical;
+}
+
+.ops-details input[type="number"] {
+  max-width: 7rem;
+}

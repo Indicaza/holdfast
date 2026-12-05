@@ -4,7 +4,7 @@ export const recruitmentFacts = [
     label: 'Alliance PvP',
     value: 'Active and growing',
     detail:
-      'Holdfast plays Alliance on a North American PvP realm in WoW Forever.',
+      'Holdfast is an Alliance PvP guild in WoW Forever.',
   },
   {
     id: 'region',

@@ -25,8 +25,8 @@ test('recruitment facts stay concise, complete, and unique', () => {
 test('recruitment copy identifies the live faction and ruleset', () => {
   const realm = recruitmentFacts.find((fact) => fact.id === 'realm')
 
-  assert.match(realm.detail, /Alliance/)
-  assert.match(realm.detail, /American PvP realm/)
+  assert.match(realm.detail, /Alliance PvP.*WoW Forever/)
+  assert.doesNotMatch(realm.detail, /realm/i)
 })
 
 test('recruitment copy describes an active guild, not one being founded', () => {
