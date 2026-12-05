@@ -1,11 +1,21 @@
+/* Holdfast smoked glass: the guild pages' cards and panels.
+
+   Modelled on the Guildweaver Dungeon Atlas. The glass is painted, not
+   blurred: over the page's smooth night gradient a backdrop-filter shows
+   nothing a near-opaque fill doesn't, and blurring every card under a 3D
+   transform is what made the member and rank grids heavy. The finish comes
+   from light instead: a cool key light from the top left, a faint glass
+   streak, a crisp lit top edge and a two-layer cast shadow. Each card takes
+   a trace of its own --holdfast-tint (rank metal, class colour, member tone). */
+
 :where(.home),
 .page-shell:has(.ranks-page, .charter),
 .page-shell:is(.members-page, .member-profile, .quests-page) {
-  --holdfast-canvas: #040b19;
+  --holdfast-canvas: #040a16;
   background:
-    radial-gradient(ellipse 40rem 31rem at 16% 34rem, rgb(26 65 120 / 0.35), transparent),
-    radial-gradient(ellipse 44rem 32rem at 90% 54rem, rgb(26 47 88 / 0.2), transparent),
-    radial-gradient(ellipse 64rem 36rem at 50% 0%, #0a162b, transparent),
+    radial-gradient(ellipse 42rem 32rem at 14% 32rem, rgb(30 66 122 / 0.3), transparent),
+    radial-gradient(ellipse 46rem 34rem at 92% 56rem, rgb(28 48 92 / 0.18), transparent),
+    radial-gradient(ellipse 70rem 38rem at 50% 0%, #0a1629, transparent),
     var(--holdfast-canvas);
 }
 
@@ -16,27 +26,33 @@
 
 :where(.holdfast-surface) {
   --holdfast-tint: #aebfd6;
-  --holdfast-edge: color-mix(in srgb, var(--holdfast-tint) 25%, transparent);
+  --holdfast-edge: color-mix(in srgb, var(--holdfast-tint) 17%, rgb(255 255 255 / 0.04));
   --holdfast-glass:
-    radial-gradient(ellipse 79% 30% at 13% 0%, rgb(195 219 255 / 0.15), transparent 95%),
-    linear-gradient(130deg, transparent 10%, rgb(152 188 242 / 0.07) 30%, transparent 47%),
-    linear-gradient(151deg, rgb(38 63 101 / 0.44), rgb(15 26 43 / 0.38) 54%, rgb(31 53 86 / 0.24)),
-    rgb(7 13 24 / 0.64);
+    linear-gradient(180deg, rgb(222 234 255 / 0.05), transparent 34%),
+    radial-gradient(ellipse 90% 70% at 12% -12%, color-mix(in srgb, var(--holdfast-tint) 13%, transparent), transparent 70%),
+    linear-gradient(112deg, transparent 24%, rgb(206 222 248 / 0.03) 36%, transparent 50%),
+    linear-gradient(165deg, rgb(19 31 52 / 0.94), rgb(9 15 27 / 0.95) 58%, rgb(11 19 33 / 0.95));
   --holdfast-depth:
-    inset 0 1px rgb(217 233 255 / 0.23),
-    inset 1px 0 rgb(160 187 228 / 0.09),
-    inset -1px -1px rgb(0 0 0 / 0.35),
-    0 2px 5px rgb(0 0 0 / 0.26),
-    0 14px 34px rgb(0 0 0 / 0.39);
-  --holdfast-pressed: inset 0 2px 6px rgb(0 0 0 / 0.5), inset 0 -1px rgb(232 240 255 / 0.07);
+    inset 0 1px 0 rgb(232 241 255 / 0.13),
+    inset 0 -1px 0 rgb(0 0 0 / 0.35),
+    0 1px 2px rgb(0 0 0 / 0.32),
+    0 12px 28px -12px rgb(0 0 0 / 0.55),
+    0 30px 60px -34px rgb(0 0 0 / 0.75);
+  --holdfast-pressed:
+    inset 0 2px 6px rgb(0 0 0 / 0.5),
+    inset 0 -1px 0 rgb(232 240 255 / 0.06);
   --holdfast-light: radial-gradient(circle at var(--holdfast-pointer, 50% 0%),
-    rgb(239 246 255 / var(--holdfast-light-opacity, 0)), transparent 45%);
+    rgb(236 244 255 / var(--holdfast-light-opacity, 0)), transparent 46%);
 }
 
 :where(.holdfast-well) {
-  --holdfast-well-color: rgb(4 10 20 / 0.68);
-  --holdfast-well-shadow: inset 1px 2px 4px rgb(0 0 0 / 0.38), inset 0 -1px rgb(223 235 255 / 0.07);
+  --holdfast-well-color: rgb(3 8 16 / 0.72);
+  --holdfast-well-shadow:
+    inset 0 1px 3px rgb(0 0 0 / 0.5),
+    inset 0 -1px 0 rgb(226 236 255 / 0.06);
 }
+
+/* ---------------------------------------------------------------- Cards */
 
 .holdfast-card {
   position: relative;
@@ -47,10 +63,15 @@
 .holdfast-card--underlay::before,
 .holdfast-card-face {
   border: 1px solid var(--holdfast-edge);
+  /* Lit from above: the top edge catches the light, the bottom falls away. */
+  border-top-color: color-mix(in srgb, var(--holdfast-edge) 55%, rgb(226 236 255 / 0.2));
+  border-bottom-color: color-mix(in srgb, var(--holdfast-edge) 60%, rgb(0 0 0 / 0.4));
   border-radius: inherit;
   background: var(--holdfast-light), var(--holdfast-glass);
   box-shadow: var(--holdfast-depth);
-  backdrop-filter: blur(12px) saturate(1.25);
+  transition:
+    border-color 180ms var(--ease-standard),
+    box-shadow 180ms var(--ease-standard);
 }
 
 .holdfast-card--underlay::before {
@@ -61,18 +82,31 @@
   content: '';
 }
 
-.holdfast-card:active {
+.holdfast-card:is(button, [role='button']):active {
   --holdfast-depth: var(--holdfast-pressed);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .holdfast-card--underlay::before,
-  .holdfast-card-face {
-    transform: perspective(900px) rotateX(var(--holdfast-tilt-x, 0deg)) rotateY(var(--holdfast-tilt-y, 0deg));
-    transition: transform 160ms ease-out, border-color 160ms ease-out;
-  }
 }
 
 .holdfast-card:is(button, [role='button']) > .holdfast-card-face {
   pointer-events: none;
+}
+
+/* A fine pointer lights the card where it rests and leans it a degree
+   towards it, as the Atlas cards do. The transform only exists while
+   hovered, so a grid of resting cards costs no compositing layers. */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .holdfast-card {
+    transition: transform 200ms var(--ease-standard);
+  }
+
+  .holdfast-card:hover {
+    --holdfast-light-opacity: 0.05;
+    transform: perspective(1000px) rotateX(var(--holdfast-tilt-x, 0deg)) rotateY(var(--holdfast-tilt-y, 0deg));
+  }
+
+  .holdfast-card:hover:is(.holdfast-card--underlay)::before,
+  .holdfast-card:hover > .holdfast-card-face {
+    box-shadow:
+      var(--holdfast-depth),
+      0 18px 40px -22px rgb(0 0 0 / 0.6);
+  }
 }
