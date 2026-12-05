@@ -130,7 +130,7 @@ input.gw-toggle[type="checkbox"] {
   box-shadow: 1px 1px 2px var(--gw-material-cast);
 }
 
-.gw-toggle:checked {
+input.gw-toggle[type="checkbox"]:checked {
   background-color: var(--gw-panel-2);
   justify-items: end;
 }

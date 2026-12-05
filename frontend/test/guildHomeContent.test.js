@@ -25,7 +25,7 @@ test('Holdfast keeps its own slides, heading and recruitment copy', () => {
   assert.equal(content.slideSet, 'holdfast')
   assert.equal(content.name, 'Holdfast')
   assert.equal(content.motto, 'Servimus ut permaneat.')
-  assert.equal(content.eyebrow, 'World of Warcraft · Forever · Alliance · PvP')
+  assert.equal(content.eyebrow, 'WoW Forever · Alliance PvP')
   assert.equal(content.snapshot.facts, recruitmentFacts)
 })
 

@@ -62,3 +62,65 @@ test('standalone Guildweaver admin route remains available for compatibility', a
   await expect(page.getByRole('heading', { name: 'Sync Console' })).toBeVisible()
   await expect(page.getByLabel('Guildweaver telemetry workspace')).toBeVisible()
 })
+
+test('console shows backup health and clearly distinguishes saved collection settings on mobile', async ({ page, context }) => {
+  await authenticate(context, 'commander')
+  await page.setViewportSize({ width: 390, height: 844 })
+
+  const offsite = { enabled: true, healthy: true, lastVerifiedAt: '2026-12-05T08:00:00Z' }
+  let backupsAvailable = false
+  await page.route('**/api/admin/storage/backups', (route) => backupsAvailable
+    ? route.fulfill({ json: { offsite, startup: { count: 2 } } })
+    : route.fulfill({ status: 503, json: {} }))
+
+  const initial = {
+    blizzard: false,
+    addon: false,
+    killSwitch: true,
+    rollout: { blizzard: { markets: [], percent: 0 }, addon: { markets: ['game:us:live-realm:alliance'], percent: 0 } },
+  }
+  let saved = initial
+  await page.route('**/api/admin/guildweaver/ingestion', (route) => {
+    if (route.request().method() === 'PUT') saved = { ...saved, ...route.request().postDataJSON() }
+    return route.fulfill({
+      json: { controls: saved, blizzardConfigured: false, collection: { sources: {
+        addon_scan: saved.killSwitch ? { state: 'paused_by_admin', reason: 'kill_switch' } : { state: 'collecting' },
+      } } },
+    })
+  })
+
+  await page.goto('/admin/guildweaver')
+  const backups = page.getByRole('region', { name: 'Backups', exact: true })
+  await expect(backups.getByRole('alert')).toHaveText('Report unavailable. Refresh to try again.')
+  backupsAvailable = true
+  await backups.getByRole('button', { name: 'Refresh' }).click()
+  await expect(backups.getByText('Verified within 24 hours')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Production storage' }).getByText('Disk used')).toBeVisible()
+
+  await page.getByRole('navigation', { name: 'Console sections' }).getByRole('link', { name: 'Auction House collection' }).click()
+  await expect(page).toHaveURL(/#auction-collection$/)
+  const collection = page.getByRole('region', { name: 'Auction House collection' })
+  await expect(collection.getByText('Emergency stop is active.', { exact: false })).toBeVisible()
+  const save = collection.getByRole('button', { name: 'Save changes' })
+  const markets = collection.getByRole('textbox', { name: 'Market keys, one per line' }).last()
+  await expect(save).toBeDisabled()
+  await expect(markets).toBeHidden()
+  await collection.getByText('Market coverage', { exact: true }).last().click()
+  await expect(markets).toHaveValue(initial.rollout.addon.markets[0])
+  const scans = collection.getByRole('checkbox', { name: 'Player auction scans enabled' })
+  await scans.check()
+  await expect(scans).toHaveCSS('justify-items', 'end')
+  await collection.getByText('Emergency controls', { exact: true }).click()
+  await collection.getByRole('checkbox', { name: 'Emergency stop', exact: true }).uncheck()
+  await expect(collection.getByText('Unsaved changes')).toBeVisible()
+  await save.click()
+  await expect(collection.getByText('Collection settings saved.', { exact: false })).toBeVisible()
+  expect(saved).toEqual({ ...initial, addon: true, killSwitch: false })
+  await expect(collection.getByText('Enabled in saved settings · Collecting')).toBeVisible()
+
+  const { width, viewport } = await page.evaluate(() => ({
+    width: document.documentElement.scrollWidth,
+    viewport: window.innerWidth,
+  }))
+  expect(width).toBeLessThanOrEqual(viewport)
+})

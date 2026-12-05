@@ -27,6 +27,20 @@ function HeroContent({ story, content, crest = null, actions, onJoin }) {
         <h1 id="holdfast-title" className="hero-content__title">{content.name}</h1>
         {content.motto ? <p className="hero-content__motto">{content.motto}</p> : null}
       </div>
+      <div className="hero-content__actions">
+        {status !== 'ready' ? (
+          <button className="hero-content__primary" type="button" disabled={status === 'loading'} onClick={refresh}>
+            {status === 'loading' ? 'Checking session…' : 'Retry connection'}
+          </button>
+        ) : actions.primary.join ? (
+          <button className="hero-content__primary" type="button" onClick={onJoin}>{actions.primary.label}</button>
+        ) : (
+          <a className="hero-content__primary" href={actions.primary.href}>{actions.primary.label}</a>
+        )}
+        {actions.secondary ? (
+          <a className="hero-content__secondary" href={actions.secondary.href}>{actions.secondary.label}</a>
+        ) : null}
+      </div>
       <div
         className="hero-content__story-shell"
         style={storyHeight ? { height: `${storyHeight}px` } : undefined}
@@ -42,20 +56,6 @@ function HeroContent({ story, content, crest = null, actions, onJoin }) {
           <h2 className="hero-content__principle">{slide.title}</h2>
           <p className="hero-content__description">{slide.body}</p>
         </div>
-      </div>
-      <div className="hero-content__actions">
-        {status !== 'ready' ? (
-          <button className="hero-content__primary" type="button" disabled={status === 'loading'} onClick={refresh}>
-            {status === 'loading' ? 'Checking session…' : 'Retry connection'}
-          </button>
-        ) : actions.primary.join ? (
-          <button className="hero-content__primary" type="button" onClick={onJoin}>{actions.primary.label}</button>
-        ) : (
-          <a className="hero-content__primary" href={actions.primary.href}>{actions.primary.label}</a>
-        )}
-        {actions.secondary ? (
-          <a className="hero-content__secondary" href={actions.secondary.href}>{actions.secondary.label}</a>
-        ) : null}
       </div>
       <div className="hero-content__playback" role="group" aria-label="Story playback">
         <button type="button" aria-label="Previous scene" disabled={story.isLoading} onClick={() => story.playback.navigate(-1)}>

@@ -19,7 +19,7 @@ import { HOLDFAST_SLUG, guildHref, guildNameFromSlug } from '../routing.js'
 const holdfastContent = {
   holdfast: true,
   slideSet: 'holdfast',
-  eyebrow: 'World of Warcraft · Forever · Alliance · PvP',
+  eyebrow: 'WoW Forever · Alliance PvP',
   name: 'Holdfast',
   motto: 'Servimus ut permaneat.',
   snapshot: {
