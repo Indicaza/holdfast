@@ -45,7 +45,7 @@ Authentication will be a dedicated, revocable read-only token scoped to `/api/ad
 | `disk_70`, `disk_85` | share of the disk in use | warning |
 | `disk_95` | 95% or more | critical |
 | `rapid_growth` | last 24 h grew more than 3× the baseline rate and more than 100 MiB/day | warning |
-| `full_within_14_days` | free space ÷ the worse of the baseline and recent rates < 14 days | critical |
+| `full_within_14_days` | free space ÷ the last 24 h growth rate (the baseline rate until there is one) < 14 days | critical |
 
 Growth alerts need a baseline of **at least 4 samples spanning 48 hours** within the last 7 days. Samples come from the 6-hourly statistics collection, so a new or restarted service reports `growth.baseline: "insufficient_data"` and raises no growth alerts until then. Disk-share alerts apply at once.
 
