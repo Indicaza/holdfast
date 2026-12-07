@@ -48,6 +48,14 @@ test('steady growth reports days until full, and warns inside two weeks', () => 
   assert.equal(soon.status, 'critical')
 })
 
+test('growth that has stopped no longer forecasts a full disk', () => {
+  // A store filled at 1 GB a day, then reached its cap a day ago.
+  const capped = evaluateStorageHealth({ disk: disk(10), samples: samples({ hours: 5 * 24, perDayGb: 1, freeNowGb: 5, lastDayGb: -1 }), now: NOW })
+  assert.equal(capped.growth.recentBytesPerDay, 0)
+  assert.ok(!capped.alerts.includes('full_within_14_days'), JSON.stringify(capped))
+  assert.equal(capped.status, 'ok')
+})
+
 test('a day of growth far above the baseline is rapid growth; normal noise is not', () => {
   const spike = evaluateStorageHealth({ disk: disk(8), samples: samples({ hours: 5 * 24, perDayGb: 0.1, freeNowGb: 7, lastDayGb: 1.5 }), now: NOW })
   assert.ok(spike.alerts.includes('rapid_growth'), JSON.stringify(spike))

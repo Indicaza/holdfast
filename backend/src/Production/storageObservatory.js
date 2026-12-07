@@ -40,7 +40,7 @@ export function nextHeavyDelayMs(lastSampleAt, now) {
 //   disk_70 / disk_85 / disk_95   share of the disk in use
 //   rapid_growth                  last day's growth over 3x the baseline
 //                                 (and over 100 MiB/day)
-//   full_within_14_days           at the baseline rate
+//   full_within_14_days           at the last day's rate (baseline if none)
 // Growth alerts need a baseline: at least 4 samples over at least 48 hours,
 // otherwise growth reports "insufficient_data" and raises nothing.
 export const DISK_THRESHOLDS = Object.freeze([95, 85, 70]);
@@ -73,9 +73,12 @@ export function evaluateStorageHealth({ disk, samples = [], now = Date.now() }) 
     const recentRate = recentStart !== usable.at(-1) ? rate(recentStart, usable.at(-1)) : null;
     growth = { baseline: "ok", samples: usable.length, baselineBytesPerDay: Math.round(baselineRate ?? 0), recentBytesPerDay: recentRate === null ? null : Math.round(recentRate) };
     if (recentRate !== null && recentRate > RAPID_MIN_BYTES_PER_DAY && recentRate > RAPID_FACTOR * Math.max(baselineRate ?? 0, 0)) alerts.push("rapid_growth");
-    const worst = Math.max(baselineRate ?? 0, recentRate ?? 0);
-    if (worst > 0) {
-      daysUntilFull = Math.round((disk.freeBytes / worst) * 10) / 10;
+    // Forecast from the last day's rate: growth that has since stopped (a
+    // store filling to its cap) must not keep the forecast alarmed for the
+    // rest of the week. Sudden spikes are rapid_growth's job.
+    const forecastRate = recentRate ?? baselineRate ?? 0;
+    if (forecastRate > 0) {
+      daysUntilFull = Math.round((disk.freeBytes / forecastRate) * 10) / 10;
       if (daysUntilFull < FULL_SOON_DAYS) alerts.push("full_within_14_days");
     }
   }
