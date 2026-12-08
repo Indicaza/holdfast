@@ -6,12 +6,13 @@ import { WORLD, atlasZone, projectPoint } from './atlas.js'
 
 export const MIN_ZOOM = 1
 // The shallowest the deepest zoom ever is. The real limit depends on the
-// screen (maxZoom): deep enough to read the smallest zone's map at about
-// twice its native size, however small the viewport.
-export const MAX_ZOOM = 28
+// screen (maxZoom): the smallest zone's map at about 1.6× its native size,
+// however small the viewport. The art is 1002px a zone; deeper only blurs.
+export const MAX_ZOOM = 20
 // Screen pixels per world unit at the deepest zoom: the smallest zone
-// (≈49 units across) drawn at about 2.2× its 1002px map.
-const DEEPEST_SCALE = 45
+// (≈50 units across) drawn at about 1.6× its 1002px map, a typical zone at
+// about 2.5×.
+const DEEPEST_SCALE = 32
 const MAX_ZOOM_CAP = 128
 // Zoom thresholds: the world shows zone totals, a region shows heat, a zone
 // shows individual spots. What each level draws fades across these, never
