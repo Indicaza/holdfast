@@ -132,6 +132,7 @@ describe('the sidebar selectors', () => {
     globalThis.fetch = vi.fn(async (input) => {
       const { pathname } = new URL(String(input), 'http://localhost')
       if (pathname === '/api/player/overview') return new Response(JSON.stringify(overview), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      if (pathname === '/api/player/characters') return new Response(JSON.stringify({ characters: [rook, fern] }), { status: 200, headers: { 'Content-Type': 'application/json' } })
       return new Response('{}', { status: 404, headers: { 'Content-Type': 'application/json' } })
     })
   })
@@ -175,6 +176,44 @@ describe('the sidebar selectors', () => {
     expect(window.localStorage.getItem('guildweaver:server:u1')).toBe('us:shadowmoon')
     await waitFor(() => expect(server.value).toBe('us:shadowmoon'))
     expect(within(sidebar()).getByRole('button', { name: /^Active character: Ash\./ })).toBeTruthy()
+  })
+
+  test('a main starred in the character collection leads the sidebar and survives a reload', async () => {
+    const page = open('/dashboard/characters?server=us:doomhowl', 'characters', player)
+    fireEvent.click(await screen.findByRole('button', { name: 'Set Rook as main' }))
+    expect(window.localStorage.getItem('guildweaver:main:u1')).toBe('rook')
+    // Rook was never chosen on this server, so the new main becomes active.
+    await waitFor(() => expect(within(sidebar()).getByRole('button', { name: /^Active character: Rook \(main\)/ })).toBeTruthy())
+    page.unmount()
+
+    open('/items', 'items', player)
+    expect(await within(sidebar()).findByRole('button', { name: /^Active character: Rook \(main\)/ })).toBeTruthy()
+  })
+
+  test('the chosen server and character follow the player to every page', async () => {
+    window.localStorage.setItem('guildweaver:server:u1', 'us:shadowmoon')
+    window.localStorage.setItem('guildweaver:character:u1:us:shadowmoon', 'ash')
+    for (const [section, path] of [['items', '/items'], ['sync', '/dashboard/sync'], ['about', '/guildweaver']]) {
+      const page = open(path, section, player)
+      const server = within(sidebar()).getByRole('combobox', { name: 'Server' })
+      await waitFor(() => expect(server.value).toBe('us:shadowmoon'))
+      expect(within(sidebar()).getByRole('button', { name: /^Active character: Ash\./ })).toBeTruthy()
+      page.unmount()
+    }
+  })
+
+  test('the sync status holds its place in the sidebar while the overview loads', async () => {
+    let release
+    const pending = new Promise((resolve) => { release = resolve })
+    globalThis.fetch = vi.fn(async () => {
+      await pending
+      return new Response(JSON.stringify(overview), { status: 200, headers: { 'Content-Type': 'application/json' } })
+    })
+    const { container } = open('/items', 'items', player)
+    expect(container.querySelector('.gw-side__foot .gw-sync--pending')).not.toBeNull()
+    release()
+    expect(await within(sidebar()).findByRole('link', { name: /Open devices and sync$/ })).toBeTruthy()
+    expect(container.querySelector('.gw-sync--pending')).toBeNull()
   })
 
   test('guests keep the same sidebar shape with nothing personal', async () => {
