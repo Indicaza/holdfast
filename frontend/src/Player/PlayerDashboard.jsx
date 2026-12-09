@@ -103,8 +103,31 @@ function ServerPicker({ servers, server, onChange }) {
   )
 }
 
-function SyncStatus({ sync, ready, paused, server, collapsed }) {
-  if (!ready) return null
+// Holds its place while the overview loads, so the sidebar's foot never
+// grows under the pointer once the sync state arrives.
+function SyncStatus({ sync, status, paused, server, collapsed }) {
+  if (status === 'loading') {
+    return (
+      <span className="gw-sync gw-sync--pending" aria-hidden="true">
+        <span className="gw-dot" />
+        <span className="gw-sync__copy">
+          <span className="gw-charpick__line" />
+          <span className="gw-charpick__line gw-charpick__line--short" />
+        </span>
+      </span>
+    )
+  }
+  if (status === 'error') {
+    return (
+      <a className="gw-sync gw-tactile" href={dashboardHref('sync', server)} aria-label="Sync status unavailable. Open devices and sync">
+        <span className="gw-dot gw-dot--unknown" aria-hidden="true" />
+        <span className="gw-sync__copy" aria-hidden="true">
+          <strong>Sync status unavailable</strong>
+          <small>Open devices and sync</small>
+        </span>
+      </a>
+    )
+  }
   const lastSync = sync?.lastUploadAt || sync?.lastCharacterAt
   const headline = lastSync ? `Synced ${relativeTime(lastSync)}` : 'Not synced yet'
   const detail = paused ? 'Live updates paused' : sync?.connectedDevices ? `${sync.connectedDevices} device${sync.connectedDevices === 1 ? '' : 's'} connected` : 'No device connected'
@@ -344,7 +367,7 @@ export default function PlayerDashboard({ section = 'dungeons', aliasView = '', 
         characterPicker={guest ? <GuestSelectors /> : (
           <CharacterPicker status={characterStatus} collapsed={collapsed} serverName={server ? serverLabel(servers, server) : ''} manageHref={dashboardHref('characters', urlServer)} />
         )}
-        syncStatus={!guest ? <SyncStatus sync={overview.data?.sync} ready={ready} paused={paused} server={server} collapsed={collapsed} /> : null}
+        syncStatus={!guest ? <SyncStatus sync={overview.data?.sync} status={characterStatus} paused={paused} server={server} collapsed={collapsed} /> : null}
         account={holdfastOnly ? null : guest ? <GuestAccount session={session} /> : <Account session={session} />}
         returnLink={returnLink}
         collapsed={collapsed}

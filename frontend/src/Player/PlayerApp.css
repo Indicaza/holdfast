@@ -517,6 +517,14 @@
   gap: 2px;
 }
 
+/* The same footprint as the loaded status: two text lines tall. */
+.gw-sync--pending .gw-sync__copy {
+  flex: 1;
+  align-content: center;
+  gap: 0.45rem;
+  min-height: 2.05rem;
+}
+
 .gw-sync__copy strong {
   color: var(--gw-text);
   font-size: 12px;
