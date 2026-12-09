@@ -193,7 +193,7 @@ test('the deepest zoom reaches the same detail on any screen, within bounds', ()
   assert.ok(Math.abs(deepest(phone) - deepest(desktop)) < 1, 'both reach about the same pixels per world unit')
   const smallest = Math.min(...getAtlas().zones.filter((zone) => !zone.city).map((zone) => zone.rect.width))
   const upscale = (deepest(desktop) * smallest) / WORLD.width
-  assert.ok(upscale > 1.8 && upscale < 2.6, 'the smallest zone map shows at about twice its native size')
+  assert.ok(upscale > 1.4 && upscale < 1.9, 'the smallest zone map shows at about 1.6x its native size, not blurred further')
 })
 
 test('the opening view fills the screen with land, still at world level', () => {
