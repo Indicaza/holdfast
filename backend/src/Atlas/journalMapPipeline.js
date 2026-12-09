@@ -118,6 +118,25 @@ export function parseAddonMaps(lua, { addonCommit = null } = {}) {
   return { schemaVersion: MANIFEST_SCHEMA, source: { addon: "Indicaza/guildweaver", addonCommit, openmap, license: "OpenMap (MIT): IDs and positions only, no art" }, instances, problems };
 }
 
+// The add-on's metadata plus the supplement (journal-maps-supplement.json):
+// floors for instances the add-on has no map for, and pins for bosses the
+// journal did not place. The add-on's floors and pins always win.
+export function mergeJournalMaps(base, supplement) {
+  if (!supplement?.instances?.length) return base;
+  const byId = new Map(base.instances.map((instance) => [instance.instanceId, instance]));
+  for (const extra of supplement.instances) {
+    const current = byId.get(extra.instanceId);
+    const floors = current?.floors.length ? current.floors : (extra.floors || []);
+    const pinned = new Set((current?.pins || []).map((pin) => normalizeMapName(pin.name)));
+    const indexes = new Set(floors.map((floor) => floor.index));
+    const added = (extra.pins || []).filter((pin) => !pinned.has(normalizeMapName(pin.name)) && indexes.has(pin.floor));
+    const pins = [...(current?.pins || []), ...added].sort((a, b) => a.floor - b.floor || a.name.localeCompare(b.name));
+    byId.set(extra.instanceId, { instanceId: extra.instanceId, floors, pins });
+  }
+  const instances = [...byId.values()].sort((a, b) => a.instanceId - b.instanceId);
+  return { ...base, supplementSource: supplement.source ?? null, instances };
+}
+
 // One RGBA picture from 12 decoded tiles, row by row. Throws on a tile of
 // the wrong size: a floor is whole or it is not made.
 export function assembleFloor(tiles) {

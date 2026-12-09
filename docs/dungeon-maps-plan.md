@@ -11,6 +11,21 @@ reach a site through Content Studio media; production's were uploaded on
 The game client was not used, because Blizzard's EULA bars copying or mining
 it. The art remains Blizzard's and keeps that attribution in Content Studio.
 
+## Supplement (`scripts/buildDungeonPins.mjs`)
+
+`backend/src/Atlas/data/sources/journal-maps-supplement.json` adds what the
+add-on's table lacks; the add-on's floors and pins always win.
+
+- Floors: Naxxramas (533), from the client's UiMaps 162-167. Its tiles are in
+  the `wowf` build like every other floor.
+- Pins for bosses the journal did not place: the AzerothCore spawn projected
+  through the floor's UiMapAssignment regions. Against the journal's own pins
+  these land within 0.03 of the picture (median). A spot that falls in several
+  floors' regions gets a pin only when the floor is a fixed fact
+  (`FLOOR_OF_BOSS`, Naxxramas's wings); otherwise the boss stays unpinned.
+- Forever's own dungeons (2959 and up) have no UiMaps in the client, so they
+  still need editor maps.
+
 ## Pipeline (`scripts/buildDungeonMaps.mjs`)
 
 1. `metadata`: reads the add-on's generated table into

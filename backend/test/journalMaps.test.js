@@ -7,7 +7,7 @@ import test from "node:test";
 import { decodeBlp } from "../src/Atlas/blpCodec.js";
 import { createMediaInDatabase } from "../src/Atlas/Editorial/atlasMedia.js";
 import { decodePng, encodePng } from "../src/Atlas/Editorial/imageCodec.js";
-import { assembleFloor, buildManifest, MAP_HEIGHT, MAP_WIDTH, mapCoverage, mediaNameOf, parseAddonMaps, parseLuaTable } from "../src/Atlas/journalMapPipeline.js";
+import { assembleFloor, buildManifest, MAP_HEIGHT, MAP_WIDTH, mapCoverage, mediaNameOf, mergeJournalMaps, parseAddonMaps, parseLuaTable } from "../src/Atlas/journalMapPipeline.js";
 import { importJournalMapsInDatabase, journalMapView, loadJournalMaps, withJournalMap } from "../src/Atlas/journalMaps.js";
 import { withGuildTransaction } from "../src/Data/database.js";
 import { withHttpApp } from "../testSupport/httpHarness.js";
@@ -51,7 +51,13 @@ test("a bad floor or pin is reported, never guessed", () => {
 test("every checked-in pin is on a real floor of the 1002 x 668 picture", () => {
   const { instances, problems } = loadJournalMaps();
   assert.deepEqual(problems, []);
-  assert.equal(instances.length, 25);
+  assert.equal(instances.length, 26);
+  for (const instance of instances) {
+    const floors = new Set(instance.floors.map((floor) => floor.index));
+    assert.ok(instance.floors.every((floor) => floor.tiles.length === 12), `${instance.instanceId} floors`);
+    assert.ok(instance.pins.every((pin) => floors.has(pin.floor) && pin.x >= 0 && pin.x <= 1 && pin.y >= 0 && pin.y <= 1), `${instance.instanceId} pins`);
+  }
+  assert.equal(instances.find((entry) => entry.instanceId === 533).floors.length, 6);
   const deadmines = instances.find((entry) => entry.instanceId === 36);
   assert.deepEqual(deadmines.floors.map((floor) => floor.name), ["The Deadmines", "Ironclad Cove"]);
   assert.equal(deadmines.pins.find((pin) => pin.name === "Sneed").floor, 1);
@@ -140,3 +146,21 @@ test("Studio media drives the floors: imports keep editors' images, newest wins"
     assert.equal(withJournalMap(db, edited, 36).atlas.journalMap, undefined, "a published editorial map wins");
   });
 }));
+
+test("the supplement adds floors and pins without overriding the add-on's", () => {
+  const base = parseAddonMaps(LUA, { addonCommit: "c" });
+  const merged = mergeJournalMaps(base, {
+    source: { spawns: "test" },
+    instances: [
+      { instanceId: 36, pins: [{ name: "Edwin VanCleef", floor: 1, x: 0.1, y: 0.1, source: "spawn" }, { name: "Sneed", floor: 1, x: 0.5, y: 0.8, source: "spawn" }, { name: "Nowhere", floor: 9, x: 0.5, y: 0.5 }] },
+      { instanceId: 533, floors: [{ index: 1, floorId: "journal-533-1", name: "The Construct Quarter", wing: null, tiles: tiles(500) }], pins: [{ name: "Patchwerk", floor: 1, x: 0.54, y: 0.49, source: "spawn" }] },
+    ],
+  });
+  const deadmines = merged.instances.find((instance) => instance.instanceId === 36);
+  assert.deepEqual(deadmines.pins.find((pin) => pin.name === "Edwin VanCleef"), { name: "Edwin VanCleef", floor: 2, x: 0.6076, y: 0.4489 });
+  assert.ok(deadmines.pins.some((pin) => pin.name === "Sneed"));
+  assert.ok(!deadmines.pins.some((pin) => pin.name === "Nowhere"));
+  assert.deepEqual(merged.instances.map((instance) => instance.instanceId), [36, 429, 533]);
+  assert.equal(merged.instances[2].floors[0].floorId, "journal-533-1");
+  assert.equal(mergeJournalMaps(base, null), base);
+});

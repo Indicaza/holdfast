@@ -3,8 +3,10 @@
 // Content Studio media named journal-map-<instance>-<floor>.png with purpose
 // "map". No picture, no floor: a dungeon never shows a substitute. An editor
 // replaces a floor by uploading a newer image of that name, and a published
-// editorial map takes the place of these floors. Spawn positions are another
-// projection and are never used here.
+// editorial map takes the place of these floors. journal-maps-supplement.json
+// adds floors the add-on lacks and pins for bosses the journal did not place
+// (projected from spawn positions, scripts/buildDungeonPins.mjs); the
+// journal's own pins always win.
 
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -12,13 +14,17 @@ import { fileURLToPath } from "node:url";
 
 import { loadAtlas } from "./atlasData.js";
 import { createMediaInDatabase, readMediaInDatabase } from "./Editorial/atlasMedia.js";
-import { mediaNameOf, normalizeMapName } from "./journalMapPipeline.js";
+import { mediaNameOf, mergeJournalMaps, normalizeMapName } from "./journalMapPipeline.js";
 
-const DATA_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), "data", "sources", "journal-maps.json");
+const SOURCES = path.join(path.dirname(fileURLToPath(import.meta.url)), "data", "sources");
+const DATA_FILE = path.join(SOURCES, "journal-maps.json");
+const SUPPLEMENT_FILE = path.join(SOURCES, "journal-maps-supplement.json");
 let metadata = null;
 
+const readJson = (file, fallback) => (existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : fallback);
+
 export function loadJournalMaps() {
-  if (!metadata) metadata = existsSync(DATA_FILE) ? JSON.parse(readFileSync(DATA_FILE, "utf8")) : { instances: [] };
+  if (!metadata) metadata = mergeJournalMaps(readJson(DATA_FILE, { instances: [] }), readJson(SUPPLEMENT_FILE, null));
   return metadata;
 }
 
