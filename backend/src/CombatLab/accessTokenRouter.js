@@ -10,7 +10,7 @@ import { ServiceError, createActorContext } from "./services/context.js";
 // accessTokenService.js; the session's account is the only one it can name.
 export function createAccessTokenRouter() {
   const router = Router();
-  router.use(createRateLimiter({ name: "access-tokens", windowMs: 60_000, max: 30 }), requireAuthenticated, (req, res, next) => {
+  router.use(createRateLimiter({ name: "access-tokens", windowMs: 60_000, max: 60, key: (req) => req.auth?.user?.id }), requireAuthenticated, (req, res, next) => {
     res.set("Cache-Control", "no-store");
     next();
   });
