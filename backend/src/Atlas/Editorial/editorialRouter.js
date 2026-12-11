@@ -16,6 +16,7 @@ import { exportableEditorialQuestPlan } from "../atlasQuestPlan.js";
 import { createMediaInDatabase, deleteMediaInDatabase, listMediaInDatabase, MEDIA_ASPECTS, MEDIA_LIMITS, MEDIA_PURPOSES, mediaFileInDatabase, mediaUsageInDatabase, readMediaBytes, updateMediaInDatabase } from "./atlasMedia.js";
 import { addonArtPlan, buildAddonArt } from "./addonArt.js";
 import { previewInDatabase } from "./editorialPreview.js";
+import { placeMapPinInDatabase } from "../journalMaps.js";
 import { addonEditorialBundle, addonEditorialEntry, ADDON_LIMITS } from "./addonTransform.js";
 import { bossKeyOf, resolveEditorial } from "./editorialResolve.js";
 import {
@@ -195,6 +196,15 @@ export function createAtlasStudioRouter() {
     const usage = mediaUsageInDatabase(db);
     return { media: listMediaInDatabase(db).map((media) => ({ ...media, usedBy: usage.get(media.id) || [] })) };
   }))));
+  // Drag a boss's pin on the website's map (edit mode). Body { floorId, x, y };
+  // DELETE puts the shipped pin back.
+  router.put("/dungeons/:instanceId/map-pins/:bossKey", withDungeon("place a map pin", (req, res, id) => {
+    const { floorId, x, y } = req.body || {};
+    respond(res, withGuildTransaction((db) => placeMapPinInDatabase(db, id, String(req.params.bossKey), { floorId: String(floorId || ""), x, y }, actorOf(req))));
+  }));
+  router.delete("/dungeons/:instanceId/map-pins/:bossKey", withDungeon("reset a map pin", (req, res, id) => {
+    respond(res, withGuildTransaction((db) => placeMapPinInDatabase(db, id, String(req.params.bossKey), null, actorOf(req))));
+  }));
   router.post("/media", express.raw({ type: ["image/png", "image/jpeg", "image/webp"], limit: MEDIA_LIMITS.maxBytes + 1 }), handle("upload media", (req, res) => {
     const query = req.query || {};
     const result = withGuildTransaction((db) => createMediaInDatabase(db, Buffer.isBuffer(req.body) ? req.body : null, {

@@ -76,3 +76,24 @@ export const atlasEditorialMigration = {
     `);
   },
 };
+
+// Boss pins an editor dragged into place on a dungeon's map (journal floors).
+// One row per boss of a dungeon; it takes the place of the shipped pin.
+// Holds no player data: the editor's name is the audit's.
+export const atlasMapPinsMigration = {
+  version: 33,
+  name: "atlas_editorial_map_pins",
+  up(db) {
+    db.exec(`
+      CREATE TABLE atlas_editorial_map_pins (
+        instance_id INTEGER NOT NULL,
+        boss_key TEXT NOT NULL,
+        floor INTEGER NOT NULL,
+        x REAL NOT NULL CHECK (x >= 0 AND x <= 1),
+        y REAL NOT NULL CHECK (y >= 0 AND y <= 1),
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (instance_id, boss_key)
+      ) WITHOUT ROWID;
+    `);
+  },
+};

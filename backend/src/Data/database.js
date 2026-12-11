@@ -18,7 +18,7 @@ import { guildDirectoryMigration } from "../Guild/Directory/guildDirectoryMigrat
 import { guildScopedOperationsMigration } from "./guildScopedOperationsMigration.js";
 import { dungeonLootMigration, dungeonLootSightingsMigration } from "../Loot/lootMigration.js";
 import { lootObservationMigration } from "../Loot/lootObservationRepository.js";
-import { atlasEditorialMigration } from "../Atlas/Editorial/editorialMigration.js";
+import { atlasEditorialMigration, atlasMapPinsMigration } from "../Atlas/Editorial/editorialMigration.js";
 import { archiveMigrations } from "../Archive/migrations/index.js";
 
 const DATABASE_FILE = "holdfast.sqlite";
@@ -844,6 +844,7 @@ const migrations = [
   ...archiveMigrations,
   worldAtlasIndexMigration,
   dungeonLootSightingsMigration,
+  atlasMapPinsMigration,
 ];
 
 function configureDatabase(db) {

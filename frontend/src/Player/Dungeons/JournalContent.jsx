@@ -385,7 +385,8 @@ export function BossDetail({ boss, index, bosses, atlas, rows, role, onRole, cha
 
 // The boss list beside the guide, always in reach: the dungeon first, then
 // each boss in order.
-export function BossRail({ bosses, selected, onBoss, onOverview, sourceRows = () => [], wishes = null, numbered = false }) {
+// editing: each boss can be dragged onto the map (onBossPointerDown).
+export function BossRail({ bosses, selected, onBoss, onOverview, sourceRows = () => [], wishes = null, numbered = false, editing = false, onBossPointerDown, header = null }) {
   const listRef = useRef(null)
   // On a phone the rail is a row: keep the chosen boss in sight.
   useEffect(() => {
@@ -394,7 +395,8 @@ export function BossRail({ bosses, selected, onBoss, onOverview, sourceRows = ()
     if (list && current && list.scrollWidth > list.clientWidth) list.scrollLeft = Math.max(0, current.offsetLeft - list.offsetLeft - 16)
   }, [selected])
   return (
-    <nav className="gw-atlas-rail" aria-label="Bosses">
+    <nav className={`gw-atlas-rail${editing ? ' is-editing' : ''}`} aria-label="Bosses">
+      {header}
       <ol ref={listRef}>
         <li>
           <button type="button" className="gw-tactile" aria-current={!selected ? 'true' : undefined} onClick={onOverview}>
@@ -408,7 +410,8 @@ export function BossRail({ bosses, selected, onBoss, onOverview, sourceRows = ()
           const wanted = wishes ? rows.filter((row) => wishes.get(row.item.itemKey) && wishes.get(row.item.itemKey).state !== 'acquired').length : 0
           return (
             <li key={bossKey(boss)}>
-              <button type="button" className="gw-journal-rail__boss gw-tactile" aria-current={boss === selected ? 'true' : undefined} onClick={() => onBoss(boss)}>
+              <button type="button" className="gw-journal-rail__boss gw-tactile" aria-current={boss === selected ? 'true' : undefined} onClick={() => onBoss(boss)}
+                onPointerDown={editing ? (event) => onBossPointerDown?.(event, boss) : undefined}>
                 <BossPortrait boss={boss} size={54} />
                 <span className="gw-atlas-rail__name">
                   <span className="gw-journal-rail__line">{numbered ? <span className="gw-atlas-rail__num" aria-hidden="true">{index + 1}</span> : null}{boss.name}</span>

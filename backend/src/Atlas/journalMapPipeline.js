@@ -118,6 +118,34 @@ export function parseAddonMaps(lua, { addonCommit = null } = {}) {
   return { schemaVersion: MANIFEST_SCHEMA, source: { addon: "Indicaza/guildweaver", addonCommit, openmap, license: "OpenMap (MIT): IDs and positions only, no art" }, instances, problems };
 }
 
+// The add-on's metadata plus the supplement (journal-maps-supplement.json):
+// floors for instances the add-on has no map for, and pins for bosses the
+// journal did not place. The add-on's floors and pins always win.
+export function mergeJournalMaps(base, supplement) {
+  if (!supplement?.instances?.length) return base;
+  const byId = new Map(base.instances.map((instance) => [instance.instanceId, instance]));
+  for (const extra of supplement.instances) {
+    const current = byId.get(extra.instanceId);
+    const changes = new Map((extra.floorChanges || []).map(({ index, ...change }) => [index, change]));
+    let floors = (current?.floors.length ? current.floors : (extra.floors || [])).map((floor) => (changes.has(floor.index) ? { ...floor, ...changes.get(floor.index) } : floor));
+    if (extra.order?.length) {
+      const rank = new Map(extra.order.map((index, position) => [index, position]));
+      floors = [...floors].sort((a, b) => (rank.get(a.index) ?? Infinity) - (rank.get(b.index) ?? Infinity) || a.index - b.index);
+    }
+    const indexes = new Set(floors.map((floor) => floor.index));
+    // A hand-placed pin ("map") replaces the journal's; a projected one only
+    // fills a gap.
+    const hand = new Set((extra.pins || []).filter((pin) => pin.source === "map" && indexes.has(pin.floor)).map((pin) => normalizeMapName(pin.name)));
+    const kept = (current?.pins || []).filter((pin) => !hand.has(normalizeMapName(pin.name)));
+    const pinned = new Set(kept.map((pin) => normalizeMapName(pin.name)));
+    const added = (extra.pins || []).filter((pin) => !pinned.has(normalizeMapName(pin.name)) && indexes.has(pin.floor));
+    const pins = [...kept, ...added].sort((a, b) => a.floor - b.floor || a.name.localeCompare(b.name));
+    byId.set(extra.instanceId, { instanceId: extra.instanceId, floors, pins });
+  }
+  const instances = [...byId.values()].sort((a, b) => a.instanceId - b.instanceId);
+  return { ...base, supplementSource: supplement.source ?? null, instances };
+}
+
 // One RGBA picture from 12 decoded tiles, row by row. Throws on a tile of
 // the wrong size: a floor is whole or it is not made.
 export function assembleFloor(tiles) {
@@ -151,7 +179,8 @@ export function buildManifest(metadata, results, { assetSource }) {
       const result = byFloor.get(`${instance.instanceId}:${floor.index}`);
       if (result?.status === "ok") {
         floors.push({ instanceId: instance.instanceId, floor: floor.index, floorId: floor.floorId, name: floor.name, wing: floor.wing, sourceTiles: floor.tiles,
-          filename: result.file, width: MAP_WIDTH, height: MAP_HEIGHT, bytes: result.bytes.length, sha256: sha256(result.bytes) });
+          filename: result.file, width: result.width ?? MAP_WIDTH, height: result.height ?? MAP_HEIGHT, bytes: result.bytes.length, sha256: sha256(result.bytes),
+          ...(result.credit ? { credit: result.credit } : {}) });
       } else if (result) {
         missing.push({ instanceId: instance.instanceId, floor: floor.index, floorId: floor.floorId, missingTiles: result.missing || [], invalidTiles: result.invalid || [] });
       }
