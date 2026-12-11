@@ -64,6 +64,11 @@ function errorOf(result) {
   return JSON.parse(result.content[0].text).error;
 }
 
+// Tools that change something: the wishlist, and queueing or cancelling
+// simulations on the player's own Bridge.
+const WRITE_TOOLS = ["update_wishlist", "run_simulation", "compare_builds", "cancel_simulation"];
+const COMBAT_READ_TOOLS = ["list_encounters", "get_encounter", "analyze_combat", "get_simulation_status"];
+
 // structuredContent must match the tool's declared output schema exactly:
 // the schemas are strict, so an undeclared key fails here as it would in a
 // client validating against the JSON Schema.
@@ -120,25 +125,24 @@ test("tools/list over both protocol eras: every tool with schemas and honest ann
     const listed = await rpc(base, token, "tools/list", {}, { modern });
     assert.equal(listed.status, 200, listed.text);
     const tools = listed.json.result.tools;
-    assert.deepEqual(tools.map((tool) => tool.name).sort(), [...READ_TOOLS, "update_wishlist"].sort());
+    assert.deepEqual(tools.map((tool) => tool.name).sort(), [...READ_TOOLS, ...COMBAT_READ_TOOLS, ...WRITE_TOOLS].sort());
     for (const tool of tools) {
       assert.ok(tool.description.length > 80, tool.name);
       assert.equal(tool.inputSchema.type, "object");
       assert.equal(tool.outputSchema.type, "object");
       assert.equal(tool.annotations.openWorldHint, false);
       assert.equal(tool.annotations.destructiveHint, false);
-      assert.equal(tool.annotations.readOnlyHint, tool.name !== "update_wishlist", tool.name);
+      assert.equal(tool.annotations.readOnlyHint, !WRITE_TOOLS.includes(tool.name), tool.name);
     }
-    assert.ok(!tools.some((tool) => /simulat|encounter/.test(tool.name)), "combat and simulation tools register later");
   }
   const discovered = await rpc(base, token, "server/discover", {}, { modern: true });
   assert.equal(discovered.status, 200, discovered.text);
 
   const coverage = conforms("get_mechanics_coverage", await call(base, token, "get_mechanics_coverage", {}, { modern: true }));
   const status = Object.fromEntries(coverage.areas.map((area) => [area.area, area.status]));
-  assert.equal(status.simulation_level_60, "not_yet_available");
+  assert.equal(status.simulation_level_60, "available");
   assert.equal(status.simulation_leveling, "unsupported");
-  assert.equal(status.combat_capture, "not_yet_available");
+  assert.equal(status.combat_capture, "available");
 }));
 
 test("character tools read the read model, conform to their schemas, and hide other players' characters", () => app(async ({ base }) => {

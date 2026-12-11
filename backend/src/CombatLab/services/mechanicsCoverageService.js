@@ -15,13 +15,19 @@ const AREAS = Object.freeze([
     detail: "Observed dungeon loot (loot windows, rolls, journal) and classic reference loot and quest rewards, labelled by provenance." },
   { area: "wishlist", status: "available", tools: ["get_wishlist", "update_wishlist"],
     detail: "Per-character gear wishlist; writes need the wishlist:write scope." },
-  { area: "combat_capture", status: "not_yet_available", tools: [],
-    detail: "Encounters will come from the game's own combat log files, read on the player's computer by the Bridge (addons cannot read the combat log on Forever). "
-      + "Combat logging is off by default in the game. No combat data is stored yet." },
-  { area: "combat_analysis", status: "not_yet_available", tools: [],
-    detail: "Encounter history and analysis tools arrive with combat capture." },
-  { area: "simulation_level_60", status: "not_yet_available", tools: [],
-    detail: "Simulations will use wowsims/forever on the player's own computer through the Bridge, never on the server. The simulation engine is not available yet." },
+  { area: "combat_capture", status: "available", tools: ["list_encounters", "get_encounter"],
+    detail: "Encounters come from the game's own combat log files, read on the player's computer by the Bridge (addons cannot read the combat log on Forever). "
+      + "Combat logging is off by default in the game: the player has to turn it on, and only a Bridge with combat log reading syncs encounters. "
+      + "Only summaries are stored; other players are never identified." },
+  { area: "combat_analysis", status: "available", tools: ["analyze_combat"],
+    detail: "Observed rates per encounter kind (median and 90th percentile), deaths, trends and what killed the character, with sample sizes and a "
+      + "confidence from them. Roles and trends are inferred from the observations and labelled so." },
+  { area: "simulation_level_60", status: "available", tools: ["run_simulation", "compare_builds", "get_simulation_status", "cancel_simulation"],
+    detail: "Warrior at level 60 (Arms, Fury and Protection) with wowsims/forever v1.0.38 (pinned release), run on the player's own computer by the "
+      + "Guildweaver Bridge after `gw sim install`, never on the server. Needs the sim:run scope. A job no Bridge picks up within 10 minutes expires "
+      + "(bridge_offline). Simulation by wowsims." },
+  { area: "simulation_other_classes", status: "not_yet_available", tools: [],
+    detail: "wowsims/forever models other classes, but only Warrior is wired through Guildweaver so far." },
   { area: "simulation_leveling", status: "unsupported", tools: [],
     detail: "The simulation engine models level 60 only. Leveling characters will get deterministic stat-based estimates, labelled as estimates, not simulations." },
   { area: "upgrade_planning", status: "not_yet_available", tools: [],

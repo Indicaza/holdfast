@@ -18,6 +18,8 @@ import { ITEM_FIELDS, searchItems } from "../CombatLab/services/itemSearchServic
 import { getMechanicsCoverage } from "../CombatLab/services/mechanicsCoverageService.js";
 import { QUEST_REWARD_FIELDS, searchQuestRewards } from "../CombatLab/services/questRewardService.js";
 import { WISHLIST_ACTIONS, WISHLIST_FIELDS, getWishlist, updateWishlist } from "../CombatLab/services/wishlistService.js";
+// Combat and simulation tools (contracts C5) live in their own module.
+import { COMBAT_TOOLS, SIMULATION_TOOLS } from "./combatLabTools.js";
 
 // ---- Shared schema pieces ------------------------------------------------
 
@@ -176,6 +178,8 @@ export const TOOLS = Object.freeze([
     requiredScope: SCOPES.read,
     handler: getTalentTree,
   },
+  ...COMBAT_TOOLS,
+  ...SIMULATION_TOOLS,
   {
     name: "search_items",
     title: "Search items",
@@ -322,8 +326,9 @@ export const TOOLS = Object.freeze([
   {
     name: "get_mechanics_coverage",
     title: "What Combat Lab covers",
-    description: "What these tools can and cannot answer today: character data, prices, loot and wishlists are available; combat capture, combat analysis "
-      + "and level-60 simulation are not yet available; leveling simulations are unsupported. Call this before promising an analysis.",
+    description: "What these tools can and cannot answer today: character data, prices, loot, wishlists, combat history and analysis, and level-60 "
+      + "Warrior simulation (on the player's computer through the Bridge) are available; other classes are not yet; leveling simulations are "
+      + "unsupported. Call this before promising an analysis.",
     inputSchema: z.strictObject({}),
     outputSchema: z.strictObject({
       version: str,

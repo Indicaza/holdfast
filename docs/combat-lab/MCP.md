@@ -80,6 +80,13 @@ GUILDWEAVER_TOKEN=gwp_... node backend/scripts/mcp-client.mjs call search_items 
 | `get_character` | read | read-only | One character: identity, flattened sheet stats, professions, freshness per section |
 | `get_equipment` | read | read-only | Worn gear per slot: item key, quality, item level, enchant, durability, item stats |
 | `get_talent_tree` | read | read-only | Points spent and chosen talents (`includeUnselected` pages through the whole tree) |
+| `list_encounters` | read | read-only | A character's recorded fights, newest first: kind, outcome, duration, DPS/HPS/DTPS, deaths, completeness |
+| `get_encounter` | read | read-only | One fight, bounded: top abilities with damage share, incoming damage, enemies, auras, deaths; observed vs inferred per field |
+| `analyze_combat` | read | read-only | "How am I doing": per encounter kind the sample size, p50/p90 rates, deaths per hour, confidence and trend, top killers; optionally one fight |
+| `run_simulation` | sim:run | queues a job | Simulates a level 60 Warrior (current build or with gear/talent `changes`) on the player's own Bridge; returns `jobId` and `pollAfterMs`, or a cached result at once |
+| `compare_builds` | sim:run | queues jobs | The current build and 1–4 candidates with the same seed; the comparison reports deltas with a 95% uncertainty |
+| `get_simulation_status` | read | read-only | Status, simulated metrics (mean, stdev, min, max), margin of error, confidence, caveats, top abilities; comparison deltas; a plain-words `explanation` (e.g. `bridge_offline`) |
+| `cancel_simulation` | sim:run | idempotent | Cancels a waiting or running job; the Bridge stops at its next heartbeat |
 | `search_items` | read | read-only | Items by name or id: facts and tooltip lines |
 | `search_auctions` | read | read-only | Asking prices on **one** auction house (`marketKey`, or region + realm + faction) with freshness, confidence and coverage |
 | `get_price_history` | read | read-only | One item on one auction house over 24h–1y: up to 60 points, medians, change, volatility, supply |
@@ -89,7 +96,18 @@ GUILDWEAVER_TOKEN=gwp_... node backend/scripts/mcp-client.mjs call search_items 
 | `update_wishlist` | wishlist:write | idempotent, not destructive | Add, update or remove an entry. New entries are marked `origin: "ai_import"` |
 | `get_mechanics_coverage` | read | read-only | What is available, not yet available (combat capture, analysis, level-60 simulation) or unsupported (leveling simulation) |
 
-Combat encounter and simulation tools (`list_encounters`, `get_encounter`, `analyze_combat`, `run_simulation`, and the others in C5) are registered by later PRs. Combat Lab services land in those PRs too.
+The upgrade tools in C5 (`find_upgrades`, `optimize_shopping_list`) are registered by a later PR.
+
+## Simulations
+
+Simulations never run on the Guildweaver server (ADR-001 D6). `run_simulation` and `compare_builds` queue jobs in `combat_sim_jobs` (migration 36); the player's own Guildweaver Bridge claims them, runs [wowsims/forever](https://github.com/wowsims/forever) **v1.0.38** (pinned) locally and posts the result back. Simulation by wowsims.
+
+- **Supported:** Warrior at level 60, Arms, Fury and Protection. Other classes and other levels answer `unsupported` at once, without a job ("wowsims simulates level 60 only; leveling estimates come from the upgrade planner").
+- **Setup on the player's computer:** the Bridge must be running and paired, with simulation enabled and the engine installed (`gw sim install`). By default it waits while World of Warcraft runs (`sim.runWhileWowRunning`).
+- **Polling:** call `get_simulation_status` after `pollAfterMs` (15 s while queued, 5 s while running). A job no Bridge claims within 10 minutes becomes `expired` with `bridge_offline`; its `explanation` says what to check.
+- **Cache:** an identical request (same gear, talents, settings and seed) completed in the last 7 days on the same engine release is answered at once with `cached: true`. The cache is per member.
+- **Limits:** 5 open jobs and 100 engine runs per member per 24 hours (`limit_exceeded`); iterations 100–10,000 (default 2,000); seed default 1, so results are reproducible.
+- **Honesty:** results carry `provenance: "simulated"`, a confidence from the margin of error and the iterations, and `caveats` for anything the engine could not model. Comparison deltas carry `uncertainty95` (treating runs as independent, which is cautious) and a `verdict` of `higher`, `lower` or `no_clear_difference`.
 
 **Result rules (C5)**
 - Every tool has an `outputSchema`. It returns `structuredContent` plus the same JSON as a text block.
@@ -108,7 +126,7 @@ Combat encounter and simulation tools (`list_encounters`, `get_encounter`, `anal
 |---|---|
 | `read` | Every read tool. Every token has it. |
 | `wishlist:write` | `update_wishlist` |
-| `sim:run` | Reserved for simulation tools (later PR). |
+| `sim:run` | `run_simulation`, `compare_builds`, `cancel_simulation` |
 
 ## Limits
 
@@ -135,4 +153,4 @@ Combat encounter and simulation tools (`list_encounters`, `get_encounter`, `anal
 
 ## Storage
 
-The `api_access_tokens` table is created by migration 35. It belongs to the `devices` storage domain (see `docs/DATA_RETENTION.md`).
+The `api_access_tokens` table is created by migration 35. It belongs to the `devices` storage domain (see `docs/DATA_RETENTION.md`). Simulation jobs (`combat_sim_jobs`, migration 36) belong to the `combat` domain; finished jobs are deleted 14 days after they finish.
