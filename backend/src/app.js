@@ -64,8 +64,10 @@ import { mountProductionFrontend } from "./Production/frontend.js";
 import { createStorageRouter } from "./Production/storageRouter.js";
 import { createBridgeAdmission } from "./Security/bridgeAdmission.js";
 import { redirectLegacyPaths } from "./Production/legacyRedirects.js";
+import { createAccessTokenRouter } from "./CombatLab/accessTokenRouter.js";
+import { createMcpRouter } from "./Mcp/mcpRouter.js";
 
-export function createApp({ discordAuthOptions, developmentAuthOptions, publicGameDataOptions, marketRefresher = null, marketProviderConfig = null, startupStatus = null, storageObservatory = null, bridgeAdmission = process.env.NODE_ENV !== "test" } = {}) {
+export function createApp({ discordAuthOptions, developmentAuthOptions, publicGameDataOptions, marketRefresher = null, marketProviderConfig = null, startupStatus = null, storageObservatory = null, bridgeAdmission = process.env.NODE_ENV !== "test", mcpOptions = {} } = {}) {
   const app = express();
   const TRUST_PROXY = parseTrustProxy(process.env.TRUST_PROXY);
   if (TRUST_PROXY !== false) {
@@ -74,6 +76,10 @@ export function createApp({ discordAuthOptions, developmentAuthOptions, publicGa
 
   app.disable("x-powered-by");
   app.use(securityHeaders);
+  // The MCP endpoint (docs/combat-lab/MCP.md) checks Origin and answers CORS
+  // itself and authenticates with bearer tokens only, so it comes before the
+  // site's CORS, body parsing and session middleware.
+  app.use("/mcp", createMcpRouter(mcpOptions));
   app.use(
     cors({
       origin: corsOrigin,
@@ -243,6 +249,8 @@ export function createApp({ discordAuthOptions, developmentAuthOptions, publicGa
   app.use("/api/game-data/v1/auction-house", createPublicMarketRouter());
   app.use("/api/game-data/v1", createPublicGameDataRouter({ ...(developmentAuthEnabled(developmentEnv) ? { iconMediaResolver: createDevelopmentIconMediaResolver() } : {}), ...publicGameDataOptions }));
   app.use("/api/notifications", createNotificationRouter());
+  // Personal access tokens for AI assistants (the /mcp endpoint).
+  app.use("/api/account/access-tokens", createAccessTokenRouter());
   // What the site offers right now. Public, for the production monitor and
   // tooling; the browser reads the same switch from index.html.
   app.get("/api/site", (req, res) => {
