@@ -1,9 +1,10 @@
 import { Router } from "express";
 
 import { requireAuthenticated } from "../Auth/permissions.js";
-import { createRateLimiter } from "../Security/httpSecurity.js";
+import { createRateLimiter, requireTrustedMutationOrigin } from "../Security/httpSecurity.js";
 import { combatOverview, getEncounter, listEncounters, listMembersCharacters } from "./services/combatService.js";
 import { ServiceError, createActorContext } from "./services/context.js";
+import { cancelSimulation, compareBuilds, getSimulationStatus, runSimulation } from "./services/simulationService.js";
 
 // Mounted at /api/combat-lab: the signed-in player's own combat data. Thin
 // wrappers over the Combat Lab services (services/combatService.js), which
@@ -16,11 +17,12 @@ export function createCombatLabRouter() {
     next();
   });
 
-  function handle(service, input = () => ({})) {
+  function handle(service, input = () => ({}), statusOf = () => 200) {
     return (req, res) => {
       try {
         const ctx = createActorContext({ memberId: req.auth?.user?.id, via: "session" });
-        res.json(service(ctx, input(req)));
+        const result = service(ctx, input(req));
+        res.status(statusOf(result)).json(result);
       } catch (error) {
         if (error instanceof ServiceError) {
           res.status(error.status).json({ error: { code: error.code, message: error.message } });
@@ -50,6 +52,23 @@ export function createCombatLabRouter() {
     const days = one(req.query.days);
     return { characterId: req.params.characterId, ...(days === undefined ? {} : { days: /^\d{1,4}$/.test(days) ? Number(days) : NaN }) };
   }));
+
+  // Simulations (contracts C4): queued here, run by the player's own Bridge.
+  // A queued job answers 202; a cached or unsupported one 200.
+  const body = (req) => (req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {});
+  const pick = (source, keys) => Object.fromEntries(keys.filter((key) => source[key] !== undefined).map((key) => [key, source[key]]));
+  const SIM_KEYS = ["preset", "encounter", "buffs", "iterations", "seed"];
+  const queued = (service, input) => handle(service, input, (result) => (Number.isFinite(result?.pollAfterMs) ? 202 : 200));
+  router.post("/characters/:characterId/simulations", requireTrustedMutationOrigin, queued(runSimulation, (req) => ({
+    characterId: req.params.characterId,
+    ...pick(body(req), [...SIM_KEYS, "changes", "label"]),
+  })));
+  router.post("/characters/:characterId/simulations/compare", requireTrustedMutationOrigin, queued(compareBuilds, (req) => ({
+    characterId: req.params.characterId,
+    ...pick(body(req), [...SIM_KEYS, "variants"]),
+  })));
+  router.get("/simulations/:jobId", handle(getSimulationStatus, (req) => ({ jobId: req.params.jobId })));
+  router.post("/simulations/:jobId/cancel", requireTrustedMutationOrigin, handle(cancelSimulation, (req) => ({ jobId: req.params.jobId })));
 
   return router;
 }
