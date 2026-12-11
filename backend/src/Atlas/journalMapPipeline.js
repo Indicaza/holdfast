@@ -126,11 +126,20 @@ export function mergeJournalMaps(base, supplement) {
   const byId = new Map(base.instances.map((instance) => [instance.instanceId, instance]));
   for (const extra of supplement.instances) {
     const current = byId.get(extra.instanceId);
-    const floors = current?.floors.length ? current.floors : (extra.floors || []);
-    const pinned = new Set((current?.pins || []).map((pin) => normalizeMapName(pin.name)));
+    const changes = new Map((extra.floorChanges || []).map(({ index, ...change }) => [index, change]));
+    let floors = (current?.floors.length ? current.floors : (extra.floors || [])).map((floor) => (changes.has(floor.index) ? { ...floor, ...changes.get(floor.index) } : floor));
+    if (extra.order?.length) {
+      const rank = new Map(extra.order.map((index, position) => [index, position]));
+      floors = [...floors].sort((a, b) => (rank.get(a.index) ?? Infinity) - (rank.get(b.index) ?? Infinity) || a.index - b.index);
+    }
     const indexes = new Set(floors.map((floor) => floor.index));
+    // A hand-placed pin ("map") replaces the journal's; a projected one only
+    // fills a gap.
+    const hand = new Set((extra.pins || []).filter((pin) => pin.source === "map" && indexes.has(pin.floor)).map((pin) => normalizeMapName(pin.name)));
+    const kept = (current?.pins || []).filter((pin) => !hand.has(normalizeMapName(pin.name)));
+    const pinned = new Set(kept.map((pin) => normalizeMapName(pin.name)));
     const added = (extra.pins || []).filter((pin) => !pinned.has(normalizeMapName(pin.name)) && indexes.has(pin.floor));
-    const pins = [...(current?.pins || []), ...added].sort((a, b) => a.floor - b.floor || a.name.localeCompare(b.name));
+    const pins = [...kept, ...added].sort((a, b) => a.floor - b.floor || a.name.localeCompare(b.name));
     byId.set(extra.instanceId, { instanceId: extra.instanceId, floors, pins });
   }
   const instances = [...byId.values()].sort((a, b) => a.instanceId - b.instanceId);

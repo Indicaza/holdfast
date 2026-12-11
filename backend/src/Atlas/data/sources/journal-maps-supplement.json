@@ -10,6 +10,34 @@
    "instanceId": 33,
    "pins": [
     {
+     "name": "Rethilgore",
+     "floor": 1,
+     "x": 0.6614,
+     "y": 0.7115,
+     "source": "spawn"
+    },
+    {
+     "name": "Razorclaw the Butcher",
+     "floor": 2,
+     "x": 0.4801,
+     "y": 0.2895,
+     "source": "spawn"
+    },
+    {
+     "name": "Fenrus the Devourer",
+     "floor": 3,
+     "x": 0.574,
+     "y": 0.433,
+     "source": "spawn"
+    },
+    {
+     "name": "Wolf Master Nandos",
+     "floor": 3,
+     "x": 0.618,
+     "y": 0.2864,
+     "source": "spawn"
+    },
+    {
      "name": "Archmage Arugal",
      "floor": 6,
      "x": 0.639,
@@ -165,6 +193,70 @@
    ]
   },
   {
+   "instanceId": 229,
+   "floorChanges": [
+    {
+     "index": 1,
+     "wing": "Lower Spire"
+    },
+    {
+     "index": 2,
+     "wing": "Lower Spire"
+    },
+    {
+     "index": 3,
+     "wing": "Lower Spire"
+    },
+    {
+     "index": 4,
+     "wing": "Lower Spire"
+    },
+    {
+     "index": 5,
+     "wing": "Lower Spire"
+    },
+    {
+     "index": 6,
+     "wing": "Lower Spire"
+    },
+    {
+     "index": 7,
+     "name": "Upper Blackrock Spire",
+     "wing": "Upper Spire"
+    }
+   ],
+   "pins": [
+    {
+     "name": "General Drakkisath",
+     "floor": 7,
+     "x": 0.35,
+     "y": 0.489,
+     "source": "map"
+    },
+    {
+     "name": "Pyroguard Emberseer",
+     "floor": 7,
+     "x": 0.3033,
+     "y": 0.2664,
+     "source": "map"
+    },
+    {
+     "name": "The Beast",
+     "floor": 7,
+     "x": 0.643,
+     "y": 0.421,
+     "source": "map"
+    },
+    {
+     "name": "Warchief Rend Blackhand",
+     "floor": 7,
+     "x": 0.484,
+     "y": 0.25,
+     "source": "map"
+    }
+   ]
+  },
+  {
    "instanceId": 230,
    "pins": [
     {
@@ -190,6 +282,16 @@
   },
   {
    "instanceId": 329,
+   "floorChanges": [
+    {
+     "index": 1,
+     "wing": "Live (Main Gate)"
+    },
+    {
+     "index": 2,
+     "wing": "Undead (Service Entrance)"
+    }
+   ],
    "pins": [
     {
      "name": "Archivist Galford",
@@ -262,7 +364,50 @@
    ]
   },
   {
+   "instanceId": 429,
+   "floorChanges": [
+    {
+     "index": 1,
+     "wing": "North"
+    },
+    {
+     "index": 2,
+     "wing": "West"
+    },
+    {
+     "index": 3,
+     "wing": "West"
+    },
+    {
+     "index": 4,
+     "wing": "West"
+    },
+    {
+     "index": 5,
+     "wing": "East"
+    },
+    {
+     "index": 6,
+     "wing": "East"
+    }
+   ],
+   "order": [
+    5,
+    6,
+    2,
+    3,
+    4,
+    1
+   ],
+   "pins": []
+  },
+  {
    "instanceId": 531,
+   "order": [
+    2,
+    1,
+    3
+   ],
    "pins": [
     {
      "name": "Twin Emperors",
@@ -512,7 +657,7 @@
      "index": 1,
      "floorId": "journal-2959-1",
      "name": "Surface",
-     "wing": null,
+     "wing": "Streets: any order, Citadel last",
      "tiles": [],
      "image": "City of Dalaran/City-of-Dalaran-Floor-01-Surface.png",
      "credit": "Map illustrated for Holdfast"
@@ -521,13 +666,53 @@
      "index": 2,
      "floorId": "journal-2959-2",
      "name": "The Underbelly",
-     "wing": null,
+     "wing": "Start: the sewers",
      "tiles": [],
      "image": "City of Dalaran/City-of-Dalaran-Floor-02-The-Underbelly.png",
      "credit": "Map illustrated for Holdfast"
     }
    ],
-   "pins": []
+   "order": [
+    2,
+    1
+   ],
+   "pins": [
+    {
+     "name": "Fel Ancient",
+     "floor": 1,
+     "x": 0.53,
+     "y": 0.53,
+     "source": "map"
+    },
+    {
+     "name": "Mana Devourer",
+     "floor": 1,
+     "x": 0.34,
+     "y": 0.79,
+     "source": "map"
+    },
+    {
+     "name": "Shade of the Archmage",
+     "floor": 1,
+     "x": 0.5,
+     "y": 0.2,
+     "source": "map"
+    },
+    {
+     "name": "Unstable Sentinel",
+     "floor": 1,
+     "x": 0.62,
+     "y": 0.42,
+     "source": "map"
+    },
+    {
+     "name": "Atrexis the Grave Knight",
+     "floor": 2,
+     "x": 0.6,
+     "y": 0.57,
+     "source": "map"
+    }
+   ]
   },
   {
    "instanceId": 2970,
@@ -560,7 +745,7 @@
      "index": 1,
      "floorId": "journal-2974-1",
      "name": "Blackmaw Grove",
-     "wing": null,
+     "wing": "Outdoors: any order",
      "tiles": [],
      "image": "Blackmaw Hold/Blackmaw-Hold-Floor-01-Blackmaw-Grove.png",
      "credit": "Map illustrated for Holdfast"
@@ -569,7 +754,7 @@
      "index": 2,
      "floorId": "journal-2974-2",
      "name": "Festering Grotto",
-     "wing": null,
+     "wing": "Outdoors: any order",
      "tiles": [],
      "image": "Blackmaw Hold/Blackmaw-Hold-Floor-02-Festering-Grotto.png",
      "credit": "Map illustrated for Holdfast"
@@ -578,7 +763,7 @@
      "index": 3,
      "floorId": "journal-2974-3",
      "name": "Depths of the Fallen Grove",
-     "wing": null,
+     "wing": "The Hold",
      "tiles": [],
      "image": "Blackmaw Hold/Blackmaw-Hold-Floor-03-Depths-of-the-Fallen-Grove.png",
      "credit": "Map illustrated for Holdfast"
@@ -587,7 +772,7 @@
      "index": 4,
      "floorId": "journal-2974-4",
      "name": "Depths of the Burrow",
-     "wing": null,
+     "wing": "The Hold",
      "tiles": [],
      "image": "Blackmaw Hold/Blackmaw-Hold-Floor-04-Depths-of-the-Burrow.png",
      "credit": "Map illustrated for Holdfast"
@@ -596,7 +781,7 @@
      "index": 5,
      "floorId": "journal-2974-5",
      "name": "Depths of the Elders",
-     "wing": null,
+     "wing": "The Hold",
      "tiles": [],
      "image": "Blackmaw Hold/Blackmaw-Hold-Floor-05-Depths-of-the-Elders.png",
      "credit": "Map illustrated for Holdfast"
@@ -605,13 +790,56 @@
      "index": 6,
      "floorId": "journal-2974-6",
      "name": "Depths of Forbidden Magic",
-     "wing": null,
+     "wing": "The Hold",
      "tiles": [],
      "image": "Blackmaw Hold/Blackmaw-Hold-Floor-06-Depths-of-Forbidden-Magic.png",
      "credit": "Map illustrated for Holdfast"
     }
    ],
-   "pins": []
+   "pins": [
+    {
+     "name": "Bonesnout the Unbroken",
+     "floor": 1,
+     "x": 0.77,
+     "y": 0.51,
+     "source": "map"
+    },
+    {
+     "name": "Withermaw",
+     "floor": 2,
+     "x": 0.58,
+     "y": 0.43,
+     "source": "map"
+    },
+    {
+     "name": "Unbound Spirit",
+     "floor": 3,
+     "x": 0.56,
+     "y": 0.29,
+     "source": "map"
+    },
+    {
+     "name": "Blackmaw Behemoth",
+     "floor": 4,
+     "x": 0.56,
+     "y": 0.38,
+     "source": "map"
+    },
+    {
+     "name": "Elder Shaman Bloodmane",
+     "floor": 5,
+     "x": 0.46,
+     "y": 0.72,
+     "source": "map"
+    },
+    {
+     "name": "Varrox Bleakhoof",
+     "floor": 6,
+     "x": 0.6,
+     "y": 0.59,
+     "source": "map"
+    }
+   ]
   },
   {
    "instanceId": 2994,
@@ -650,7 +878,36 @@
      "credit": "Map illustrated for Holdfast"
     }
    ],
-   "pins": []
+   "pins": [
+    {
+     "name": "Highland Horror",
+     "floor": 1,
+     "x": 0.1,
+     "y": 0.32,
+     "source": "map"
+    },
+    {
+     "name": "Relic Guardian",
+     "floor": 1,
+     "x": 0.35,
+     "y": 0.65,
+     "source": "map"
+    },
+    {
+     "name": "Saltspine",
+     "floor": 1,
+     "x": 0.57,
+     "y": 0.4,
+     "source": "map"
+    },
+    {
+     "name": "Shadetooth",
+     "floor": 1,
+     "x": 0.32,
+     "y": 0.4,
+     "source": "map"
+    }
+   ]
   },
   {
    "instanceId": 2999,
@@ -665,7 +922,15 @@
      "credit": "Map illustrated for Holdfast"
     }
    ],
-   "pins": []
+   "pins": [
+    {
+     "name": "Rath'mael",
+     "floor": 1,
+     "x": 0.4,
+     "y": 0.8,
+     "source": "map"
+    }
+   ]
   },
   {
    "instanceId": 3001,
@@ -680,7 +945,22 @@
      "credit": "Map illustrated for Holdfast"
     }
    ],
-   "pins": []
+   "pins": [
+    {
+     "name": "Nanaya",
+     "floor": 1,
+     "x": 0.73,
+     "y": 0.58,
+     "source": "map"
+    },
+    {
+     "name": "Venomridge",
+     "floor": 1,
+     "x": 0.49,
+     "y": 0.43,
+     "source": "map"
+    }
+   ]
   },
   {
    "instanceId": 3039,
@@ -710,7 +990,29 @@
      "credit": "Map illustrated for Holdfast"
     }
    ],
-   "pins": []
+   "pins": [
+    {
+     "name": "Durgen Dirgehammer",
+     "floor": 1,
+     "x": 0.5,
+     "y": 0.15,
+     "source": "map"
+    },
+    {
+     "name": "Faldrim Anvilmar",
+     "floor": 1,
+     "x": 0.5,
+     "y": 0.64,
+     "source": "map"
+    },
+    {
+     "name": "Infurnus",
+     "floor": 1,
+     "x": 0.7,
+     "y": 0.43,
+     "source": "map"
+    }
+   ]
   }
  ]
 }

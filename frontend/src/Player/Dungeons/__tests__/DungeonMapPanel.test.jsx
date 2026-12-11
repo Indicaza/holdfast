@@ -66,6 +66,23 @@ describe('the dungeon map', () => {
   })
 })
 
+describe('a dungeon of several wings', () => {
+  const floor = (n, wing) => ({ floorId: `f${n}`, name: `Floor ${n}`, wing, imageUrl: `/${n}.png`, width: 1002, height: 668 })
+  test('buttons sit under their wing', () => {
+    render(<DungeonMapPanel floors={[floor(1, 'Live'), floor(2, 'Undead')]} floorId="f1" />)
+    expect(screen.getByText('Live')).toBeTruthy()
+    expect(screen.getByText('Undead')).toBeTruthy()
+  })
+  test('the floor list groups by wing', () => {
+    const { container } = render(<DungeonMapPanel floors={[floor(1, 'East'), floor(2, 'East'), floor(3, 'West'), floor(4, 'North')]} floorId="f3" />)
+    expect([...container.querySelectorAll('optgroup')].map((group) => [group.label, group.children.length])).toEqual([['East', 2], ['West', 1], ['North', 1]])
+  })
+  test('one wing shows no headings', () => {
+    const { container } = render(<DungeonMapPanel floors={[floor(1, 'Upper'), floor(2, 'Upper')]} floorId="f1" />)
+    expect(container.querySelector('.gw-dmap__wing')).toBeNull()
+  })
+})
+
 describe('the Journal\'s links', () => {
   test('old sections land on what they now are', () => {
     expect(['overview', 'bosses', 'loot', 'nonsense'].map(atlasSection)).toEqual(['journal', 'journal', 'journal', 'journal'])

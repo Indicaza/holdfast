@@ -60,12 +60,47 @@ const MEMBERS = {
 // listed stays without a pin rather than guess.
 const WING = { construct: 1, arachnid: 2, military: 3, plague: 4 };
 const FLOOR_OF_BOSS = {
+  // Shadowfang Keep: the cells by the entrance, the kitchen off the dining
+  // hall and the wolves' den.
+  33: { rethilgore: 1, razorclawthebutcher: 2, fenrusthedevourer: 3, wolfmasternandos: 3 },
   533: {
     patchwerk: WING.construct, grobbulus: WING.construct, gluth: WING.construct, thaddius: WING.construct,
     anubrekhan: WING.arachnid, grandwidowfaerlina: WING.arachnid, maexxna: WING.arachnid,
     instructorrazuvious: WING.military, gothiktheharvester: WING.military, thefourhorsemen: WING.military,
     noththeplaguebringer: WING.plague, heiganttheunclean: WING.plague, heigantheunclean: WING.plague, loatheb: WING.plague,
   },
+};
+
+// How a dungeon's floors read on the website (docs/dungeon-maps-plan.md,
+// "Layout"): a better floor name, the wing or part of the run a floor belongs
+// to when the dungeon is not one straight line, and the order to show them in
+// (the order a group meets them). Indexes stay the client's.
+const LAYOUT = {
+  229: {
+    floors: { 1: { wing: "Lower Spire" }, 2: { wing: "Lower Spire" }, 3: { wing: "Lower Spire" }, 4: { wing: "Lower Spire" }, 5: { wing: "Lower Spire" }, 6: { wing: "Lower Spire" },
+      7: { name: "Upper Blackrock Spire", wing: "Upper Spire" } },
+  },
+  329: { floors: { 1: { wing: "Live (Main Gate)" }, 2: { wing: "Undead (Service Entrance)" } } },
+  429: { floors: { 1: { wing: "North" }, 2: { wing: "West" }, 3: { wing: "West" }, 4: { wing: "West" }, 5: { wing: "East" }, 6: { wing: "East" } }, order: [5, 6, 2, 3, 4, 1] },
+  531: { order: [2, 1, 3] },
+  2959: { floors: { 1: { wing: "Streets: any order, Citadel last" }, 2: { wing: "Start: the sewers" } }, order: [2, 1] },
+  2974: {
+    floors: { 1: { wing: "Outdoors: any order" }, 2: { wing: "Outdoors: any order" }, 3: { wing: "The Hold" }, 4: { wing: "The Hold" }, 5: { wing: "The Hold" }, 6: { wing: "The Hold" } },
+  },
+};
+// Pins placed by hand on a floor's picture: [boss, floor, x, y]. Where the
+// client has no region for a floor (Upper Blackrock Spire), or the picture is
+// Holdfast's own and the guides name the area a boss is fought in. A hand pin
+// takes the place of any other pin of that boss.
+const HAND_PINS = {
+  229: [["Pyroguard Emberseer", 7, 0.3033, 0.2664], ["Warchief Rend Blackhand", 7, 0.484, 0.25], ["The Beast", 7, 0.643, 0.421], ["General Drakkisath", 7, 0.35, 0.489]],
+  2959: [["Atrexis the Grave Knight", 2, 0.6, 0.57], ["Mana Devourer", 1, 0.34, 0.79], ["Fel Ancient", 1, 0.53, 0.53], ["Unstable Sentinel", 1, 0.62, 0.42], ["Shade of the Archmage", 1, 0.5, 0.2]],
+  2974: [["Bonesnout the Unbroken", 1, 0.77, 0.51], ["Withermaw", 2, 0.58, 0.43], ["Unbound Spirit", 3, 0.56, 0.29], ["Blackmaw Behemoth", 4, 0.56, 0.38],
+    ["Elder Shaman Bloodmane", 5, 0.46, 0.72], ["Varrox Bleakhoof", 6, 0.6, 0.59]],
+  2998: [["Saltspine", 1, 0.57, 0.4], ["Shadetooth", 1, 0.32, 0.4], ["Highland Horror", 1, 0.1, 0.32], ["Relic Guardian", 1, 0.35, 0.65]],
+  2999: [["Rath'mael", 1, 0.4, 0.8]],
+  3001: [["Venomridge", 1, 0.49, 0.43], ["Nanaya", 1, 0.73, 0.58]],
+  3065: [["Faldrim Anvilmar", 1, 0.5, 0.64], ["Infurnus", 1, 0.7, 0.43], ["Durgen Dirgehammer", 1, 0.5, 0.15]],
 };
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -151,8 +186,9 @@ async function main() {
   for (const instance of instances) {
     const dungeon = dungeons.find((entry) => entry.instanceId === instance.instanceId);
     if (!dungeon) continue;
-    const pinned = new Set(instance.pins.map((pin) => normalizeMapName(pin.name)));
-    const pins = [];
+    const hand = (HAND_PINS[instance.instanceId] || []).map(([name, floor, x, y]) => ({ name, floor, x, y, source: "map" }));
+    const pinned = new Set([...instance.pins, ...hand].map((pin) => normalizeMapName(pin.name)));
+    const pins = [...hand];
     for (const boss of dungeon.bosses || []) {
       if (pinned.has(normalizeMapName(boss.name))) continue;
       const npcs = MEMBERS[`${instance.instanceId}:${normalizeMapName(boss.name)}`] || [boss.npcId];
@@ -173,7 +209,13 @@ async function main() {
       pins.push({ name: boss.name, floor: floor.index, x: Number(at.x.toFixed(4)), y: Number(at.y.toFixed(4)), source: "spawn" });
     }
     const extra = supplementFloors.find((entry) => entry.instanceId === instance.instanceId);
-    if (pins.length || extra) out.push({ instanceId: instance.instanceId, ...(extra ? { floors: extra.floors } : {}), pins: pins.sort((a, b) => a.floor - b.floor || a.name.localeCompare(b.name)) });
+    const layout = LAYOUT[instance.instanceId];
+    const floors = extra?.floors.map((floor) => ({ ...floor, ...(layout?.floors?.[floor.index] || {}) }));
+    const overrides = !extra && layout?.floors ? Object.entries(layout.floors).map(([index, change]) => ({ index: Number(index), ...change })) : null;
+    if (pins.length || extra || layout) {
+      out.push({ instanceId: instance.instanceId, ...(floors ? { floors } : {}), ...(overrides ? { floorChanges: overrides } : {}), ...(layout?.order ? { order: layout.order } : {}),
+        pins: pins.sort((a, b) => a.floor - b.floor || a.name.localeCompare(b.name)) });
+    }
   }
   const supplement = {
     schemaVersion: 1,
@@ -181,6 +223,10 @@ async function main() {
     instances: out,
   };
   writeFileSync(OUT, `${JSON.stringify(supplement, null, 1)}\n`);
+  for (const [id, hand] of Object.entries(HAND_PINS)) {
+    const dungeon = dungeons.find((entry) => entry.instanceId === Number(id));
+    for (const [name] of hand) if (!dungeon?.bosses.some((boss) => normalizeMapName(boss.name) === normalizeMapName(name))) throw new Error(`Hand pin ${name} is not a boss of ${id}.`);
+  }
   console.log(`${out.reduce((n, i) => n + i.pins.length, 0)} pins, ${supplementFloors.reduce((n, i) => n + i.floors.length, 0)} extra floors; ${report.length} bosses left without a pin.`);
   if (args.report) for (const line of report) console.log(line.join(" | "));
 }

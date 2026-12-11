@@ -165,3 +165,23 @@ test("the supplement adds floors and pins without overriding the add-on's", () =
   assert.equal(merged.instances[2].floors[0].floorId, "journal-533-1");
   assert.equal(mergeJournalMaps(base, null), base);
 });
+
+test("the supplement's layout renames, labels wings, orders floors and moves a pin by hand", () => {
+  const base = parseAddonMaps(LUA);
+  const merged = mergeJournalMaps(base, {
+    instances: [{ instanceId: 36, floorChanges: [{ index: 2, name: "The Cove", wing: "Ship" }], order: [2, 1],
+      pins: [{ name: "Rhahk'Zor", floor: 2, x: 0.2, y: 0.3, source: "map" }, { name: "Edwin VanCleef", floor: 1, x: 0.1, y: 0.1, source: "spawn" }] }],
+  });
+  const deadmines = merged.instances.find((instance) => instance.instanceId === 36);
+  assert.deepEqual(deadmines.floors.map((floor) => [floor.index, floor.name, floor.wing]), [[2, "The Cove", "Ship"], [1, "The Deadmines", null]]);
+  assert.deepEqual(deadmines.pins.find((pin) => pin.name === "Rhahk'Zor"), { name: "Rhahk'Zor", floor: 2, x: 0.2, y: 0.3, source: "map" });
+  assert.equal(deadmines.pins.find((pin) => pin.name === "Edwin VanCleef").floor, 2);
+});
+
+test("the checked-in layout: Upper Blackrock Spire is its own floor with its bosses", () => {
+  const spire = loadJournalMaps().instances.find((instance) => instance.instanceId === 229);
+  assert.equal(spire.floors.find((floor) => floor.index === 7).name, "Upper Blackrock Spire");
+  assert.deepEqual(spire.pins.filter((pin) => pin.floor === 7).map((pin) => pin.name).sort(), ["General Drakkisath", "Pyroguard Emberseer", "The Beast", "Warchief Rend Blackhand"]);
+  const temple = loadJournalMaps().instances.find((instance) => instance.instanceId === 531);
+  assert.equal(temple.floors[0].name, "The Temple Gates");
+});
