@@ -53,7 +53,7 @@ test('a new player follows the first-run checklist to their first sync, then see
   await page.goto('/dashboard')
   await expect(account(page)).toBeVisible()
   await expect(heading(page)).toHaveText('Dungeon Journal')
-  await expect(rail(page).getByRole('link')).toHaveText(['Dungeon Journal', 'World Atlas', 'Item Catalog', 'Auction House', 'Characters', 'Settings & Sync', 'About Guildweaver'])
+  await expect(rail(page).getByRole('link')).toHaveText(['Dungeon Journal', 'World Atlas', 'Item Catalog', 'Auction House', 'Characters', 'Combat Lab', 'Settings & Sync', 'About Guildweaver'])
   await expect(page.locator('.navbar')).toHaveCount(0)
   await rail(page).getByRole('link', { name: 'Settings & Sync' }).click()
   await expect(page.getByRole('heading', { name: 'Three steps to your first sync.' })).toBeVisible()
