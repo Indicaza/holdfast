@@ -8,7 +8,7 @@ import { decodeBlp } from "../src/Atlas/blpCodec.js";
 import { createMediaInDatabase } from "../src/Atlas/Editorial/atlasMedia.js";
 import { decodePng, encodePng } from "../src/Atlas/Editorial/imageCodec.js";
 import { assembleFloor, buildManifest, MAP_HEIGHT, MAP_WIDTH, mapCoverage, mediaNameOf, mergeJournalMaps, parseAddonMaps, parseLuaTable } from "../src/Atlas/journalMapPipeline.js";
-import { importJournalMapsInDatabase, journalMapView, loadJournalMaps, withJournalMap } from "../src/Atlas/journalMaps.js";
+import { importJournalMapsInDatabase, journalMapView, loadJournalMaps, placeMapPinInDatabase, withJournalMap } from "../src/Atlas/journalMaps.js";
 import { withGuildTransaction } from "../src/Data/database.js";
 import { withHttpApp } from "../testSupport/httpHarness.js";
 
@@ -121,6 +121,25 @@ test("a wing shows only its floors and pins; a floor without a picture is not sh
   assert.deepEqual(partial.pins.map((pin) => pin.name), ["B"]);
   assert.equal(journalMapView(instances[0], { bosses }, bosses, new Map()), null);
 });
+
+test("an admin's dragged pin replaces the shipped one, and reset brings it back", () => withHttpApp(async () => {
+  const directory = mkdtempSync(path.join(tmpdir(), "journal-pins-"));
+  writeFileSync(path.join(directory, "a.png"), encodePng({ width: 64, height: 64, pixels: Buffer.alloc(64 * 64 * 4, 9) }));
+  const manifest = { mapVersion: "v1", assetSource: "fixture", floors: [{ instanceId: 36, floor: 1, floorId: "journal-36-1", sourceTiles: tiles(1), filename: "a.png", sha256: "f" }] };
+  const atlas = { bosses: [{ encounterId: 2741, npcId: 644, name: "Rhahk'Zor" }], maps: [] };
+  const actor = { id: "1", name: "editor" };
+  withGuildTransaction((db) => {
+    importJournalMapsInDatabase(db, manifest, directory, { attribution: "Test", license: "fixture" });
+    assert.equal(placeMapPinInDatabase(db, 36, "2741", { floorId: "journal-36-1", x: 0.51234, y: 0.25 }, actor).status, "ok");
+    assert.deepEqual(withJournalMap(db, { atlas }, 36).atlas.journalMap.pins.map((pin) => [pin.bossKey, pin.x, pin.y]), [["2741", 0.5123, 0.25]]);
+    assert.equal(placeMapPinInDatabase(db, 36, "2741", { floorId: "journal-36-1", x: 1.5, y: 0.25 }, actor).status, "invalid");
+    assert.equal(placeMapPinInDatabase(db, 36, "2741", { floorId: "journal-36-99", x: 0.5, y: 0.5 }, actor).status, "invalid");
+    assert.equal(placeMapPinInDatabase(db, 36, "nobody", { floorId: "journal-36-1", x: 0.5, y: 0.5 }, actor).status, "not-found");
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM atlas_editorial_audit WHERE action = 'map-pin'").get().n, 1);
+    assert.equal(placeMapPinInDatabase(db, 36, "2741", null, actor).status, "ok");
+    assert.equal(withJournalMap(db, { atlas }, 36).atlas.journalMap.pins[0].x, 0.3653);
+  });
+}));
 
 const png = (shade) => encodePng({ width: 64, height: 64, pixels: Buffer.alloc(64 * 64 * 4, shade) });
 

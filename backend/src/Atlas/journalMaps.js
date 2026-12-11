@@ -14,6 +14,7 @@ import { fileURLToPath } from "node:url";
 
 import { loadAtlas } from "./atlasData.js";
 import { createMediaInDatabase, readMediaInDatabase } from "./Editorial/atlasMedia.js";
+import { recordEditorialAudit } from "./Editorial/editorialRepository.js";
 import { mediaNameOf, mergeJournalMaps, normalizeMapName } from "./journalMapPipeline.js";
 
 const SOURCES = path.join(path.dirname(fileURLToPath(import.meta.url)), "data", "sources");
@@ -41,10 +42,16 @@ function floorMediaInDatabase(db, instanceId) {
   return byFloor;
 }
 
+// Pins an editor placed by hand, by boss key: { floor, x, y }.
+function placedPinsInDatabase(db, instanceId) {
+  return new Map(db.prepare("SELECT boss_key, floor, x, y FROM atlas_editorial_map_pins WHERE instance_id = ?").all(instanceId)
+    .map((row) => [row.boss_key, { floor: row.floor, x: row.x, y: row.y }]));
+}
+
 // { floors, pins } for what is served. Pins are matched by name to the
 // imported atlas's bosses (an editor's rename keeps its pin), then to the
 // bosses this view shows. Pure.
-export function journalMapView(instance, servedAtlas, importedBosses, mediaByFloor) {
+export function journalMapView(instance, servedAtlas, importedBosses, mediaByFloor, placed = new Map()) {
   if (!instance) return null;
   const wingFloors = servedAtlas.wing ? new Set((servedAtlas.floors || []).map((floor) => normalizeMapName(floor.name))) : null;
   const served = new Map((servedAtlas.bosses || []).map((boss) => [bossKeyOf(boss), boss]));
@@ -59,7 +66,12 @@ export function journalMapView(instance, servedAtlas, importedBosses, mediaByFlo
   });
   if (!floors.length) return null;
   const shown = new Map(floors.map((floor) => [floor.index, floor.floorId]));
-  const pins = matched.filter(({ pin }) => shown.has(pin.floor)).map(({ pin, bossKey }) => ({ bossKey, name: served.get(bossKey).name, floorId: shown.get(pin.floor), x: pin.x, y: pin.y }));
+  // An editor's placement wins over the shipped pin, and can place a boss
+  // the data had no pin for.
+  const positions = new Map(matched.map(({ pin, bossKey }) => [bossKey, pin]));
+  for (const [bossKey, pin] of placed) if (served.has(bossKey)) positions.set(bossKey, pin);
+  const pins = [...positions].filter(([, pin]) => shown.has(pin.floor))
+    .map(([bossKey, pin]) => ({ bossKey, name: served.get(bossKey).name, floorId: shown.get(pin.floor), x: pin.x, y: pin.y }));
   return { floors, pins };
 }
 
@@ -69,8 +81,30 @@ export function withJournalMap(db, detail, instanceId) {
   const instance = loadJournalMaps().instances.find((entry) => entry.instanceId === Number(instanceId));
   if (!instance) return detail;
   const imported = loadAtlas().byId.get(Number(instanceId))?.bosses || [];
-  const journalMap = journalMapView(instance, detail.atlas, imported, floorMediaInDatabase(db, instance.instanceId));
+  const journalMap = journalMapView(instance, detail.atlas, imported, floorMediaInDatabase(db, instance.instanceId), placedPinsInDatabase(db, instance.instanceId));
   return journalMap ? { ...detail, atlas: { ...detail.atlas, journalMap } } : detail;
+}
+
+// An editor's placement of one boss on a journal floor; null position
+// removes it (the shipped pin, if any, shows again). Returns { status }.
+export function placeMapPinInDatabase(db, instanceId, bossKey, position, actor) {
+  const instance = loadJournalMaps().instances.find((entry) => entry.instanceId === instanceId);
+  const bosses = loadAtlas().byId.get(instanceId)?.bosses || [];
+  if (!instance || !bosses.some((boss) => bossKeyOf(boss) === bossKey)) return { status: "not-found" };
+  if (position === null) {
+    db.prepare("DELETE FROM atlas_editorial_map_pins WHERE instance_id = ? AND boss_key = ?").run(instanceId, bossKey);
+    recordEditorialAudit(db, { instanceId, action: "map-pin-reset", actor, detail: { bossKey } });
+    return { status: "ok" };
+  }
+  const floor = instance.floors.find((entry) => entry.floorId === position.floorId);
+  const inside = (value) => typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1;
+  if (!floor || !inside(position.x) || !inside(position.y)) return { status: "invalid" };
+  const [x, y] = [position.x, position.y].map((value) => Math.round(value * 10000) / 10000);
+  db.prepare(`INSERT INTO atlas_editorial_map_pins (instance_id, boss_key, floor, x, y, updated_at) VALUES (?, ?, ?, ?, ?, ?)
+    ON CONFLICT (instance_id, boss_key) DO UPDATE SET floor = excluded.floor, x = excluded.x, y = excluded.y, updated_at = excluded.updated_at`)
+    .run(instanceId, bossKey, floor.index, x, y, new Date().toISOString());
+  recordEditorialAudit(db, { instanceId, action: "map-pin", actor, detail: { bossKey, floor: floor.index, x, y } });
+  return { status: "ok", pin: { bossKey, floorId: floor.floorId, x, y } };
 }
 
 // Adds the manifest's floors to the Content Studio's media. A floor that

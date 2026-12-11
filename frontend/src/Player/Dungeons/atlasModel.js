@@ -494,7 +494,7 @@ export function journalMapProps(atlas) {
   if (map?.floors?.length) {
     const pins = (map.pins || []).flatMap((pin) => {
       const entry = order.get(pin.bossKey)
-      return entry ? [{ ...pin, name: entry.boss.name, number: entry.number }] : []
+      return entry ? [{ ...pin, name: entry.boss.name, number: entry.number, portraitUrl: entry.boss.portraitUrl || null }] : []
     })
     return { floors: map.floors, pins }
   }

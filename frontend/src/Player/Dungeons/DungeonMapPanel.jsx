@@ -1,4 +1,5 @@
 import { bossKey, journalMapProps } from './atlasModel.js'
+import BossPortrait from './BossPortrait.jsx'
 import { useJournalFloor } from './useJournalFloor.js'
 
 // One dungeon's real map: its floors, boss pins and the selected encounter.
@@ -7,7 +8,9 @@ import { useJournalFloor } from './useJournalFloor.js'
 // A floor's `wing` (a dungeon that is not one straight line) heads its group
 // of floors in the picker when the shown floors span more than one.
 //   pins:   [{ bossKey, name, number, floorId, x, y }] (x, y: 0–1 of the picture)
-export function DungeonMapPanel({ dungeonName = '', floors = [], pins = [], floorId, onFloorChange, selectedKey = '', onSelectPin, empty = null }) {
+//   editing: pins can be dragged (onPinPointerDown); draggingKey is the one in
+//   hand, shown faint where it was.
+export function DungeonMapPanel({ dungeonName = '', floors = [], pins = [], floorId, onFloorChange, selectedKey = '', onSelectPin, empty = null, editing = false, onPinPointerDown, draggingKey = '' }) {
   const floor = floors.find((entry) => entry.floorId === floorId) || floors[0]
   if (!floor) return empty
   const floorName = (entry, index) => entry.name || `Floor ${index + 1}`
@@ -22,7 +25,7 @@ export function DungeonMapPanel({ dungeonName = '', floors = [], pins = [], floo
   }, [])
   const option = ([entry, index]) => <option key={entry.floorId} value={entry.floorId}>{index + 1}. {floorName(entry, index)}</option>
   return (
-    <figure className="gw-dmap" data-floor={floor.floorId}>
+    <figure className={`gw-dmap${editing ? ' is-editing' : ''}`} data-floor={floor.floorId}>
       <div className="gw-dmap__stage">
       <div className="gw-dmap__frame" style={{ '--map-ratio': (floor.width || 1002) / (floor.height || 668), aspectRatio: `${floor.width || 1002} / ${floor.height || 668}` }}>
         <img src={floor.imageUrl} alt={`Map of ${floorName(floor, floors.indexOf(floor))}`} draggable="false" />
@@ -46,10 +49,12 @@ export function DungeonMapPanel({ dungeonName = '', floors = [], pins = [], floo
           </div>
         ) : null}
         {placed.map((pin) => (
-          <button key={pin.bossKey} type="button" className={`gw-atlas-floor__marker gw-dmap__pin${pin.bossKey === selectedKey ? ' is-active' : ''}`}
+          <button key={pin.bossKey} type="button" className={`gw-atlas-floor__marker gw-dmap__pin${pin.bossKey === selectedKey ? ' is-active' : ''}${pin.bossKey === draggingKey ? ' is-lifted' : ''}`}
             style={{ left: `${(pin.x * 100).toFixed(2)}%`, top: `${(pin.y * 100).toFixed(2)}%` }} aria-label={`${pin.name}, boss ${pin.number}, on the map`}
-            aria-current={pin.bossKey === selectedKey ? 'true' : undefined} title={pin.name} onClick={() => onSelectPin?.(pin.bossKey)}>
-            {pin.number}
+            aria-current={pin.bossKey === selectedKey ? 'true' : undefined} title={pin.name} onClick={() => onSelectPin?.(pin.bossKey)}
+            onPointerDown={editing ? (event) => onPinPointerDown?.(event, pin) : undefined}>
+            <BossPortrait boss={{ name: pin.name, portraitUrl: pin.portraitUrl }} size={30} />
+            <span className="gw-dmap__pin-num" aria-hidden="true">{pin.number}</span>
           </button>
         ))}
         <figcaption className="gw-dmap__credit">

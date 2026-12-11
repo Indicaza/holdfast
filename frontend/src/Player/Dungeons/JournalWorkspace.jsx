@@ -5,6 +5,7 @@ import { bossKey, journalMapProps } from './atlasModel.js'
 import { DungeonMapPanel } from './DungeonMapPanel.jsx'
 import { BossDetail, BossRail } from './JournalContent.jsx'
 import { useJournalFloor } from './useJournalFloor.js'
+import { useMapPinEditor, withPlacedPins } from './useMapPinEditor.jsx'
 
 const PANES = {
   journal: [['map', 'Map'], ['encounters', 'Encounters'], ['details', 'Details']],
@@ -12,10 +13,11 @@ const PANES = {
 }
 
 // A dungeon's interior map, or one quiet line where it has none.
-function MapPanel({ name, map, floorId, onFloor, selectedKey, onPin, inactive = false }) {
+function MapPanel({ name, map, floorId, onFloor, selectedKey, onPin, inactive = false, editor = null }) {
   return (
-    <section className={`gw-jw-map${map ? '' : ' gw-jw-map--none'}`} aria-label="Map" aria-hidden={inactive || undefined} inert={inactive || undefined}>
+    <section ref={editor?.mapRef} className={`gw-jw-map${map ? '' : ' gw-jw-map--none'}`} aria-label="Map" aria-hidden={inactive || undefined} inert={inactive || undefined}>
       <DungeonMapPanel dungeonName={name} floors={map?.floors} pins={map?.pins} floorId={floorId} onFloorChange={onFloor} selectedKey={selectedKey} onSelectPin={onPin}
+        editing={Boolean(editor?.editing)} draggingKey={editor?.draggingKey} onPinPointerDown={(event, pin) => editor?.startDrag(event, { key: pin.bossKey, name: pin.name, portraitUrl: pin.portraitUrl })}
         empty={<p className="gw-jw-nomap"><Icon name="map" size={16} /><span><strong>No map of {name} yet.</strong></span></p>} />
     </section>
   )
@@ -25,17 +27,20 @@ function MapPanel({ name, map, floorId, onFloor, selectedKey, onPin, inactive = 
 // world map and the Studio's preview: encounters, the map and the chosen
 // encounter; the map and the quest checklist; or the run history. On a narrow
 // screen one panel shows at a time.
-export default function JournalWorkspace({ name, section, atlas, boss, allLoot, onBoss, onOverview, onAllLoot, sourceRows, overview, loot, quests, runs, role, onRole, character, lootProps, startOnFirstBoss = true }) {
+export default function JournalWorkspace({ editInstanceId = null, name, section, atlas: servedAtlas, boss, allLoot, onBoss, onOverview, onAllLoot, sourceRows, overview, loot, quests, runs, role, onRole, character, lootProps, startOnFirstBoss = true }) {
   // The dock always has a boss's loot to show, until the player asks for the
   // dungeon's overview. The Studio's preview starts on the overview.
   const [overviewChosen, setOverviewChosen] = useState(!startOnFirstBoss)
   const [mechanicsOpen, setMechanicsOpen] = useState(false)
   // A dungeon played as wings opens on its overview, where the wings are.
-  const startsOnOverview = overviewChosen || (atlas.wingEntries?.length > 0 && !atlas.wing)
-  const selected = atlas.bosses.find((entry) => bossKey(entry) === boss) || (startsOnOverview ? null : atlas.bosses[0] || null)
+  const startsOnOverview = overviewChosen || (servedAtlas.wingEntries?.length > 0 && !servedAtlas.wing)
+  const selected = servedAtlas.bosses.find((entry) => bossKey(entry) === boss) || (startsOnOverview ? null : servedAtlas.bosses[0] || null)
   const selectedKey = selected ? bossKey(selected) : ''
+  const [floorId, setFloorId] = useJournalFloor(journalMapProps(servedAtlas), selectedKey)
+  // A site admin's Edit mode: bosses dragged onto the map (useMapPinEditor).
+  const editor = useMapPinEditor({ instanceId: editInstanceId, floorId })
+  const atlas = withPlacedPins(servedAtlas, editor.placed)
   const map = journalMapProps(atlas)
-  const [floorId, setFloorId] = useJournalFloor(map, selectedKey)
   const [journalPane, setJournalPane] = useState(boss || allLoot ? 'details' : 'map')
   const [questPane, setQuestPane] = useState('checklist')
   const [lootJump, setLootJump] = useState(null)
@@ -69,7 +74,7 @@ export default function JournalWorkspace({ name, section, atlas, boss, allLoot, 
     if (allLoot) setLootJump({ key: bossKey(target) })
     onBoss(target)
   }
-  const mapPanel = <MapPanel name={name} map={map} floorId={floorId} onFloor={setFloorId} selectedKey={selectedKey} onPin={(key) => chooseBoss(atlas.bosses.find((entry) => bossKey(entry) === key))} inactive={allLoot && !quest} />
+  const mapPanel = <MapPanel name={name} map={map} floorId={floorId} onFloor={setFloorId} selectedKey={selectedKey} onPin={(key) => chooseBoss(atlas.bosses.find((entry) => bossKey(entry) === key))} inactive={allLoot && !quest} editor={editor} />
   const paneBar = (
     <div className="gw-jw-panes" role="group" aria-label="Show">
       {PANES[section].map(([id, label]) => <button key={id} type="button" className="gw-tactile" aria-pressed={pane === id} onClick={() => setPane(id)}>{label}</button>)}
@@ -92,7 +97,14 @@ export default function JournalWorkspace({ name, section, atlas, boss, allLoot, 
       {paneBar}
       {atlas.bosses.length ? (
         <div className="gw-jw-panel gw-jw-encounters gw-glass">
-          <BossRail bosses={atlas.bosses} selected={selected} onBoss={chooseBoss} onOverview={() => { setOverviewChosen(true); setJournalPane('details'); onOverview() }} sourceRows={sourceRows} wishes={lootProps?.wishes} numbered={Boolean(map?.pins.length)} />
+          <BossRail bosses={atlas.bosses} selected={selected} onBoss={chooseBoss} onOverview={() => { setOverviewChosen(true); setJournalPane('details'); onOverview() }} sourceRows={sourceRows} wishes={lootProps?.wishes} numbered={Boolean(map?.pins.length)}
+            editing={editor.editing} onBossPointerDown={(event, target) => editor.startDrag(event, { key: bossKey(target), name: target.name, portraitUrl: target.portraitUrl }, { fromRail: true })}
+            header={editor.canEdit && map ? (
+              <div className="gw-jw-pinedit">
+                <button type="button" className="gw-tactile" aria-pressed={editor.editing} onClick={editor.toggle}><Icon name="map" size={14} /> {editor.editing ? 'Done' : 'Edit pins'}</button>
+                <span role="status">{editor.editing ? editor.message || 'Drag a boss onto the map.' : ''}</span>
+              </div>
+            ) : null} />
         </div>
       ) : null}
       {mapPanel}
@@ -120,6 +132,7 @@ export default function JournalWorkspace({ name, section, atlas, boss, allLoot, 
           ) : selected ? <BossDetail key={selectedKey} boss={selected} index={index} bosses={atlas.bosses} atlas={atlas} rows={sourceRows(selected)} onBoss={chooseBoss} role={role} onRole={onRole} character={character} lootProps={lootProps} mechanicsOpen={mechanicsOpen} onMechanics={setMechanicsOpen} />
             : <div className="gw-jw-scroll">{overview}</div>}
         </div>
+        {editor.ghost}
         {!allLoot ? <button type="button" className="gw-jw-lootswitch gw-tactile" aria-expanded={false} onClick={() => { setJournalPane('details'); setLootJump(null); onAllLoot(true) }}><Icon name="loot" size={13} /> All loot <Icon name="chevron" className="gw-jw-chevron--up" size={13} /></button> : null}
       </section>
     </div>

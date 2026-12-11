@@ -1,9 +1,12 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
 import { atlasSection, journalFillsPage, journalMapProps, readAtlasQuery, withAtlasOpen } from '../atlasModel.js'
 import { DungeonMapPanel, JournalMap } from '../DungeonMapPanel.jsx'
+import { SessionContext } from '../../../Auth/sessionContext.js'
+import JournalWorkspace from '../JournalWorkspace.jsx'
+import { mockApi } from './harness.jsx'
 
 const floor = (index, name) => ({ floorId: `journal-36-${index}`, index, name, imageUrl: `/map-${index}.png`, width: 1002, height: 668, attribution: 'Fixture' })
 const ATLAS = {
@@ -63,6 +66,43 @@ describe('the dungeon map', () => {
     expect(screen.getByText('No map')).toBeTruthy()
     expect(screen.queryByRole('img')).toBeNull()
     expect(journalMapProps({ bosses: [] })).toBeNull()
+  })
+})
+
+describe('moving pins by hand', () => {
+  afterEach(cleanup)
+  const session = (admin) => ({ authenticated: admin, hasPermission: (name) => admin && name === 'site.admin', refresh: async () => ({}), signIn: () => {} })
+  const workspace = (admin, instanceId = 36) => render(
+    <SessionContext.Provider value={session(admin)}>
+      <JournalWorkspace editInstanceId={instanceId} name="The Deadmines" section="journal" atlas={{ ...ATLAS, dungeonLoot: [] }} boss="" startOnFirstBoss={false} allLoot={false} onBoss={() => {}} onOverview={() => {}} onAllLoot={() => {}}
+        sourceRows={() => []} overview={null} loot={null} quests={null} runs={null} />
+    </SessionContext.Provider>,
+  )
+
+  test('only a site admin sees Edit, and never without an instance', () => {
+    workspace(false)
+    expect(screen.queryByRole('button', { name: /Edit pins/ })).toBeNull()
+    cleanup()
+    workspace(true, null)
+    expect(screen.queryByRole('button', { name: /Edit pins/ })).toBeNull()
+  })
+
+  test('in Edit, a boss dragged from the list onto the map is placed and saved', async () => {
+    const calls = mockApi([{ method: 'PUT', path: /\/map-pins\//, reply: () => ({ status: 'ok' }) }])
+    const { container } = workspace(true)
+    const unplaced = screen.getByRole('button', { name: /Unplaced/ })
+    fireEvent.pointerDown(unplaced, { clientX: 5, clientY: 5 })
+    expect(container.querySelector('.gw-dmap__pin.is-lifted')).toBeNull()
+    expect(calls).toHaveLength(0)
+    fireEvent.click(screen.getByRole('button', { name: /Edit pins/ }))
+    expect(screen.getByRole('button', { name: /Done/ }).getAttribute('aria-pressed')).toBe('true')
+    container.querySelector('.gw-dmap__frame').getBoundingClientRect = () => ({ left: 100, top: 100, right: 300, bottom: 200, width: 200, height: 100 })
+    fireEvent.pointerDown(unplaced, { clientX: 5, clientY: 5 })
+    expect(document.querySelector('.gw-dmap-ghost')).toBeTruthy()
+    fireEvent.pointerUp(window, { clientX: 150, clientY: 175 })
+    expect(document.querySelector('.gw-dmap-ghost')).toBeNull()
+    expect(screen.getByRole('button', { name: /Unplaced, boss 4, on the map/ }).style.left).toBe('25%')
+    await waitFor(() => expect(calls.at(-1)).toMatchObject({ method: 'PUT', path: '/api/admin/atlas-studio/dungeons/36/map-pins/4', body: { floorId: 'journal-36-1', x: 0.25, y: 0.75 } }))
   })
 })
 

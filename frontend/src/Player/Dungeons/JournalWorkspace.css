@@ -92,9 +92,20 @@
 .gw-dmap__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .gw-dmap__credit { position: absolute; right: 0; bottom: 0; z-index: 1; max-width: 100%; padding: 0.05rem 0.4rem; overflow: hidden; border-top-left-radius: 3px; background: rgba(10, 9, 8, 0.58); color: rgba(231, 228, 220, 0.72); font-size: 10px; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
 .gw-dmap__credit:empty { display: none; }
-.gw-dmap__pin.gw-atlas-floor__marker { z-index: 2; --interactive-radius: 50%; width: 24px; height: 24px; border-radius: 50%; border-color: #d9b66e; background: rgba(8, 9, 13, 0.92); color: #fbda90; }
-.gw-dmap__pin.gw-atlas-floor__marker:hover { background: #262019; color: #fff4cf; }
-.gw-dmap__pin.gw-atlas-floor__marker.is-active { z-index: 2; border-color: #fff4cf; background: #fbda90; color: #16120a; box-shadow: 0 0 0 2px rgb(18 13 8 / 0.75); }
+.gw-dmap__pin.gw-atlas-floor__marker { z-index: 2; --interactive-radius: 50%; width: 34px; height: 34px; border-radius: 50%; border-color: #d9b66e; background: rgba(8, 9, 13, 0.92); color: #fbda90; }
+.gw-dmap__pin .gw-atlas-portrait { width: 30px; height: 30px; border: 0; box-shadow: none; pointer-events: none; }
+.gw-dmap__pin-num { position: absolute; right: -6px; bottom: -5px; min-width: 15px; height: 15px; padding: 0 3px; border: 1px solid #d9b66e; border-radius: 8px; background: #0b0a08; color: #fbda90; font-size: 9.5px; font-weight: 750; line-height: 13px; text-align: center; }
+.gw-dmap__pin.is-active .gw-dmap__pin-num { background: #fbda90; color: #16120a; }
+.gw-dmap.is-editing .gw-dmap__pin { cursor: grab; touch-action: none; }
+.gw-dmap__pin.is-lifted { opacity: 0.35; }
+.gw-dmap-ghost { position: fixed; z-index: 1000; transform: translate(-50%, -50%); pointer-events: none; transition: width 0.12s ease, height 0.12s ease; }
+.gw-dmap-ghost .gw-atlas-portrait { display: block; border: 2px solid #fbda90; transition: width 0.12s ease, height 0.12s ease; box-shadow: 0 4px 12px rgb(0 0 0 / 0.55); }
+.gw-jw-pinedit { display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0.5rem; border-bottom: 1px solid var(--gwj-border, rgba(217, 182, 110, 0.2)); font-size: 11.5px; color: var(--gwj-muted); }
+.gw-jw-pinedit button { display: inline-flex; align-items: center; gap: 0.3rem; min-height: 26px; padding: 0 0.6rem; border: 1px solid rgba(217, 182, 110, 0.4); border-radius: 4px; background: transparent; color: #fbda90; font-size: 12px; cursor: pointer; }
+.gw-jw-pinedit button[aria-pressed='true'] { background: rgba(217, 182, 110, 0.24); }
+.gw-atlas-rail.is-editing .gw-journal-rail__boss { cursor: grab; touch-action: none; }
+.gw-dmap__pin.gw-atlas-floor__marker:hover { border-color: #fff4cf; }
+.gw-dmap__pin.gw-atlas-floor__marker.is-active { z-index: 2; border-color: #fff4cf; box-shadow: 0 0 0 2px rgb(18 13 8 / 0.75), 0 0 0 4px rgba(251, 218, 144, 0.55); }
 .gw-jw-map--none { padding: 0; background: var(--gwj-bg); }
 .gw-jw-nomap { display: flex; align-items: center; gap: 0.5rem; margin: 0; padding: 0.5rem 0.75rem; color: var(--gwj-muted); font-size: 12.5px; }
 .gw-jw-nomap .gw-icon { color: var(--gwj-quiet); }
