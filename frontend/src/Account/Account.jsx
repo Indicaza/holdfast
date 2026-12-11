@@ -9,6 +9,7 @@ import { playerDisplayName } from '../navigation.js'
 import PageLoading from '../PageLoading/PageLoading.jsx'
 import PageShell from '../PageShell/PageShell.jsx'
 import { PLAYER_TOPICS } from '../Player/playerModel.js'
+import AccessTokens from './AccessTokens.jsx'
 import './Account.css'
 
 // Account & Privacy: who the player is signed in as, what Guildweaver keeps
@@ -87,6 +88,8 @@ export default function Account({ embedded = false }) {
             <li>There is no self-service account deletion yet. To have your data removed, contact the maintainer through <a href="https://github.com/Indicaza" target="_blank" rel="noreferrer">GitHub</a>.</li>
           </ul>
         </section>
+
+        <AccessTokens />
       </div>
   )
 
