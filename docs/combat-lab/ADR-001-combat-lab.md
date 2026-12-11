@@ -78,7 +78,7 @@ What this means: capture has to come from the **log file read by the Bridge**. T
 | Table | Bound | Estimate |
 |---|---|---|
 | `combat_encounters` | 2,000 per character | about 3 KB gzip → about 6 MB per character worst case |
-| `combat_sim_jobs` | 20 open per member; finished rows pruned after 14 days | under 1 MB per active member |
+| `combat_sim_jobs` | 5 open and 100 new per member per day; finished rows pruned after 14 days | under 1 MB per active member |
 | `api_access_tokens` | 10 per member | negligible |
 
 All three join the storage-domain map. Ingest honours the existing storage controller: it pauses with 423 when the disk is low.

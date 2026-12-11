@@ -22,6 +22,7 @@ import { atlasEditorialMigration, atlasMapPinsMigration } from "../Atlas/Editori
 import { archiveMigrations } from "../Archive/migrations/index.js";
 import { combatEncounterMigration } from "../CombatLab/combatMigration.js";
 import { accessTokenMigration } from "../CombatLab/accessTokenMigration.js";
+import { simJobMigration } from "../CombatLab/simJobMigration.js";
 
 const DATABASE_FILE = "holdfast.sqlite";
 
@@ -850,6 +851,7 @@ const migrations = [
   // Versions 34-36, reserved for Combat Lab (docs/combat-lab/ADR-001-combat-lab.md).
   combatEncounterMigration,
   accessTokenMigration,
+  simJobMigration,
 ];
 
 function configureDatabase(db) {
