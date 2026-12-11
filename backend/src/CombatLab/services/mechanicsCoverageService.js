@@ -30,8 +30,9 @@ const AREAS = Object.freeze([
     detail: "wowsims/forever models other classes, but only Warrior is wired through Guildweaver so far." },
   { area: "simulation_leveling", status: "unsupported", tools: [],
     detail: "The simulation engine models level 60 only. Leveling characters will get deterministic stat-based estimates, labelled as estimates, not simulations." },
-  { area: "upgrade_planning", status: "not_yet_available", tools: [],
-    detail: "Upgrade and shopping-list planning is planned after simulations." },
+  { area: "upgrade_planning", status: "available", tools: ["find_upgrades", "optimize_shopping_list"],
+    detail: "Attainable upgrades (auction house, dungeon drops, dungeon quest rewards) scored by a versioned stat-weight model, with useful lifetime "
+      + "and a budget shopping list. Estimates, not simulations; Warrior weights are the most detailed, other classes use generic weights." },
 ]);
 
 export function getMechanicsCoverage(ctx) {

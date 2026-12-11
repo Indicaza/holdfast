@@ -5,6 +5,7 @@ import { createRateLimiter, requireTrustedMutationOrigin } from "../Security/htt
 import { combatOverview, getEncounter, listEncounters, listMembersCharacters } from "./services/combatService.js";
 import { ServiceError, createActorContext } from "./services/context.js";
 import { cancelSimulation, compareBuilds, getSimulationStatus, runSimulation } from "./services/simulationService.js";
+import { addUpgradesToWishlist, findUpgrades, optimizeShoppingList } from "./services/upgradeService.js";
 
 // Mounted at /api/combat-lab: the signed-in player's own combat data. Thin
 // wrappers over the Combat Lab services (services/combatService.js), which
@@ -69,6 +70,38 @@ export function createCombatLabRouter() {
   })));
   router.get("/simulations/:jobId", handle(getSimulationStatus, (req) => ({ jobId: req.params.jobId })));
   router.post("/simulations/:jobId/cancel", requireTrustedMutationOrigin, handle(cancelSimulation, (req) => ({ jobId: req.params.jobId })));
+  // Upgrade planner (services/upgradeService.js). GET and the shopping
+  // list compute only; adding chosen items to the wishlist is its own call.
+  const integer = (value) => (value === undefined ? undefined : /^\d{1,15}$/.test(value) ? Number(value) : NaN);
+  router.get("/characters/:characterId/upgrades", handle(findUpgrades, (req) => ({
+    characterId: req.params.characterId,
+    objective: one(req.query.objective),
+    horizonLevels: integer(one(req.query.horizonLevels)),
+    sources: one(req.query.sources),
+    slots: one(req.query.slots),
+    maxPrice: integer(one(req.query.maxPrice)),
+    marketKey: one(req.query.marketKey),
+    limit: one(req.query.limit),
+    cursor: one(req.query.cursor),
+  })));
+  // POST for the body (custom weights); it writes nothing.
+  router.post("/characters/:characterId/shopping-list", handle(optimizeShoppingList, (req) => ({
+    characterId: req.params.characterId,
+    budgetCopper: req.body?.budgetCopper,
+    objective: req.body?.objective,
+    weights: req.body?.weights,
+    horizonLevels: req.body?.horizonLevels,
+    includeDungeonDrops: req.body?.includeDungeonDrops === true,
+    includeQuests: req.body?.includeQuests === true,
+    maxPrice: req.body?.maxPrice,
+    marketKey: typeof req.body?.marketKey === "string" ? req.body.marketKey : undefined,
+  })));
+  router.post("/characters/:characterId/shopping-list/wishlist", requireTrustedMutationOrigin, handle(addUpgradesToWishlist, (req) => ({
+    characterId: req.params.characterId,
+    itemIds: req.body?.itemIds,
+    priority: req.body?.priority,
+    note: typeof req.body?.note === "string" ? req.body.note : undefined,
+  })));
 
   return router;
 }
