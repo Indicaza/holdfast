@@ -95,6 +95,8 @@ GUILDWEAVER_TOKEN=gwp_... node backend/scripts/mcp-client.mjs call search_items 
 | `get_wishlist` | read | read-only | A character's wishlist with state and acquisition evidence |
 | `update_wishlist` | wishlist:write | idempotent, not destructive | Add, update or remove an entry. New entries are marked `origin: "ai_import"` |
 | `get_mechanics_coverage` | read | read-only | What is available, not yet available (combat capture, analysis, level-60 simulation) or unsupported (leveling simulation) |
+| `find_upgrades` | read | read-only, deterministic | Attainable upgrades for one of your characters (auction house, dungeon drops, dungeon quest rewards) with source, price and freshness, estimated gain, useful lifetime, value and caveats |
+| `optimize_shopping_list` | read | read-only, deterministic | The best purchases within a gold budget (one per slot, paired hands, rings and trinkets), a frontier of up to 8 budget-versus-value points, and the best buys per gold. Computes only |
 
 The upgrade tools in C5 (`find_upgrades`, `optimize_shopping_list`) are registered by a later PR.
 
@@ -108,6 +110,8 @@ Simulations never run on the Guildweaver server (ADR-001 D6). `run_simulation` a
 - **Cache:** an identical request (same gear, talents, settings and seed) completed in the last 7 days on the same engine release is answered at once with `cached: true`. The cache is per member.
 - **Limits:** 5 open jobs and 100 engine runs per member per 24 hours (`limit_exceeded`); iterations 100–10,000 (default 2,000); seed default 1, so results are reproducible.
 - **Honesty:** results carry `provenance: "simulated"`, a confidence from the margin of error and the iterations, and `caveats` for anything the engine could not model. Comparison deltas carry `uncertainty95` (treating runs as independent, which is cautious) and a `verdict` of `higher`, `lower` or `no_clear_difference`.
+
+The upgrade planner's model, weights version, limits and REST routes are in [UPGRADE_PLANNER.md](UPGRADE_PLANNER.md). Its values are estimates (`provenance: "estimated"`), not simulations. Adding a planned list to the wishlist is a separate call: `update_wishlist` per item, or `POST /api/combat-lab/characters/:id/shopping-list/wishlist` on the site.
 
 **Result rules (C5)**
 - Every tool has an `outputSchema`. It returns `structuredContent` plus the same JSON as a text block.

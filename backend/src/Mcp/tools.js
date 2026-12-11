@@ -20,6 +20,7 @@ import { QUEST_REWARD_FIELDS, searchQuestRewards } from "../CombatLab/services/q
 import { WISHLIST_ACTIONS, WISHLIST_FIELDS, getWishlist, updateWishlist } from "../CombatLab/services/wishlistService.js";
 // Combat and simulation tools (contracts C5) live in their own module.
 import { COMBAT_TOOLS, SIMULATION_TOOLS } from "./combatLabTools.js";
+import { UPGRADE_TOOLS } from "./upgradeTools.js";
 
 // ---- Shared schema pieces ------------------------------------------------
 
@@ -341,4 +342,6 @@ export const TOOLS = Object.freeze([
     requiredScope: SCOPES.read,
     handler: getMechanicsCoverage,
   },
+  // find_upgrades, optimize_shopping_list (upgradeTools.js)
+  ...UPGRADE_TOOLS,
 ]);

@@ -21,7 +21,7 @@ const META = {
   "io.modelcontextprotocol/clientInfo": { name: "holdfast-test", version: "1" },
 };
 const READ_TOOLS = ["list_characters", "get_character", "get_equipment", "get_talent_tree", "search_items", "search_auctions", "get_price_history",
-  "get_dungeon_loot", "search_quest_rewards", "get_wishlist", "get_mechanics_coverage"];
+  "get_dungeon_loot", "search_quest_rewards", "get_wishlist", "get_mechanics_coverage", "find_upgrades", "optimize_shopping_list"];
 const NOW = Math.floor(Date.now() / 1000);
 const MARKET = { marketKey: "game:us:normal:alliance", kind: "client_house", region: "us", realm: "Normal", faction: "alliance", name: "Normal Alliance (in-game)" };
 
