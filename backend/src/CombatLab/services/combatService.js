@@ -22,6 +22,8 @@ const MAX_DAYS = 365;
 const TOP_DEATHS = 5;
 // A change in median DPS smaller than this is "flat".
 const FLAT_TREND_PCT = 5;
+// Fewer fights than this on either side of the comparison is no trend.
+const MIN_TREND_SAMPLES = 3;
 
 const ROW_COLUMNS = `id, encounter_key, started_at, ended_at, duration_ms, kind, outcome, tags, encounter_id, encounter_name,
   zone_instance_id, zone_name, dungeon_run_id, player_level, class_id, role, dps, hps, dtps, damage_done, healing_done,
@@ -158,7 +160,7 @@ function rateSummary(rows, column) {
 function trendFor(current, previous) {
   const now = percentile(current.map((row) => Number(row.dps)), 50);
   const before = percentile(previous.map((row) => Number(row.dps)), 50);
-  if (now === null || before === null || before === 0) {
+  if (now === null || before === null || before === 0 || current.length < MIN_TREND_SAMPLES || previous.length < MIN_TREND_SAMPLES) {
     return { previousCount: previous.length, previousDpsP50: before, dpsP50ChangePct: null, direction: null };
   }
   const change = Math.round(((now - before) / before) * 100);

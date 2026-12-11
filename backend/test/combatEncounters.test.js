@@ -436,7 +436,7 @@ test("overview: rates by kind with percentiles, deaths per hour, top deaths, con
   assert.equal(solo.count, 5);
   assert.equal(solo.deathsPerHour, 24);
   assert.equal(solo.confidence, "medium");
-  assert.deepEqual(solo.trend, { previousCount: 2, previousDpsP50: 250, dpsP50ChangePct: 20, direction: "up" });
+  assert.deepEqual(solo.trend, { previousCount: 2, previousDpsP50: 250, dpsP50ChangePct: null, direction: null }, "two earlier fights are too few for a trend");
   const boss = overview.byKind.find((entry) => entry.kind === "boss");
   assert.equal(boss.confidence, "low");
   assert.equal(boss.trend.direction, null);
