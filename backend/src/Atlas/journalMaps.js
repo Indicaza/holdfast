@@ -81,7 +81,9 @@ export function importJournalMapsInDatabase(db, manifest, directory, { attributi
     const name = mediaNameOf(floor.instanceId, floor.floor);
     if (floorMediaInDatabase(db, floor.instanceId).has(floor.floor)) { result.kept += 1; continue; }
     const provenance = `map ${manifest.mapVersion}; ${manifest.assetSource}; floor ${floor.floorId}; tiles ${floor.sourceTiles.join(",")}; sha256 ${floor.sha256}`;
-    const created = createMediaInDatabase(db, readFileSync(path.join(directory, floor.filename)), { name, purpose: "map", attribution, license, sourceUrl, provenance, actor });
+    // A drawn floor carries its own credit; the game's floors take the run's.
+    const credit = floor.credit ? { attribution: floor.credit, license: "Holdfast", sourceUrl: "" } : { attribution, license, sourceUrl };
+    const created = createMediaInDatabase(db, readFileSync(path.join(directory, floor.filename)), { name, purpose: "map", ...credit, provenance, actor });
     if (created.status === "ok") result.imported += 1;
     else result.failed.push({ floorId: floor.floorId, problems: created.problems });
   }

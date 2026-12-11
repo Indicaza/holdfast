@@ -51,13 +51,14 @@ test("a bad floor or pin is reported, never guessed", () => {
 test("every checked-in pin is on a real floor of the 1002 x 668 picture", () => {
   const { instances, problems } = loadJournalMaps();
   assert.deepEqual(problems, []);
-  assert.equal(instances.length, 26);
+  assert.equal(instances.length, 35);
   for (const instance of instances) {
     const floors = new Set(instance.floors.map((floor) => floor.index));
-    assert.ok(instance.floors.every((floor) => floor.tiles.length === 12), `${instance.instanceId} floors`);
+    assert.ok(instance.floors.every((floor) => floor.tiles.length === 12 || (floor.image && floor.tiles.length === 0)), `${instance.instanceId} floors`);
     assert.ok(instance.pins.every((pin) => floors.has(pin.floor) && pin.x >= 0 && pin.x <= 1 && pin.y >= 0 && pin.y <= 1), `${instance.instanceId} pins`);
   }
   assert.equal(instances.find((entry) => entry.instanceId === 533).floors.length, 6);
+  assert.deepEqual(instances.find((entry) => entry.instanceId === 2974).floors.map((floor) => floor.index), [1, 2, 3, 4, 5, 6]);
   const deadmines = instances.find((entry) => entry.instanceId === 36);
   assert.deepEqual(deadmines.floors.map((floor) => floor.name), ["The Deadmines", "Ironclad Cove"]);
   assert.equal(deadmines.pins.find((pin) => pin.name === "Sneed").floor, 1);

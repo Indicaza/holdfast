@@ -26,6 +26,25 @@ const TABLE_BUILD = "5.5.4.71317";
 // Instances the add-on has no map for whose floors exist in the client:
 // instance map ID -> UiMap IDs, in floor order.
 const EXTRA_FLOORS = { 533: [162, 163, 164, 165, 166, 167] };
+// Forever's own dungeons, which the client has no map of: Holdfast's own
+// illustrated maps (3:2 pictures), by floor. `image` is relative to the
+// --images folder the map build reads; the pictures are not in Git.
+const DRAWN_CREDIT = "Map illustrated for Holdfast";
+const DRAWN_FLOORS = {
+  2959: [["Surface", "City of Dalaran/City-of-Dalaran-Floor-01-Surface.png"], ["The Underbelly", "City of Dalaran/City-of-Dalaran-Floor-02-The-Underbelly.png"]],
+  2970: [["Main City", "The Drowned City/The-Drowned-City-Floor-01-Main-City.png"], ["Atal'Byzal", "The Drowned City/The-Drowned-City-Floor-02-Atal-Byzal.png"]],
+  2974: [
+    ["Blackmaw Grove", "Blackmaw Hold/Blackmaw-Hold-Floor-01-Blackmaw-Grove.png"], ["Festering Grotto", "Blackmaw Hold/Blackmaw-Hold-Floor-02-Festering-Grotto.png"],
+    ["Depths of the Fallen Grove", "Blackmaw Hold/Blackmaw-Hold-Floor-03-Depths-of-the-Fallen-Grove.png"], ["Depths of the Burrow", "Blackmaw Hold/Blackmaw-Hold-Floor-04-Depths-of-the-Burrow.png"],
+    ["Depths of the Elders", "Blackmaw Hold/Blackmaw-Hold-Floor-05-Depths-of-the-Elders.png"], ["Depths of Forbidden Magic", "Blackmaw Hold/Blackmaw-Hold-Floor-06-Depths-of-Forbidden-Magic.png"],
+  ],
+  2994: [["Main Unit", "Alcaz Prison/Alcaz-Prison-Floor-01-Main-Unit.png"], ["Maximum Security Unit", "Alcaz Prison/Alcaz-Prison-Floor-02-Maximum-Security-Unit.png"]],
+  2998: [["Excavation Site: Wetlands", "Excavation Site - Wetlands/Excavation-Site-Wetlands.png"]],
+  2999: [["Ruins of Lordaeron", "Ruins of Lordaeron/Ruins-of-Lordaeron.png"]],
+  3001: [["Shaper's Terrace", "Shaper's Terrace/Shapers-Terrace.png"]],
+  3039: [["Krol'dok Stronghold", "Krol'Dok Stronghold/Kroldok-Stronghold.png"]],
+  3065: [["The Hall of Thanes", "Hall of Thanes/Hall-of-Thanes.png"]],
+};
 // Encounters with no creature of their own (or a differently numbered one):
 // the creatures fought, whose spawns' median is the pin.
 const MEMBERS = {
@@ -115,7 +134,10 @@ async function main() {
   const supplementFloors = Object.entries(EXTRA_FLOORS).map(([instanceId, uiMaps]) => ({
     instanceId: Number(instanceId),
     floors: uiMaps.map((uiMap, i) => ({ index: i + 1, floorId: floorIdOf(Number(instanceId), i + 1), name: floorName.get(uiMap) ?? null, wing: null, tiles: tilesOfUiMap(uiMap) })),
-  }));
+  })).concat(Object.entries(DRAWN_FLOORS).map(([instanceId, floors]) => ({
+    instanceId: Number(instanceId),
+    floors: floors.map(([name, image], i) => ({ index: i + 1, floorId: floorIdOf(Number(instanceId), i + 1), name, wing: null, tiles: [], image, credit: DRAWN_CREDIT })),
+  })));
 
   const base = JSON.parse(readFileSync(path.join(SOURCES, "journal-maps.json"), "utf8"));
   const instances = [...base.instances, ...supplementFloors.filter((extra) => !base.instances.some((i) => i.instanceId === extra.instanceId)).map((extra) => ({ ...extra, pins: [] }))];
@@ -139,6 +161,7 @@ async function main() {
       const spot = [0, 1, 2].map((axis) => median(points.map((point) => point[axis])));
       const candidates = [];
       for (const floor of instance.floors) {
+        if (!floor.tiles.length) continue;
         const uiMaps = uiMapsOfArt.get(artOfFile.get(floor.tiles[0])) || [];
         const hits = uiMaps.flatMap((uiMap) => (regionsOf.get(uiMap) || []).filter((row) => Number(row.MapID) === instance.instanceId).map((row) => project(row, spot)).filter(Boolean));
         if (hits.length) candidates.push({ floor, at: hits[0] });

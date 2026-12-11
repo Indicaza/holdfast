@@ -170,7 +170,8 @@ export function buildManifest(metadata, results, { assetSource }) {
       const result = byFloor.get(`${instance.instanceId}:${floor.index}`);
       if (result?.status === "ok") {
         floors.push({ instanceId: instance.instanceId, floor: floor.index, floorId: floor.floorId, name: floor.name, wing: floor.wing, sourceTiles: floor.tiles,
-          filename: result.file, width: MAP_WIDTH, height: MAP_HEIGHT, bytes: result.bytes.length, sha256: sha256(result.bytes) });
+          filename: result.file, width: result.width ?? MAP_WIDTH, height: result.height ?? MAP_HEIGHT, bytes: result.bytes.length, sha256: sha256(result.bytes),
+          ...(result.credit ? { credit: result.credit } : {}) });
       } else if (result) {
         missing.push({ instanceId: instance.instanceId, floor: floor.index, floorId: floor.floorId, missingTiles: result.missing || [], invalidTiles: result.invalid || [] });
       }

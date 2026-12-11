@@ -504,6 +504,213 @@
      "source": "spawn"
     }
    ]
+  },
+  {
+   "instanceId": 2959,
+   "floors": [
+    {
+     "index": 1,
+     "floorId": "journal-2959-1",
+     "name": "Surface",
+     "wing": null,
+     "tiles": [],
+     "image": "City of Dalaran/City-of-Dalaran-Floor-01-Surface.png",
+     "credit": "Map illustrated for Holdfast"
+    },
+    {
+     "index": 2,
+     "floorId": "journal-2959-2",
+     "name": "The Underbelly",
+     "wing": null,
+     "tiles": [],
+     "image": "City of Dalaran/City-of-Dalaran-Floor-02-The-Underbelly.png",
+     "credit": "Map illustrated for Holdfast"
+    }
+   ],
+   "pins": []
+  },
+  {
+   "instanceId": 2970,
+   "floors": [
+    {
+     "index": 1,
+     "floorId": "journal-2970-1",
+     "name": "Main City",
+     "wing": null,
+     "tiles": [],
+     "image": "The Drowned City/The-Drowned-City-Floor-01-Main-City.png",
+     "credit": "Map illustrated for Holdfast"
+    },
+    {
+     "index": 2,
+     "floorId": "journal-2970-2",
+     "name": "Atal'Byzal",
+     "wing": null,
+     "tiles": [],
+     "image": "The Drowned City/The-Drowned-City-Floor-02-Atal-Byzal.png",
+     "credit": "Map illustrated for Holdfast"
+    }
+   ],
+   "pins": []
+  },
+  {
+   "instanceId": 2974,
+   "floors": [
+    {
+     "index": 1,
+     "floorId": "journal-2974-1",
+     "name": "Blackmaw Grove",
+     "wing": null,
+     "tiles": [],
+     "image": "Blackmaw Hold/Blackmaw-Hold-Floor-01-Blackmaw-Grove.png",
+     "credit": "Map illustrated for Holdfast"
+    },
+    {
+     "index": 2,
+     "floorId": "journal-2974-2",
+     "name": "Festering Grotto",
+     "wing": null,
+     "tiles": [],
+     "image": "Blackmaw Hold/Blackmaw-Hold-Floor-02-Festering-Grotto.png",
+     "credit": "Map illustrated for Holdfast"
+    },
+    {
+     "index": 3,
+     "floorId": "journal-2974-3",
+     "name": "Depths of the Fallen Grove",
+     "wing": null,
+     "tiles": [],
+     "image": "Blackmaw Hold/Blackmaw-Hold-Floor-03-Depths-of-the-Fallen-Grove.png",
+     "credit": "Map illustrated for Holdfast"
+    },
+    {
+     "index": 4,
+     "floorId": "journal-2974-4",
+     "name": "Depths of the Burrow",
+     "wing": null,
+     "tiles": [],
+     "image": "Blackmaw Hold/Blackmaw-Hold-Floor-04-Depths-of-the-Burrow.png",
+     "credit": "Map illustrated for Holdfast"
+    },
+    {
+     "index": 5,
+     "floorId": "journal-2974-5",
+     "name": "Depths of the Elders",
+     "wing": null,
+     "tiles": [],
+     "image": "Blackmaw Hold/Blackmaw-Hold-Floor-05-Depths-of-the-Elders.png",
+     "credit": "Map illustrated for Holdfast"
+    },
+    {
+     "index": 6,
+     "floorId": "journal-2974-6",
+     "name": "Depths of Forbidden Magic",
+     "wing": null,
+     "tiles": [],
+     "image": "Blackmaw Hold/Blackmaw-Hold-Floor-06-Depths-of-Forbidden-Magic.png",
+     "credit": "Map illustrated for Holdfast"
+    }
+   ],
+   "pins": []
+  },
+  {
+   "instanceId": 2994,
+   "floors": [
+    {
+     "index": 1,
+     "floorId": "journal-2994-1",
+     "name": "Main Unit",
+     "wing": null,
+     "tiles": [],
+     "image": "Alcaz Prison/Alcaz-Prison-Floor-01-Main-Unit.png",
+     "credit": "Map illustrated for Holdfast"
+    },
+    {
+     "index": 2,
+     "floorId": "journal-2994-2",
+     "name": "Maximum Security Unit",
+     "wing": null,
+     "tiles": [],
+     "image": "Alcaz Prison/Alcaz-Prison-Floor-02-Maximum-Security-Unit.png",
+     "credit": "Map illustrated for Holdfast"
+    }
+   ],
+   "pins": []
+  },
+  {
+   "instanceId": 2998,
+   "floors": [
+    {
+     "index": 1,
+     "floorId": "journal-2998-1",
+     "name": "Excavation Site: Wetlands",
+     "wing": null,
+     "tiles": [],
+     "image": "Excavation Site - Wetlands/Excavation-Site-Wetlands.png",
+     "credit": "Map illustrated for Holdfast"
+    }
+   ],
+   "pins": []
+  },
+  {
+   "instanceId": 2999,
+   "floors": [
+    {
+     "index": 1,
+     "floorId": "journal-2999-1",
+     "name": "Ruins of Lordaeron",
+     "wing": null,
+     "tiles": [],
+     "image": "Ruins of Lordaeron/Ruins-of-Lordaeron.png",
+     "credit": "Map illustrated for Holdfast"
+    }
+   ],
+   "pins": []
+  },
+  {
+   "instanceId": 3001,
+   "floors": [
+    {
+     "index": 1,
+     "floorId": "journal-3001-1",
+     "name": "Shaper's Terrace",
+     "wing": null,
+     "tiles": [],
+     "image": "Shaper's Terrace/Shapers-Terrace.png",
+     "credit": "Map illustrated for Holdfast"
+    }
+   ],
+   "pins": []
+  },
+  {
+   "instanceId": 3039,
+   "floors": [
+    {
+     "index": 1,
+     "floorId": "journal-3039-1",
+     "name": "Krol'dok Stronghold",
+     "wing": null,
+     "tiles": [],
+     "image": "Krol'Dok Stronghold/Kroldok-Stronghold.png",
+     "credit": "Map illustrated for Holdfast"
+    }
+   ],
+   "pins": []
+  },
+  {
+   "instanceId": 3065,
+   "floors": [
+    {
+     "index": 1,
+     "floorId": "journal-3065-1",
+     "name": "The Hall of Thanes",
+     "wing": null,
+     "tiles": [],
+     "image": "Hall of Thanes/Hall-of-Thanes.png",
+     "credit": "Map illustrated for Holdfast"
+    }
+   ],
+   "pins": []
   }
  ]
 }

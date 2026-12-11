@@ -4,7 +4,8 @@
 //   metadata  read the add-on's generated table into the site's metadata
 //     node scripts/buildDungeonMaps.mjs metadata --addon <DungeonJournalArt.generated.lua> --commit <sha>
 //   build     assemble floors from <fileDataId>.blp tiles already in --tiles
-//     node scripts/buildDungeonMaps.mjs build --tiles DIR --out DIR --asset-source "where the tiles came from" [--only 36]
+//     node scripts/buildDungeonMaps.mjs build --tiles DIR --out DIR --asset-source "where the tiles came from" [--images DIR] [--only 36]
+//     --images holds the drawn floors' PNGs (journal-maps-supplement.json's `image`).
 //     With --download-wago <full build version> --confirm-asset-rights it first
 //     fetches missing tiles, one at a time, from wago.tools. That flag states
 //     that the operator has confirmed the right to obtain and publish this art.
@@ -19,7 +20,7 @@ import { fileURLToPath } from "node:url";
 
 import { decodeBlp } from "../backend/src/Atlas/blpCodec.js";
 import { assembleFloor, buildManifest, mapCoverage, mergeJournalMaps, parseAddonMaps } from "../backend/src/Atlas/journalMapPipeline.js";
-import { encodePng } from "../backend/src/Atlas/Editorial/imageCodec.js";
+import { decodePng, encodePng } from "../backend/src/Atlas/Editorial/imageCodec.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const METADATA = path.join(root, "backend/src/Atlas/data/sources/journal-maps.json");
@@ -61,6 +62,18 @@ async function build() {
   const results = [];
   for (const instance of scoped.instances) {
     for (const floor of instance.floors) {
+      if (floor.image) {
+        // A drawn floor: its PNG as it is, from --images.
+        const file = typeof args.images === "string" ? path.join(path.resolve(args.images), floor.image) : null;
+        const bytes = file && existsSync(file) ? readFileSync(file) : null;
+        let size = null;
+        try { size = bytes ? decodePng(bytes) : null; } catch { size = null; }
+        if (!size) { results.push({ instanceId: instance.instanceId, floor: floor.index, status: "missing", missing: [floor.image], invalid: [] }); continue; }
+        const name = `journal-map-${instance.instanceId}-${floor.index}.png`;
+        writeFileSync(path.join(out, name), bytes);
+        results.push({ instanceId: instance.instanceId, floor: floor.index, status: "ok", file: name, bytes, width: size.width, height: size.height, credit: floor.credit });
+        continue;
+      }
       const missing = [];
       const invalid = [];
       const decoded = [];

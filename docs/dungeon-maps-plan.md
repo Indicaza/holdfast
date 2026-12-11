@@ -23,8 +23,10 @@ add-on's table lacks; the add-on's floors and pins always win.
   these land within 0.03 of the picture (median). A spot that falls in several
   floors' regions gets a pin only when the floor is a fixed fact
   (`FLOOR_OF_BOSS`, Naxxramas's wings); otherwise the boss stays unpinned.
-- Forever's own dungeons (2959 and up) have no UiMaps in the client, so they
-  still need editor maps.
+- Forever's own dungeons (2959 and up) have no UiMaps in the client: their
+  floors are Holdfast's own illustrated maps (`DRAWN_FLOORS`, 17 floors, 3:2
+  PNGs kept outside Git). Build them with `--images <folder>`; they import
+  with their own credit. Their bosses have no pins yet (no spawn data).
 
 ## Pipeline (`scripts/buildDungeonMaps.mjs`)
 
