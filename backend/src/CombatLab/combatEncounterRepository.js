@@ -9,8 +9,9 @@
 // - A batch for a character the website does not know yet waits in its raw
 //   telemetry record and is replayed when the character is created
 //   (replayPendingCombatEncountersInDatabase, called from the read model's
-//   replay). Raw combat records are bounded per device (RAW_BATCHES_PER_DEVICE),
-//   so a batch can only wait that long.
+//   replay). Raw combat records are bounded per device: the newest
+//   RAW_BATCHES_PER_DEVICE processed batches, and separately the newest
+//   PENDING_BATCHES_PER_DEVICE still waiting for their character.
 // - dungeonRunId is a hint: it is kept only when it names a run of the same
 //   character. Otherwise the encounter is matched to a run of that character
 //   whose window (±120 s) contains its start, in the same instance when both
@@ -25,6 +26,7 @@ import { COMBAT_EVENT_TYPE, COMBAT_PAYLOAD_SCHEMA_VERSIONS, batchIdOf, sanitizeE
 export const CHARACTER_CAP = 2000;
 export const DAILY_CAP = 500;
 export const RAW_BATCHES_PER_DEVICE = 50;
+export const PENDING_BATCHES_PER_DEVICE = 200;
 export const DUNGEON_WINDOW_SECONDS = 120;
 // Summaries are a few KB; above this they are stored gzip (like
 // character_sections' large payloads), below it as plain JSON text.
@@ -130,15 +132,28 @@ function rowValues(summary, { characterId, batchId, envelope, payloadSchemaVersi
 }
 
 // Keeps the newest raw combat batches of a device. Every batch is unique, so
-// the per-stream bound never applies, and these records are large.
-export function pruneCombatRawRecordsInDatabase(db, deviceId, keep = RAW_BATCHES_PER_DEVICE) {
-  return db.prepare(`
-    DELETE FROM guildweaver_telemetry_records
-    WHERE device_id = ? AND event_type = ? AND id NOT IN (
-      SELECT id FROM guildweaver_telemetry_records WHERE device_id = ? AND event_type = ?
-      ORDER BY received_at DESC, id DESC LIMIT ?
+// the per-stream bound never applies, and these records are large. A batch
+// still waiting for its character (its record names no character of the
+// account) is not counted against that: pending batches have their own,
+// larger bound (oldest dropped, logged), so they survive until the character
+// appears however much else the device sends meanwhile.
+const PENDING = `NOT EXISTS (SELECT 1 FROM characters c WHERE c.id = r.character_id AND c.member_id = r.member_id)`;
+
+export function pruneCombatRawRecordsInDatabase(db, deviceId, { keep = RAW_BATCHES_PER_DEVICE, keepPending = PENDING_BATCHES_PER_DEVICE } = {}) {
+  const device = text(deviceId);
+  const prune = (pending, limit) => db.prepare(`
+    DELETE FROM guildweaver_telemetry_records WHERE id IN (
+      SELECT r.id FROM guildweaver_telemetry_records r
+      WHERE r.device_id = ? AND r.event_type = ? AND ${pending ? "" : "NOT "}${PENDING}
+      ORDER BY r.received_at DESC, r.id DESC LIMIT -1 OFFSET ?
     )
-  `).run(text(deviceId), COMBAT_EVENT_TYPE, text(deviceId), COMBAT_EVENT_TYPE, keep).changes;
+  `).run(device, COMBAT_EVENT_TYPE, limit).changes;
+  const processed = prune(false, keep);
+  const pending = prune(true, keepPending);
+  if (pending) {
+    console.warn(JSON.stringify({ event: "combat_pending_batches_dropped", deviceId: device, dropped: pending, kept: keepPending }));
+  }
+  return { processed, pending };
 }
 
 // Oldest non-boss encounters first, then the oldest bosses.

@@ -53,6 +53,7 @@ export const combatEncounterMigration = {
       CREATE INDEX combat_encounters_character_time_idx ON combat_encounters(character_id, started_at DESC, id DESC);
       CREATE INDEX combat_encounters_character_kind_idx ON combat_encounters(character_id, kind, started_at DESC, id DESC);
       CREATE INDEX combat_encounters_character_received_idx ON combat_encounters(character_id, received_at);
+      CREATE INDEX combat_encounters_received_idx ON combat_encounters(received_at);
     `);
   },
 };

@@ -143,5 +143,7 @@ field (`combatEncounterModel.js`) and upserts it into `combat_encounters`
 against the uploader's own character. A batch for a character the website
 does not know yet waits in its raw record and is replayed from
 `replayPendingTelemetryInDatabase`; the response's `combat.status` says
-`pending_character`. Raw combat batches are bounded to the newest 50 per
-device. Reads go through `CombatLab/services/` (REST `/api/combat-lab`).
+`pending_character`. Raw combat batches are bounded per device: 50
+processed, 200 pending. While the storage controller is paused for the disk
+(`disk_low`, `runway_short`, `wal_large`) uploads get the paused auction
+scan's answer: 423 `combat_ingestion_paused` with `Retry-After`. Reads go through `CombatLab/services/` (REST `/api/combat-lab`).

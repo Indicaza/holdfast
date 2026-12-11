@@ -6,7 +6,7 @@ import { setSession } from "../src/Auth/session.js";
 import { migrateGuildDatabase, withGuildDatabase } from "../src/Data/database.js";
 import { domainOf } from "../src/Production/storageDomains.js";
 import { sanitizeEncounter } from "../src/CombatLab/combatEncounterModel.js";
-import { encodeSummary, pruneCombatRawRecordsInDatabase } from "../src/CombatLab/combatEncounterRepository.js";
+import { RAW_BATCHES_PER_DEVICE, encodeSummary, pruneCombatRawRecordsInDatabase } from "../src/CombatLab/combatEncounterRepository.js";
 import { combatOverview, percentile } from "../src/CombatLab/services/combatService.js";
 import { createActorContext } from "../src/CombatLab/services/context.js";
 import { withHttpApp } from "../testSupport/httpHarness.js";
@@ -43,8 +43,9 @@ function post(request, token, body, idempotencyKey = `combat-${++key}`) {
 }
 
 // The fixture with its encounters (and anything else) replaced.
-function batch({ encounters = fixture.envelope.payload.encounters, characterId = "character-rook", envelope = {}, payload = {} } = {}) {
+function batch({ encounters = fixture.envelope.payload.encounters, characterId = "character-rook", envelope = {}, payload = {}, streamKey } = {}) {
   const body = structuredClone(fixture);
+  if (streamKey) body.streamKey = streamKey;
   body.envelope = { ...body.envelope, characterId, ...envelope, payload: { ...body.envelope.payload, encounters: structuredClone(encounters), ...payload } };
   return body;
 }
@@ -99,6 +100,7 @@ test("migration 34 adds combat_encounters in the combat storage domain", () => {
     const indexes = db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'combat_encounters'").all().map((row) => row.name);
     assert.ok(indexes.includes("combat_encounters_character_time_idx"));
     assert.ok(indexes.includes("combat_encounters_character_kind_idx"));
+    assert.ok(indexes.includes("combat_encounters_received_idx"), "the storage observatory's ingestion count");
     assert.equal(domainOf("combat_encounters"), "combat");
   } finally { db.close(); }
 });
@@ -278,11 +280,72 @@ test("a batch for a character the website does not know yet waits and is replaye
   const characterId = await syncCharacter(request, ash.token, "character-rook", "Rook");
   const list = (await request(`/api/combat-lab/characters/${characterId}/encounters`, { rawCookie: ash.cookie })).json;
   assert.equal(list.items.length, 2);
-  // The raw records stay bounded per device.
+  // Once processed, the raw record falls under the processed bound.
   withGuildDatabase((db) => {
     const device = db.prepare("SELECT device_id FROM guildweaver_telemetry_records WHERE event_type = 'combat_encounter_batch'").get().device_id;
-    assert.equal(pruneCombatRawRecordsInDatabase(db, device, 0), 1);
+    assert.deepEqual(pruneCombatRawRecordsInDatabase(db, device, { keep: 0 }), { processed: 1, pending: 0 });
   });
+}));
+
+test("pending batches outlive the processed-batch bound, within their own bound", () => withHttpApp(async ({ request }) => {
+  const ash = await connect(request, ASH);
+  await syncCharacter(request, ash.token, "character-rook", "Rook");
+  // One batch for a character not known yet, then more than the processed bound for a known one.
+  assert.equal((await post(request, ash.token, batch({ characterId: "character-alt", streamKey: "combat:character-alt:cb-0" }))).json.combat.status, "pending_character");
+  for (let n = 0; n < RAW_BATCHES_PER_DEVICE + 5; n += 1) {
+    await post(request, ash.token, batch({ encounters: [{ ...TRASH, encounterKey: encounterKey(500 + n) }], streamKey: `combat:character-rook:cb-${n}` }));
+  }
+  const counts = () => withGuildDatabase((db) => db.prepare(`SELECT
+      SUM(json_extract(CASE WHEN typeof(envelope_json) = 'text' THEN envelope_json END, '$.characterId') = 'character-alt') AS pending,
+      COUNT(*) AS total FROM guildweaver_telemetry_records WHERE event_type = 'combat_encounter_batch'`).get());
+  assert.deepEqual({ ...counts() }, { pending: 1, total: RAW_BATCHES_PER_DEVICE + 1 }, "the pending batch was not pruned");
+
+  const altId = await syncCharacter(request, ash.token, "character-alt", "Alt");
+  const list = (await request(`/api/combat-lab/characters/${altId}/encounters`, { rawCookie: ash.cookie })).json;
+  assert.equal(list.items.length, 2, "replayed after 55 later batches");
+
+  // Pending batches have their own bound: oldest dropped (and logged).
+  for (const characterId of ["character-x1", "character-x2", "character-x3"]) await post(request, ash.token, batch({ characterId, streamKey: `combat:${characterId}:cb-1` }));
+  const warnings = [];
+  const warn = console.warn;
+  console.warn = (line) => warnings.push(String(line));
+  try {
+    withGuildDatabase((db) => {
+      const device = db.prepare("SELECT device_id FROM guildweaver_telemetry_records WHERE event_type = 'combat_encounter_batch'").get().device_id;
+      assert.deepEqual(pruneCombatRawRecordsInDatabase(db, device, { keepPending: 1 }), { processed: 0, pending: 2 });
+      const left = db.prepare("SELECT character_id FROM guildweaver_telemetry_records WHERE event_type = 'combat_encounter_batch' AND character_id LIKE '%character-x%'").all();
+      assert.equal(left.length, 1);
+      assert.match(left[0].character_id, /character-x3/, "the newest pending batch is kept");
+    });
+  } finally { console.warn = warn; }
+  assert.ok(warnings.some((line) => line.includes("combat_pending_batches_dropped")));
+}));
+
+test("combat uploads pause with 423 while the storage controller has paused for the disk", () => withHttpApp(async ({ request }) => {
+  const ash = await connect(request, ASH);
+  await syncCharacter(request, ash.token, "character-rook", "Rook");
+  const setGate = (state, reason) => withGuildDatabase((db) => db.prepare(`UPDATE archive_storage_controller SET state = ?, reason = ?,
+    blizzard = ?, addon = ?, throttle = ?, updated_at = ? WHERE id = 1`).run(state, reason, state === "paused" ? 0 : 1, state === "paused" ? 0 : 1,
+    state === "paused" ? 0 : state === "throttled" ? 0.5 : 1, Math.floor(Date.now() / 1000)));
+  const records = () => withGuildDatabase((db) => db.prepare("SELECT COUNT(*) AS n FROM guildweaver_telemetry_records WHERE event_type = 'combat_encounter_batch'").get().n);
+
+  for (const reason of ["disk_low", "runway_short", "wal_large"]) {
+    setGate("paused", reason);
+    const paused = await post(request, ash.token, fixture);
+    assert.equal(paused.status, 423, reason);
+    assert.equal(paused.headers.get("retry-after"), "900");
+    assert.deepEqual(paused.json, { error: "combat_ingestion_paused", outcome: "paused", source: "combat", state: "paused", reason, retryAfterSeconds: 900 });
+  }
+  assert.equal(records(), 0, "nothing stored while paused");
+
+  // Auction House reasons and throttling do not stop combat summaries.
+  setGate("paused", "market_budget");
+  assert.equal((await post(request, ash.token, fixture)).status, 201);
+  setGate("throttled", "disk_low");
+  assert.equal((await post(request, ash.token, batch({ encounters: [{ ...BOSS, encounterKey: encounterKey(1) }] }))).status, 201);
+  // Other telemetry is untouched by the combat check.
+  setGate("paused", "disk_low");
+  await syncCharacter(request, ash.token, "character-rook", "Rook");
 }));
 
 test("links encounters to the character's dungeon run by hint or by time window, in either order", () => withHttpApp(async ({ request }) => {
