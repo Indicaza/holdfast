@@ -58,6 +58,7 @@ All arrays have a maximum length and are sorted by importance. The Bridge drops 
   "outcome": "kill|wipe|death|victory|incomplete|unknown",
   "encounter": { "encounterId": 1234, "name": "Boss", "difficultyId": 1, "groupSize": 5 } | null,
   "zone": { "instanceId": 389, "uiMapId": 213, "name": "Ragefire Chasm" } | null,
+  "dungeonRunId": "dungeon-…" | null,  // the addon's run whose window (server epoch ±120 s) contains startedAt, read from SavedVariables dungeon.history/active; a hint holdfast re-checks
   "player": {
     "level": 42,                       // COMBATANT_INFO / advanced block, when known
     "classId": 1, "specId": null,
