@@ -1,0 +1,595 @@
+/* Combat Lab: flat panels, hairlines, small type. Gold only on the
+   character's name and panel titles; numbers in the body colour. */
+
+.cl {
+  --cl-title: "Friz Quadrata", "Friz Quadrata TT", Georgia, serif;
+}
+
+.cl-for {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  margin: 0;
+}
+
+.cl-for__name {
+  color: var(--gw-accent);
+  font-family: var(--cl-title);
+  font-size: 1.15rem;
+}
+
+.cl-for__facts,
+.cl-muted {
+  color: var(--gw-faint);
+}
+
+.cl-for__facts {
+  font-size: 12.5px;
+}
+
+.cl-muted em,
+em.cl-muted {
+  font-style: italic;
+}
+
+.cl .cl-panel .gw-panel__head h2,
+.cl-modal__head h2 {
+  color: var(--gw-accent);
+  font-family: var(--cl-title);
+  font-size: 1.05rem;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.cl .cl-panel {
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  background: var(--gw-panel);
+}
+
+.cl .cl-panel .gw-panel__actions {
+  gap: 0.6rem;
+}
+
+.cl-line {
+  margin: 0;
+  color: var(--gw-dim);
+  font-size: 13px;
+}
+
+.cl-line--warn,
+.cl-warn {
+  color: var(--gw-warn);
+}
+
+.cl-pad {
+  padding: 1rem 1.25rem 1.25rem;
+}
+
+.cl code {
+  padding: 0 0.3rem;
+  border: 1px solid var(--gw-line);
+  border-radius: 4px;
+  background: var(--gw-bg-2);
+  color: var(--gw-text);
+  font-size: 12px;
+}
+
+/* Provenance and confidence: words, not badges. */
+.cl-prov {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  padding: 0 0.4rem;
+  border: 1px solid var(--gw-line-2);
+  border-radius: 4px;
+  color: var(--gw-dim);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.cl-prov small {
+  color: var(--gw-faint);
+  font-weight: 500;
+}
+
+.cl-prov--simulated { border-color: rgba(124, 179, 255, 0.35); }
+.cl-prov--estimated { border-color: rgba(240, 180, 86, 0.35); }
+
+.cl-conf {
+  color: var(--gw-faint);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.cl-conf--low { color: var(--gw-warn); }
+
+/* Facts in a row of hairline cells. */
+.cl-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 1px;
+  margin: 0 0 1rem;
+  overflow: hidden;
+  border: 1px solid var(--gw-line);
+  border-radius: var(--gw-radius-sm);
+  background: var(--gw-line);
+}
+
+.cl-facts > div {
+  padding: 0.55rem 0.8rem;
+  background: var(--gw-panel);
+}
+
+.cl-facts dt {
+  color: var(--gw-faint);
+  font-size: 11.5px;
+}
+
+.cl-facts dd {
+  margin: 0.1rem 0 0;
+  color: var(--gw-text);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.cl-facts dd small {
+  color: var(--gw-faint);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.cl-facts--wide dd {
+  font-size: 13px;
+}
+
+.cl-caption {
+  padding-bottom: 0.5rem;
+  color: var(--gw-faint);
+  font-size: 12px;
+  text-align: left;
+  caption-side: top;
+}
+
+.cl-table th[scope="row"] {
+  color: var(--gw-text);
+  font-weight: 600;
+}
+
+.cl-rate {
+  display: inline-grid;
+  justify-items: end;
+}
+
+.cl-rate small,
+.cl-sample {
+  display: block;
+  color: var(--gw-faint);
+  font-size: 11px;
+}
+
+.cl-trend {
+  max-width: 18rem;
+  color: var(--gw-dim);
+  font-size: 12px;
+}
+
+.cl-trend--up { color: var(--gw-ok); }
+.cl-trend--down { color: var(--gw-bad); }
+
+.cl-nowrap {
+  white-space: nowrap;
+}
+
+/* Deaths and auras: quiet rows. */
+.cl-deaths,
+.cl-auras {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cl-deaths li,
+.cl-auras li {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 0.8fr) auto;
+  gap: 0.75rem;
+  align-items: baseline;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--gw-line);
+  font-size: 13px;
+}
+
+.cl-auras li {
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto;
+}
+
+.cl-deaths li:last-child,
+.cl-auras li:last-child {
+  border-bottom: 0;
+}
+
+.cl-deaths__count,
+.cl-num {
+  color: var(--gw-dim);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* History: a fixed-height list that scrolls inside its panel. */
+.cl-scroll {
+  height: clamp(18rem, calc(100dvh - var(--nav-height, 0px) - var(--gw-top-height) - 15rem), 44rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.cl-history tbody tr.is-link:focus-within {
+  background: var(--gw-hover);
+}
+
+.cl-row-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--gw-text);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cl-row-button:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.cl-outcome {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.cl-outcome--ok { color: var(--gw-ok); }
+.cl-outcome--bad { color: var(--gw-bad); }
+.cl-outcome--quiet { color: var(--gw-faint); }
+
+.cl-more {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1.25rem;
+  font-size: 12.5px;
+}
+
+/* The encounter dialog. */
+.modal__panel--combat {
+  width: min(100%, 58rem);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 12px;
+  background: #101318;
+  box-shadow: 0 1.5rem 4rem rgba(0, 0, 0, 0.55);
+}
+
+.modal__panel--combat .modal__body {
+  padding: 0;
+}
+
+.modal__panel--combat .modal__close {
+  top: 0.75rem;
+  right: 0.75rem;
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: #a1a9b6;
+  font-size: 1.3rem;
+}
+
+.modal__panel--combat .modal__close::before,
+.modal__panel--combat .modal__close::after { display: none; }
+
+.modal__panel--combat .modal__close:hover,
+.modal__panel--combat .modal__close:focus-visible {
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #e7e9ee;
+}
+
+.cl-modal {
+  padding: 1.1rem 1.25rem 1.4rem;
+  color: var(--gw-text);
+  font-family: var(--gw-font);
+  font-size: 13px;
+}
+
+.cl-modal__head {
+  margin: 0 2.5rem 1rem 0;
+}
+
+.cl-modal__head h2 {
+  margin: 0;
+}
+
+.cl-modal__head p {
+  margin: 0.15rem 0 0;
+  color: var(--gw-faint);
+  font-size: 12.5px;
+}
+
+.cl-h3,
+.cl-caveats h3 {
+  margin: 0 0 0.5rem;
+  color: var(--gw-dim);
+  font-family: var(--gw-font);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.cl-caveats {
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--gw-line);
+  border-radius: var(--gw-radius-sm);
+  background: var(--gw-bg-2);
+}
+
+.cl-caveats ul,
+.cl-notes ul {
+  margin: 0;
+  padding-left: 1.1rem;
+  color: var(--gw-dim);
+  font-size: 12.5px;
+}
+
+.cl-share {
+  display: inline-block;
+  width: 5rem;
+  height: 4px;
+  margin-right: 0.45rem;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--gw-line);
+  vertical-align: middle;
+}
+
+.cl-share i,
+.cl-frontier__bar i {
+  display: block;
+  height: 100%;
+  background: var(--gw-dim);
+}
+
+/* Shopping. */
+.cl-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
+.cl-field {
+  display: grid;
+  gap: 0.3rem;
+  min-width: 10rem;
+  color: var(--gw-faint);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.cl-field--narrow {
+  min-width: 0;
+  width: 7.5rem;
+}
+
+.cl-input input[aria-invalid="true"] {
+  color: var(--gw-warn);
+}
+
+.cl-unit {
+  color: var(--gw-faint);
+  font-size: 12px;
+}
+
+.cl-hint {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--gw-faint);
+  font-size: 12px;
+}
+
+.cl-buy {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cl-buy__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 9rem;
+  gap: 0.35rem 1rem;
+  align-items: center;
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--gw-line);
+}
+
+.cl-buy__row:last-child {
+  border-bottom: 0;
+}
+
+.cl-buy__item {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.cl-buy__source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.4rem;
+  padding-left: calc(32px + 0.55rem);
+  color: var(--gw-faint);
+  font-size: 12px;
+}
+
+.cl-buy__price {
+  font-variant-numeric: tabular-nums;
+}
+
+.cl-buy__gain {
+  display: grid;
+  justify-items: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.cl-buy__gain small {
+  color: var(--gw-faint);
+  font-size: 11.5px;
+}
+
+.cl-buy__caveats {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0 0 0 calc(32px + 0.55rem);
+  list-style: none;
+}
+
+.cl-buy__caveats li {
+  padding: 0 0.4rem;
+  border: 1px solid var(--gw-line);
+  border-radius: 4px;
+  color: var(--gw-faint);
+  font-size: 11px;
+}
+
+.cl-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.85rem;
+  font-size: 12.5px;
+}
+
+.cl-frontier {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cl-frontier li {
+  display: grid;
+  grid-template-columns: 7rem minmax(6rem, 14rem) 4.5rem minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--gw-line);
+  font-size: 12.5px;
+}
+
+.cl-frontier li:last-child {
+  border-bottom: 0;
+}
+
+.cl-frontier li:last-child .cl-frontier__bar i {
+  background: var(--gw-accent);
+}
+
+.cl-frontier__cost,
+.cl-frontier__value {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.cl-frontier__bar {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--gw-line);
+}
+
+.cl-frontier__items {
+  overflow: hidden;
+  color: var(--gw-faint);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cl-notes {
+  color: var(--gw-faint);
+  font-size: 12.5px;
+}
+
+.cl-notes summary {
+  cursor: pointer;
+}
+
+.cl-notes ul {
+  margin-top: 0.5rem;
+}
+
+/* Simulation. */
+.cl-sim__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.6rem;
+  margin: 0;
+  font-size: 13px;
+}
+
+.cl-sim__status span {
+  color: var(--gw-faint);
+}
+
+.cl-sim__table {
+  max-width: 32rem;
+}
+
+.cl-attribution {
+  margin: 1rem 0 0;
+  color: var(--gw-faint);
+  font-size: 11.5px;
+}
+
+.cl-empty {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 62ch;
+}
+
+.cl-empty__how {
+  margin: 0;
+  color: var(--gw-faint);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+@media (max-width: 46rem) {
+  .cl-buy__row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .cl-buy__gain {
+    grid-column: 2;
+  }
+
+  .cl-frontier li {
+    grid-template-columns: 6rem minmax(0, 1fr) 4rem;
+  }
+
+  .cl-frontier__items {
+    grid-column: 1 / -1;
+  }
+
+  .cl-deaths li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}

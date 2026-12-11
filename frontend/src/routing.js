@@ -98,7 +98,7 @@ export function hiddenGuildPathname(pathname, mode = 'off') {
 }
 
 export const WORKSPACE_HOME = '/dashboard/dungeons'
-const DASHBOARD_SECTIONS = ['auctions', 'characters', 'dungeons', 'sync']
+const DASHBOARD_SECTIONS = ['auctions', 'characters', 'combat', 'dungeons', 'sync']
 const WORKSPACE_ALIASES = {
   '/dashboard/professions': { section: 'characters', view: 'professions' },
   '/dashboard/farming': { section: 'map', view: 'drops' },
