@@ -9,6 +9,7 @@ import {
   readQuestsFromDatabase,
 } from "../src/Quest/questRepository.js";
 import { seedDevelopmentCharacters } from "./seedDevelopmentCharacters.js";
+import { seedDevelopmentCombat } from "./seedDevelopmentCombat.js";
 import { seedDevelopmentFarming } from "./seedDevelopmentFarming.js";
 import { seedDevelopmentGuilds } from "./seedDevelopmentGuilds.js";
 import { HOLDFAST_GUILD_ID } from "../src/Guild/guildScope.js";
@@ -188,6 +189,7 @@ async function run() {
   });
 
   await seedDevelopmentCharacters();
+  seedDevelopmentCombat();
   seedDevelopmentFarming();
   seedDevelopmentGuilds();
 

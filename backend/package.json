@@ -16,6 +16,7 @@
     "dev:seed:farming": "node scripts/seedDevelopmentFarming.js",
     "dev:seed:guilds": "node scripts/seedDevelopmentGuilds.js",
     "dev:seed:dungeons": "node scripts/seedDevelopmentDungeons.js",
+    "dev:seed:combat": "node scripts/seedDevelopmentCombat.js",
     "start": "node src/index.js",
     "lint": "node scripts/checkSyntax.js",
     "backup": "node scripts/backupData.js",

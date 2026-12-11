@@ -105,6 +105,8 @@ Snapshots go through the same pairing, sync, and telemetry repositories as the G
 
 It also seeds about 21,000 synthetic gathering observations for **GuildOS → Farming** (`npm run dev:seed:farming` runs just that part): Peacebloom, Silverleaf, Briarthorn, Mageroyal, Earthroot, a 14-gather Kingsblood sample and a Copper Vein, with Frilled Lichen rates that vary by Herbalism skill, Bountiful Harvest rank, zone and build. Item ids and icons are real; the rates are invented. Re-running adds nothing.
 
+It also seeds **Combat Lab** data for the Commander persona's level 60 Warrior, Casey (`npm run dev:seed:combat` runs just that part): 18 combat encounters over the last 52 days through the same `combat_encounter_batch` ingest as the Bridge, and a few auction prices on Casey's faction house so "What should I buy" has something to plan with (for Casey and the level 48 Caseyheals). Spell, creature and item IDs are real; the numbers are invented. Sign in at `/api/dev/login/commander`, choose Casey in the sidebar and open `/dashboard/combat`. Simulations queue but expire after 10 minutes unless a paired Bridge with the engine installed picks them up.
+
 To add a real capture, save its `talent_tree_definition` envelope into `seed/devData/talentTrees/` and delete the matching `synthetic-*.json`. Then re-run `node scripts/devData/recordGameData.mjs <community-listfile.csv>` (from [wowdev/wow-listfile](https://github.com/wowdev/wow-listfile/releases)) to refresh item and icon data, and `npm run dev:seed`. Re-running `buildSyntheticTalentTrees.mjs <community-listfile.csv>` regenerates synthetic trees only for classes without a capture.
 
 ## Real Discord development
