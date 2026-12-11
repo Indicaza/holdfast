@@ -22,6 +22,7 @@ import { decodeTelemetryJson, encodeTelemetryJson, parseTelemetryJson } from "..
 import { composeProfessions, composedSnapshot } from "./composeArmory.js";
 import { identityFromTelemetry, sectionsFromTelemetry } from "./projectors.js";
 import { ensureCharacterReadModelSchema } from "./readModelSchema.js";
+import { replayPendingCombatEncountersInDatabase } from "../../CombatLab/combatEncounterRepository.js";
 import { applyTalentDefinitionInDatabase, readCharacterSectionsInDatabase } from "./sectionStore.js";
 
 export { applyTalentDefinitionInDatabase };
@@ -342,6 +343,8 @@ export function replayPendingTelemetryInDatabase(db, { memberId, rawCharacterId,
       sourceRevision: row.revision,
     });
   }
+  // Combat encounter batches wait in their raw records (CombatLab).
+  replayPendingCombatEncountersInDatabase(db, { memberId, rawCharacterId, characterId });
 }
 
 /**

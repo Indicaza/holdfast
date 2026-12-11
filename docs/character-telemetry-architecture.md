@@ -131,3 +131,17 @@ The source browser and modal pick it up unchanged.
 `GET /api/intelligence/farming/sources/:sourceKey/locations` returns up to 2,000 aggregated map points (default 500), with optional mapId/realm/region/build filters. Coordinates use UI map ids and `[0,1]` normalized positions; response points round to four decimal places while the facts retain the collector's five decimals. Locations describe `player_at_cast`, not exact object positions. Missing, null, partial, nonfinite, unsupported-system and out-of-range positions are excluded. `truncated` indicates further map cells exist. Responses include realm/build context and observation counts, not player identities or movement trails. Both endpoints require authentication.
 
 Deployment order: website first, bridge contract tests second, addon third. Existing envelope/SavedVariables versions and gathering events remain compatible. Migration 10 adds session/context fields without changing previous migration bodies or deleting data. Old observations remain useful for drop tables; they are not retroactively assigned invented farming durations.
+
+## Combat encounters (Combat Lab)
+
+`combat_encounter_batch` (contract C1, `docs/combat-lab/contracts.md`) is an
+event domain like `dungeon_run`. `Telemetry/handlers/combatEncounterBatch.js`
+refuses a batch that is not one (400), keeps an unknown
+`payloadSchemaVersion` raw and ignores it, and hands the rest to
+`CombatLab/combatEncounterRepository.js`, which rebuilds each summary field by
+field (`combatEncounterModel.js`) and upserts it into `combat_encounters`
+against the uploader's own character. A batch for a character the website
+does not know yet waits in its raw record and is replayed from
+`replayPendingTelemetryInDatabase`; the response's `combat.status` says
+`pending_character`. Raw combat batches are bounded to the newest 50 per
+device. Reads go through `CombatLab/services/` (REST `/api/combat-lab`).

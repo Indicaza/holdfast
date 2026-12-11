@@ -109,6 +109,8 @@ export function createTelemetryRouter() {
         telemetryHandler: result.handlerName,
         characterStatus: canonicalCharacterId ? "associated" : null,
         characterId: canonicalCharacterId || result.rawCharacterId || null,
+        // What a combat_encounter_batch did with each encounter (Combat Lab).
+        ...(result.recordedEvent?.combat ? { combat: result.recordedEvent.combat } : {}),
       });
     } catch (error) {
       console.error("Unable to ingest Guildweaver telemetry", error);
