@@ -13,7 +13,7 @@ const DOMAINS = [
   [/^combat_/, 'combat'],
   [/^dungeon_|^atlas_editorial_|^atlas_media$/, 'dungeons'],
   [/^public_game_|^game_data_catalog$|^game_icon_|^icon_/, 'game_definitions'],
-  [/^guildweaver_(devices|pairings)$/, 'devices'],
+  [/^guildweaver_(devices|pairings)$|^api_access_tokens$/, 'devices'],
   [/^(members|member_|guild|guilds|guild_|billets|rank_authority|assignments|quests?|quest_|objectives|contribution_|reward_items|notifications|audit_events)/, 'guild_operations'],
 ]
 

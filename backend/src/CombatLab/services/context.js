@@ -5,7 +5,7 @@
 // scopes and limits are enforced once, here and in the services.
 // See docs/combat-lab/contracts.md (C2).
 
-import { withGuildDatabase } from "../../Data/database.js";
+import { withGuildDatabase, withGuildTransaction } from "../../Data/database.js";
 
 export const SCOPES = Object.freeze({
   read: "read",
@@ -54,6 +54,12 @@ export function requireScope(ctx, scope) {
 // composed services) or on the shared connection.
 export function useDatabase(ctx, fn) {
   return ctx?.db ? fn(ctx.db) : withGuildDatabase(fn);
+}
+
+// The same for writes: one transaction on the shared connection, or the
+// caller's handle when it already holds one.
+export function useTransaction(ctx, fn) {
+  return ctx?.db ? fn(ctx.db) : withGuildTransaction(fn);
 }
 
 // A character the actor does not own does not exist, as far as they can tell.
