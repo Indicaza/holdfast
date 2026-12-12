@@ -15,6 +15,7 @@ import { lootRollTelemetryHandler } from "./handlers/lootRoll.js";
 import { dungeonLootTelemetryHandler } from "./handlers/dungeonLoot.js";
 import { lootCatalogSnapshotTelemetryHandler } from "./handlers/lootCatalogSnapshot.js";
 import { questStateTelemetryHandler } from "./handlers/questState.js";
+import { combatEncounterBatchTelemetryHandler } from "./handlers/combatEncounterBatch.js";
 
 const handlers = new Map(
   [
@@ -35,6 +36,7 @@ const handlers = new Map(
     dungeonLootTelemetryHandler,
     lootCatalogSnapshotTelemetryHandler,
     questStateTelemetryHandler,
+    combatEncounterBatchTelemetryHandler,
   ].map((handler) => [handler.eventType, handler]),
 );
 

@@ -20,6 +20,7 @@ import { createGuildweaverAdminRouter } from "./Character/guildweaverAdminRouter
 import { createIntelligenceRouter } from "./Character/intelligenceRouter.js";
 import { createPublicAtlasRouter } from "./Atlas/publicAtlas.js";
 import { createFarmingRouter } from "./Economy/farmingRouter.js";
+import { createCombatLabRouter } from "./CombatLab/combatLabRouter.js";
 import { guildFeaturesEnabled, guildFeaturesMode, requireGuildFeatures } from "./Features/guildFeatures.js";
 import { createBlizzardGameDataProvider } from "./GameData/blizzardGameDataProvider.js";
 import { createBlizzardIconMediaResolver } from "./GameData/blizzardIconMedia.js";
@@ -296,6 +297,7 @@ export function createApp({ discordAuthOptions, developmentAuthOptions, publicGa
     : createBlizzardIconMediaResolver();
   app.use("/api/intelligence", createIntelligenceRouter({ gameDataProvider, iconMediaResolver }));
   app.use("/api/player", createPlayerRouter({ provider: gameDataProvider, icons: iconMediaResolver }));
+  app.use("/api/combat-lab", createCombatLabRouter());
   app.use("/api/market", createRateLimiter({ name: "market", windowMs: 60000, max: 300 }), createMarketRouter({ refresher: marketRefresher, providerConfig: marketProviderConfig }));
   app.use("/api/admin/guildweaver", createGuildweaverAdminRouter());
   // The Dungeon Content Studio (site.admin only): editorial overrides of the atlas.
