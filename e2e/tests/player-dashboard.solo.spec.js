@@ -115,7 +115,7 @@ test('a new player follows the first-run checklist to their first sync, then see
   await rail(page).getByRole('link', { name: 'World Atlas' }).click()
   await expect(page).toHaveURL(/\/map(\?|$)/)
   await expect(heading(page)).toHaveText('World Atlas')
-  await expect(rail(page).getByRole('link')).toHaveCount(7)
+  await expect(rail(page).getByRole('link')).toHaveCount(8)
   await expect(rail(page).getByRole('link', { name: 'World Atlas' })).toHaveAttribute('aria-current', 'page')
   await expect(tabs.getByRole('link', { name: 'My gathering' })).toBeVisible()
   const layers = page.getByRole('region', { name: 'Map layer controls' })
