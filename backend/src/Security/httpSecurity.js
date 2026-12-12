@@ -138,10 +138,14 @@ function pruneExpiredBuckets(now) {
   }
 }
 
+// `key(req)` buckets requests by something other than the client address
+// (an access token, for example); it falls back to the address when it
+// returns nothing.
 export function createRateLimiter({
   name,
   windowMs = 10 * 60 * 1000,
   max = 60,
+  key: keyOf = null,
 } = {}) {
   if (!name) {
     throw new Error("Rate limiter name is required");
@@ -151,7 +155,8 @@ export function createRateLimiter({
     const now = Date.now();
     pruneExpiredBuckets(now);
 
-    const key = rateLimitKey(req, name);
+    const custom = keyOf ? keyOf(req) : null;
+    const key = custom ? `${name}:key:${custom}` : rateLimitKey(req, name);
     let bucket = rateBuckets.get(key);
 
     if (!bucket || bucket.resetAt <= now) {

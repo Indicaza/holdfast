@@ -15,6 +15,7 @@ const INGESTION = [
   ['telemetry_transport', 'guildweaver_telemetry_records', 'received_at'],
   ['character_state', 'character_snapshot_ingests', 'received_at'],
   ['economy_loot', 'economic_observations', 'captured_at'],
+  ['combat', 'combat_encounters', 'received_at'],
   ['auction_house', 'market_snapshots', 'observed_at'],
 ]
 

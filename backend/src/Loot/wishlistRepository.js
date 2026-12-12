@@ -242,14 +242,15 @@ function write(memberId, characterId, change) {
 
 // Adds an item to the wishlist (or updates the entry it already has).
 // Only items the website knows by name can be wished for: a typo'd id
-// would otherwise sit on the list, and in the game, as nothing.
-export function putWishlistItem({ memberId, characterId, itemKey, variant, ...input }) {
+// would otherwise sit on the list, and in the game, as nothing. `origin`
+// says who added a new entry ("manual", or "ai_import" for an AI assistant).
+export function putWishlistItem({ memberId, characterId, itemKey, variant, origin = "manual", ...input }) {
   const key = wishlistItemKey(itemIdOfKey(itemKey), variant || itemKey);
   const clean = cleanWishlistFields(input, { partial: true });
   if (!key || clean.error) return { status: "invalid" };
   return write(memberId, characterId, (db, character, now) => {
     if (!lootItemFactsInDatabase(db, [itemIdOfKey(key)])(itemIdOfKey(key)).nameKnown) return "unknown-item";
-    return upsertWishlistItemInDatabase(db, { memberId: text(memberId), character, itemKey: key, fields: clean.fields, now });
+    return upsertWishlistItemInDatabase(db, { memberId: text(memberId), character, itemKey: key, fields: clean.fields, origin, now });
   });
 }
 
