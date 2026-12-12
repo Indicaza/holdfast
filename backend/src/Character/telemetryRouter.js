@@ -6,6 +6,7 @@ import { publishPlayerChanged } from "../Live/playerChangeEvents.js";
 import { authenticateGuildweaverDevice } from "./guildweaverDeviceRepository.js";
 import { ingestTelemetry } from "./Telemetry/ingestTelemetry.js";
 import { AUCTION_PAUSED_RETRY_SECONDS, auctionScanAdmission } from "./Telemetry/handlers/auctionScan.js";
+import { COMBAT_PAUSED_RETRY_SECONDS, combatEncounterAdmission } from "./Telemetry/handlers/combatEncounterBatch.js";
 
 function bearerToken(req) {
   const authorization = String(req.get("Authorization") || "");
@@ -48,6 +49,18 @@ export function createTelemetryRouter() {
           res.set("Cache-Control", "no-store");
           res.status(423).json({ error: "auction_ingestion_paused", outcome: "paused", source: "addon_scan",
             state: admission.state, reason: admission.reason, retryAfterSeconds: AUCTION_PAUSED_RETRY_SECONDS });
+          return;
+        }
+      }
+      if (req.body?.envelope?.eventType === "combat_encounter_batch") {
+        // Same answer as a paused auction scan, before anything is stored:
+        // the disk is low, so the Bridge keeps the batch and retries later.
+        const admission = combatEncounterAdmission();
+        if (!admission.allowed) {
+          res.set("Retry-After", String(COMBAT_PAUSED_RETRY_SECONDS));
+          res.set("Cache-Control", "no-store");
+          res.status(423).json({ error: "combat_ingestion_paused", outcome: "paused", source: "combat",
+            state: admission.state, reason: admission.reason, retryAfterSeconds: COMBAT_PAUSED_RETRY_SECONDS });
           return;
         }
       }
@@ -109,6 +122,8 @@ export function createTelemetryRouter() {
         telemetryHandler: result.handlerName,
         characterStatus: canonicalCharacterId ? "associated" : null,
         characterId: canonicalCharacterId || result.rawCharacterId || null,
+        // What a combat_encounter_batch did with each encounter (Combat Lab).
+        ...(result.recordedEvent?.combat ? { combat: result.recordedEvent.combat } : {}),
       });
     } catch (error) {
       console.error("Unable to ingest Guildweaver telemetry", error);

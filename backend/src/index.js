@@ -26,6 +26,7 @@ import { createStartupLifecycle, notReadyHandler, startEventLoopStallMonitor } f
 import { createStorageObservatory } from "./Production/storageObservatory.js";
 import { startArchiveSealer } from "./Archive/ledgerSealer.js";
 import { startStorageController } from "./Archive/storageControllerRunner.js";
+import { startSimJobHousekeeping } from "./CombatLab/services/simulationService.js";
 import { createStorageMetricsSampler } from "./Archive/storageControllerMetrics.js";
 
 dotenv.config();
@@ -223,6 +224,9 @@ try {
   stops.push(startDiscordBilletReconciler());
   stops.push(startOffsiteBackupScheduler());
   stops.push(startReadModelCompaction());
+  // Combat Lab simulation jobs: expiry (bridge_offline), lease recovery and
+  // the 14-day prune, once a minute (also run on every job access).
+  stops.push(startSimJobHousekeeping());
   stops.push(storageObservatory.start());
   // gw-archive/2: journaled Auction House changes become immutable batches
   // for registered replicas (ARCHIVE_SEALER=off disables it).

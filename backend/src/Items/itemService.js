@@ -13,10 +13,12 @@
 //
 // Prices are asking prices people listed, never completed sales.
 
-import { withGuildDatabase } from "../Data/database.js";
+import { withGuildDatabase, withGuildTransaction } from "../Data/database.js";
 import { publicGameScopes, readPublicItem } from "../GameData/publicGameDataRepository.js";
 import { costToBuy, itemVariantKey } from "../Market/marketModel.js";
-import { itemsInDatabase, readItemAnalysis, readItemMarket, readItemSeries, readPricesInDatabase } from "../Market/marketRepository.js";
+import { likePattern, searchKey, searchTokens } from "../Market/marketCategories.js";
+import { catalogBehindInDatabase, itemsInDatabase, readItemAnalysis, readItemMarket, readItemSeries, readPricesInDatabase,
+  syncMarketCatalogInDatabase } from "../Market/marketRepository.js";
 
 const MARKET_KEY = /^(game|api):[a-z0-9:._-]{1,150}$/;
 
@@ -165,3 +167,39 @@ export function readItemIntelligence({ key, marketKey = "", range = "7d", includ
   };
 }
 
+
+// Items the website knows (every item any game data named), by name or id,
+// best match first: exact name, then names starting with the text, then
+// names containing every word. `offset`/`limit` page through the matches;
+// `total` counts them all. Optional floors and ceilings on required level
+// and a minimum quality.
+export function searchItems({ q = "", offset = 0, limit = 10, minRequiredLevel = null, maxRequiredLevel = null, minQuality = null } = {}) {
+  const query = String(q ?? "").trim().slice(0, 100);
+  const byId = /^\s*#?\d+\s*$/.test(query) ? Number(query.replace(/\D/g, "")) : null;
+  const tokens = byId ? [] : searchTokens(query);
+  if (!byId && !tokens.length) return { total: 0, items: [] };
+  try {
+    if (withGuildDatabase((db) => catalogBehindInDatabase(db))) withGuildTransaction((db) => syncMarketCatalogInDatabase(db, { limit: 500 }));
+  } catch (error) {
+    // A busy database never fails a search; the background sync catches up.
+    if (!/busy|locked/i.test(String(error?.message))) throw error;
+  }
+  const where = ["name <> ''"];
+  const params = [];
+  if (byId) { where.push("item_id = ?"); params.push(byId); }
+  for (const token of tokens) { where.push("search_name LIKE ? ESCAPE '\\'"); params.push(likePattern(token)); }
+  for (const [value, sql] of [[minRequiredLevel, "COALESCE(required_level, 0) >= ?"], [maxRequiredLevel, "COALESCE(required_level, 0) <= ?"], [minQuality, "COALESCE(quality_id, 1) >= ?"]]) {
+    if (Number.isInteger(value)) { where.push(sql); params.push(value); }
+  }
+  const phrase = searchKey(query);
+  const rank = byId ? "0" : "CASE WHEN search_name = ? THEN 0 WHEN search_name LIKE ? ESCAPE '\\' THEN 1 ELSE 2 END";
+  const rankParams = byId ? [] : [phrase, likePattern(phrase, { prefix: true })];
+  const size = Math.min(50, Math.max(1, Math.trunc(Number(limit)) || 10));
+  const skip = Math.max(0, Math.trunc(Number(offset)) || 0);
+  return withGuildDatabase((db) => {
+    const total = Number(db.prepare(`SELECT COUNT(*) AS n FROM market_item_meta WHERE ${where.join(" AND ")}`).get(...params).n);
+    const ids = db.prepare(`SELECT item_id FROM market_item_meta WHERE ${where.join(" AND ")}
+      ORDER BY ${rank}, COALESCE(quality_id, 0) DESC, name COLLATE NOCASE, item_id LIMIT ? OFFSET ?`).all(...params, ...rankParams, size, skip).map((row) => row.item_id);
+    return { total, items: readItems(ids) };
+  });
+}

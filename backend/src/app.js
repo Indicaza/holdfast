@@ -20,6 +20,8 @@ import { createGuildweaverAdminRouter } from "./Character/guildweaverAdminRouter
 import { createIntelligenceRouter } from "./Character/intelligenceRouter.js";
 import { createPublicAtlasRouter } from "./Atlas/publicAtlas.js";
 import { createFarmingRouter } from "./Economy/farmingRouter.js";
+import { createCombatLabRouter } from "./CombatLab/combatLabRouter.js";
+import { createSimBridgeRouter, simBridgeBodyParsers } from "./CombatLab/simBridgeRouter.js";
 import { guildFeaturesEnabled, guildFeaturesMode, requireGuildFeatures } from "./Features/guildFeatures.js";
 import { createBlizzardGameDataProvider } from "./GameData/blizzardGameDataProvider.js";
 import { createBlizzardIconMediaResolver } from "./GameData/blizzardIconMedia.js";
@@ -63,8 +65,10 @@ import { mountProductionFrontend } from "./Production/frontend.js";
 import { createStorageRouter } from "./Production/storageRouter.js";
 import { createBridgeAdmission } from "./Security/bridgeAdmission.js";
 import { redirectLegacyPaths } from "./Production/legacyRedirects.js";
+import { createAccessTokenRouter } from "./CombatLab/accessTokenRouter.js";
+import { createMcpRouter } from "./Mcp/mcpRouter.js";
 
-export function createApp({ discordAuthOptions, developmentAuthOptions, publicGameDataOptions, marketRefresher = null, marketProviderConfig = null, startupStatus = null, storageObservatory = null, bridgeAdmission = process.env.NODE_ENV !== "test" } = {}) {
+export function createApp({ discordAuthOptions, developmentAuthOptions, publicGameDataOptions, marketRefresher = null, marketProviderConfig = null, startupStatus = null, storageObservatory = null, bridgeAdmission = process.env.NODE_ENV !== "test", mcpOptions = {} } = {}) {
   const app = express();
   const TRUST_PROXY = parseTrustProxy(process.env.TRUST_PROXY);
   if (TRUST_PROXY !== false) {
@@ -73,6 +77,10 @@ export function createApp({ discordAuthOptions, developmentAuthOptions, publicGa
 
   app.disable("x-powered-by");
   app.use(securityHeaders);
+  // The MCP endpoint (docs/combat-lab/MCP.md) checks Origin and answers CORS
+  // itself and authenticates with bearer tokens only, so it comes before the
+  // site's CORS, body parsing and session middleware.
+  app.use("/mcp", createMcpRouter(mcpOptions));
   app.use(
     cors({
       origin: corsOrigin,
@@ -86,8 +94,10 @@ export function createApp({ discordAuthOptions, developmentAuthOptions, publicGa
     const archivePollAdmission = createBridgeAdmission({ capacity: 4, burst: 16, perSecond: 8 });
     const uploadAdmission = createBridgeAdmission({ capacity: 4, burst: 12, perSecond: 6 });
     const readAdmission = createBridgeAdmission({ capacity: 6, burst: 16, perSecond: 10 });
+    const simAdmission = createBridgeAdmission({ capacity: 4, burst: 12, perSecond: 6 });
     app.use("/api/bridge", (req, res, next) => {
       const route = req.path.toLowerCase().replace(/\/+$/, "");
+      if (route.startsWith("/sim/")) return simAdmission(req, res, next);
       if (route.startsWith("/archive/jobs/")) return archivePollAdmission(req, res, next);
       if (route.startsWith("/archive/")) return archiveAdmission(req, res, next);
       if (req.method === "POST" && ["/telemetry", "/characters/snapshot", "/quests/actions"].includes(route)) return uploadAdmission(req, res, next);
@@ -101,6 +111,13 @@ export function createApp({ discordAuthOptions, developmentAuthOptions, publicGa
     if (req.get("X-Guildweaver-Release") === "forever-live") return next();
     return res.status(409).json({ error: "forever_live_bridge_required" });
   });
+  // Simulation jobs (Combat Lab, contracts C4): every method needs the live
+  // release, since the job carries Forever character data.
+  app.use("/api/bridge/sim", (req, res, next) => {
+    if (req.get("X-Guildweaver-Release") === "forever-live") return next();
+    return res.status(409).json({ error: "forever_live_bridge_required" });
+  });
+  for (const [route, parser] of simBridgeBodyParsers()) app.post(route, parser);
   app.use(["/api/bridge/telemetry", "/api/bridge/characters/snapshot"], express.json({ limit: "4mb" }));
   // gw-archive/2 attestations: up to LIMITS.maxAttestationRecords (key, sha256) pairs.
   app.use("/api/bridge/archive/v2/attestations", express.json({ limit: "512kb" }));
@@ -121,6 +138,7 @@ export function createApp({ discordAuthOptions, developmentAuthOptions, publicGa
   app.use("/api/bridge", createCharacterRouter());
   app.use("/api/bridge", createGuildweaverQuestRouter());
   app.use("/api/bridge", createLootBridgeRouter());
+  app.use("/api/bridge", createSimBridgeRouter());
   app.use("/api", requireTrustedMutationOrigin);
 
   async function readiness(req, res) {
@@ -242,6 +260,8 @@ export function createApp({ discordAuthOptions, developmentAuthOptions, publicGa
   app.use("/api/game-data/v1/auction-house", createPublicMarketRouter());
   app.use("/api/game-data/v1", createPublicGameDataRouter({ ...(developmentAuthEnabled(developmentEnv) ? { iconMediaResolver: createDevelopmentIconMediaResolver() } : {}), ...publicGameDataOptions }));
   app.use("/api/notifications", createNotificationRouter());
+  // Personal access tokens for AI assistants (the /mcp endpoint).
+  app.use("/api/account/access-tokens", createAccessTokenRouter());
   // What the site offers right now. Public, for the production monitor and
   // tooling; the browser reads the same switch from index.html.
   app.get("/api/site", (req, res) => {
@@ -296,6 +316,7 @@ export function createApp({ discordAuthOptions, developmentAuthOptions, publicGa
     : createBlizzardIconMediaResolver();
   app.use("/api/intelligence", createIntelligenceRouter({ gameDataProvider, iconMediaResolver }));
   app.use("/api/player", createPlayerRouter({ provider: gameDataProvider, icons: iconMediaResolver }));
+  app.use("/api/combat-lab", createCombatLabRouter());
   app.use("/api/market", createRateLimiter({ name: "market", windowMs: 60000, max: 300 }), createMarketRouter({ refresher: marketRefresher, providerConfig: marketProviderConfig }));
   app.use("/api/admin/guildweaver", createGuildweaverAdminRouter());
   // The Dungeon Content Studio (site.admin only): editorial overrides of the atlas.
