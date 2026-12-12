@@ -119,7 +119,7 @@ test('player tools are platform routes, never guild slugs', () => {
   assert.equal(workspaceEntry('/dashboard/overview', '#player-setup'), '/dashboard/sync')
   assert.equal(workspaceEntry('/dashboard', '#gw-your-characters'), '/dashboard/characters')
   assert.equal(workspaceEntry('/dashboard', '#gw-community'), '/map')
-  for (const section of ['dungeons', 'characters', 'auctions', 'sync']) {
+  for (const section of ['dungeons', 'characters', 'combat', 'auctions', 'sync']) {
     assert.deepEqual(matchRoute(`/dashboard/${section}`), { name: 'dashboard', section })
   }
   assert.equal(matchRoute('/dashboard/overview/x'), null)

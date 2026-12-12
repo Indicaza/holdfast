@@ -53,6 +53,7 @@ import './PlayerApp.css'
 const AccountPage = lazy(() => import('../Account/Account.jsx'))
 const Items = lazy(() => import('../Items/Items.jsx'))
 const Guildweaver = lazy(() => import('../Guildweaver/Guildweaver.jsx'))
+const CombatLab = lazy(() => import('./CombatLab/CombatLab.jsx'))
 
 const NO_CHARACTERS = Object.freeze([])
 
@@ -60,6 +61,8 @@ const WORKSPACE_TABS = {
   characters: [['roster', 'Characters', 'characters'], ['professions', 'Professions', 'professions']],
   map: [['map', 'Map', 'map'], ['drops', 'Drop rates', 'farming'], ['gathering', 'My gathering', 'gathering']],
   sync: [['sync', 'Downloads & devices', 'sync'], ['account', 'Account & privacy', 'account']],
+  combat: [['overview', 'How am I doing', 'combat'], ['history', 'History', 'combat-history'], ['shopping', 'What should I buy', 'combat-shopping'],
+    ['simulation', 'Simulation', 'combat-simulation']],
 }
 
 function WorkspaceTabs({ tabs, active, server }) {
@@ -241,7 +244,7 @@ export default function PlayerDashboard({ section = 'dungeons', aliasView = '', 
   const visibleTabs = guest && section === 'map' ? tabs.filter(([id]) => id !== 'drops') : tabs
   const activeTab = visibleTabs?.find(([id]) => id === requestedView)?.[0] || visibleTabs?.[0]?.[0]
   const isMap = section === 'map' && activeTab === 'map'
-  const serverScoped = ['dungeons', 'map', 'auctions', 'characters'].includes(section)
+  const serverScoped = ['dungeons', 'map', 'auctions', 'characters', 'combat'].includes(section)
   const [characterParam, openCharacterParam] = useCharacterParam()
   const characterIsPageState = section === 'dungeons' || isMap
   const [armoryOnPage, setArmoryOnPage] = useState({ section: '', id: '' })
@@ -319,7 +322,7 @@ export default function PlayerDashboard({ section = 'dungeons', aliasView = '', 
   const expired = overview.error?.status === 401
   const paused = live.status === 'offline' || live.status === 'reconnecting'
   const error = session.authenticated && (overview.status === 'error' || overview.status === 'missing')
-  const usesOverview = section === 'auctions' || section === 'dungeons' || section === 'map' || section === 'characters' || (section === 'sync' && activeTab === 'sync')
+  const usesOverview = ['auctions', 'dungeons', 'map', 'characters', 'combat'].includes(section) || (section === 'sync' && activeTab === 'sync')
   const publicData = guest || (error && (isMap || ['auctions', 'dungeons'].includes(section)))
   const fill = (publicData || ready) && (isMap || section === 'auctions' || (section === 'dungeons' && journalFillsPage(queryString)))
   // Guests reach downloads through About Guildweaver.
@@ -335,6 +338,8 @@ export default function PlayerDashboard({ section = 'dungeons', aliasView = '', 
   else if (section === 'about') content = <Guildweaver hash={hash} />
   else if (section === 'sync' && activeTab === 'account') {
     content = guest ? <GuestPrompt title="Account & privacy" icon="user">Sign in to review your account and privacy settings. <a className="gw-link" href="/privacy">Read the privacy policy</a>.</GuestPrompt> : <AccountPage embedded />
+  } else if (guest && section === 'combat') {
+    content = <GuestPrompt title="Combat Lab" icon="bolt">Sign in to see how your own characters fight and what to buy next.</GuestPrompt>
   } else if (guest && (section === 'characters' || activeTab === 'gathering')) {
     const gathering = activeTab === 'gathering'
     content = <GuestPrompt title={gathering ? 'My gathering' : activeTab === 'professions' ? 'Your professions' : 'Your characters'}
@@ -345,6 +350,7 @@ export default function PlayerDashboard({ section = 'dungeons', aliasView = '', 
     content = <InstallPanel />
   } else if (ready || publicData) {
     if (section === 'dungeons') content = <PlayerDungeons guest={guest} server={publicData ? '' : server} queryString={queryString} characters={publicData ? [] : characters} />
+    else if (section === 'combat') content = <CombatLab tab={activeTab} />
     else if (section === 'auctions') content = <PlayerAuctions server={server} queryString={queryString} characters={publicData ? [] : activeFirst} />
     else if (isMap) {
       content = <PlayerMap queryString={queryString} openRequest={mapRequest} openLegacySource={publicData && requestedView === 'drops'} server={publicData ? '' : server} characters={publicData ? [] : activeFirst} />

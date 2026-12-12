@@ -67,14 +67,15 @@ test('guild features are off unless the server says otherwise', () => {
 })
 
 test('every dashboard view has a real route and keeps the chosen server', () => {
-  assert.deepEqual(DASHBOARD_VIEWS.map((view) => view.label), ['Dungeon Journal', 'World Atlas', 'Item Catalog', 'Auction House', 'Characters', 'Settings & Sync', 'About Guildweaver'])
-  assert.deepEqual(DASHBOARD_VIEWS.map((view) => view.group), ['explore', 'explore', 'explore', 'explore', 'personal', 'personal', 'about'])
+  assert.deepEqual(DASHBOARD_VIEWS.map((view) => view.label), ['Dungeon Journal', 'World Atlas', 'Item Catalog', 'Auction House', 'Characters', 'Combat Lab', 'Settings & Sync', 'About Guildweaver'])
+  assert.deepEqual(DASHBOARD_VIEWS.map((view) => view.group), ['explore', 'explore', 'explore', 'explore', 'personal', 'personal', 'personal', 'about'])
   for (const view of DASHBOARD_VIEWS) {
     assert.equal(matchRoute(dashboardHref(view.id))?.section, view.id)
   }
   assert.deepEqual(matchRoute('/map'), { name: 'dashboard', section: 'map' }, 'the map has its own address')
   assert.equal(matchRoute('/dashboard/map'), null)
   assert.equal(dashboardHref('farming', 'us:doomhowl'), '/map?view=drops&server=us%3Adoomhowl')
+  assert.equal(dashboardHref('combat-shopping', 'us:doomhowl'), '/dashboard/combat?view=shopping&server=us%3Adoomhowl')
   assert.equal(withServer('/dashboard/characters?character=x#top', 'us:shadowmoon'), '/dashboard/characters?character=x&server=us%3Ashadowmoon#top')
   assert.equal(withServer('/dashboard?server=us%3Adoomhowl', ''), '/dashboard')
   assert.equal(playerApiUrl('craft-finder', 'us:doomhowl', { q: 'potion', empty: '' }), '/api/player/craft-finder?server=us%3Adoomhowl&q=potion')

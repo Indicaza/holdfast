@@ -7,6 +7,7 @@ export const DASHBOARD_VIEWS = Object.freeze([
   { id: 'items', group: 'explore', label: 'Item Catalog', description: 'Community-observed item sources, dungeon loot, and crafting uses.', icon: 'loot', path: '/items' },
   { id: 'auctions', group: 'explore', label: 'Auction House', description: 'Browse observed listings and price history by realm.', icon: 'auction', path: '/dashboard/auctions' },
   { id: 'characters', group: 'personal', label: 'Characters', description: 'Your characters, gear, talents, bags and professions.', icon: 'characters', path: '/dashboard/characters' },
+  { id: 'combat', group: 'personal', label: 'Combat Lab', description: 'How your character fights, what to buy next, and simulations of your gear.', icon: 'bolt', path: '/dashboard/combat' },
   { id: 'sync', group: 'personal', label: 'Settings & Sync', description: 'Install Guildweaver, manage devices and review your account.', icon: 'guildweaver', path: '/dashboard/sync' },
   { id: 'about', group: 'about', label: 'About Guildweaver', description: 'Learn how the Guildweaver addon, bridge and backend work.', icon: 'info', path: '/guildweaver' },
 ])
@@ -22,6 +23,9 @@ const SUBVIEWS = {
   farming: ['map', 'drops'],
   gathering: ['map', 'gathering'],
   account: ['sync', 'account'],
+  'combat-history': ['combat', 'history'],
+  'combat-shopping': ['combat', 'shopping'],
+  'combat-simulation': ['combat', 'simulation'],
 }
 
 const SERVER_PARAM = 'server'

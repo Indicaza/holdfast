@@ -6,7 +6,8 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
   grid-template-areas:
     'identity data'
-    'controls data';
+    'controls data'
+    'tokens tokens';
   align-items: start;
   gap: var(--space-5);
 }
@@ -146,6 +147,73 @@
     grid-template-areas:
       'identity'
       'data'
-      'controls';
+      'controls'
+      'tokens';
+  }
+}
+
+/* AI assistant access: personal access tokens for the MCP endpoint. */
+.account-card--tokens {
+  grid-area: tokens;
+}
+
+.account-token-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: end;
+  gap: var(--space-4);
+}
+
+.account-token-created {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid rgba(196, 166, 103, 0.3);
+  border-radius: var(--radius-md);
+  background: rgba(196, 166, 103, 0.06);
+}
+
+.account-token-created code,
+.account-card--tokens p code {
+  overflow-wrap: anywhere;
+  color: var(--color-text-strong);
+  font-size: var(--font-size-sm);
+}
+
+.account-token-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.account-token-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: var(--radius-md);
+}
+
+.account-token-list li div {
+  display: grid;
+  min-width: 0;
+}
+
+.account-token-list strong {
+  color: var(--color-text-strong);
+}
+
+.account-token-list span {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+@media (max-width: 56rem) {
+  .account-token-form {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
