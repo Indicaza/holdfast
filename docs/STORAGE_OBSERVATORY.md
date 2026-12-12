@@ -20,7 +20,7 @@ GET /api/admin/storage/health          disk use, growth baseline and rates, days
 
 **Cost.** `overview` and `backups` read a few file sizes and pragmas, cached for a minute. `tables`, `ingestion` and `maintenance` come from a collection that runs 5 minutes after start and then every 6 hours in a **worker thread** with its own read-only connection. That collection reads every database page (`dbstat`), so it never runs on the request thread. Before the first collection these sections answer `202 {"status":"collecting"}` and start one. Each collection appends a sample to `observatory/samples.jsonl` in the data directory (at most 1,000), which is where `growth` comes from.
 
-**Domains** (`src/Production/storageDomains.js`): `auction_house`, `telemetry_transport`, `character_state`, `economy_loot`, `dungeons`, `game_definitions`, `devices`, `guild_operations`, `system`. A test fails if a new table maps to none.
+**Domains** (`src/Production/storageDomains.js`): `auction_house`, `telemetry_transport`, `character_state`, `economy_loot`, `combat`, `dungeons`, `game_definitions`, `devices`, `guild_operations`, `system`. A test fails if a new table maps to none.
 
 For deeper questions (largest values, duplicates), analyse a local snapshot instead: see `PRODUCTION_SNAPSHOT.md`.
 
